@@ -84,7 +84,7 @@ function reset_email_body(string $name, string $code, int $minutes): array
           . "    {$spaced}\n\n"
           . "It works for {$minutes} minutes and can be used once.\n\n"
           . "If you did not ask for this, you can ignore this email. Your password has not changed.\n"
-          . "Never share this code. IT staff will never ask you for it.\n\n"
+          . "Never share this code. No one from the company will ever ask you for it.\n\n"
           . "{$app}";
 
     $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
@@ -100,7 +100,7 @@ function reset_email_body(string $name, string $code, int $minutes): array
           . $h($spaced) . '</p>'
           . '<p style="margin:0 0 14px;font-size:14px">It works for ' . $minutes . ' minutes and can be used once.</p>'
           . '<p style="margin:0;font-size:13px;color:#5b6b7c">If you did not ask for this, you can ignore this email. '
-          . 'Your password has not changed. Never share this code. IT staff will never ask you for it.</p>'
+          . 'Your password has not changed. Never share this code. No one from the company will ever ask you for it.</p>'
           . '</td></tr></table></td></tr></table></body></html>';
 
     return [$text, $html];

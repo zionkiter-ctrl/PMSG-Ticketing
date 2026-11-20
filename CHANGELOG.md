@@ -1,5 +1,16 @@
 # Changelog
 
+## Polish before the Figma restyle (2026-11-20)
+
+### Changed
+- Wording no longer says "IT support" now that CCG, TSG and IMS are support teams too: the ticket page names the
+  ticket's team ("TSG support is waiting for your answer", "Write your reply to TSG support…"), the dashboard says
+  "With the support teams", internal notes say "only support staff can see it", and the reset email says
+  "No one from the company will ever ask you for it".
+- PLAN.md brought up to date: status, roles (IT Manager/Admin), Step C (Figma layout), the approved
+  notification table, the workflow items decided for Phase 4 (Impact × Urgency, Location and Justification,
+  Escalated and Reopened statuses; auto-assignment kept as built for now), and open items.
+
 ## Four support teams, one IT Manager/Admin role (2026-11-20)
 
 **Upgrade:** back up the database first (phpMyAdmin → `ticketing` → Export → Quick → SQL → Go), then paste

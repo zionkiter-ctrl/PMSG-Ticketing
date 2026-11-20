@@ -4,8 +4,15 @@
 ticket management and tracking, connects employees with the support team, and resolves
 technical issues through an organized, transparent workflow.
 
-**Status (2026-11-20):** Phases 0–2 complete (Phase 2 step 1, `git init`, is blocked: Git is not
-installed on the dev machine; `.gitignore` and `config.example.php` are ready). Next: Phase 3 (notifications).
+**Status (2026-11-20):** Phases 0–2 complete, plus migrations 004–007: request types and approval, the
+Figma sign-in and password-reset screens, departments with colour themes, self-service password reset by emailed
+code, four support teams (ITG, CCG, TSG, IMS) and one IT Manager/Admin role. Phase 3 started (Composer, PHPMailer,
+email queue, Test mailbox). Git is in use (save points `f9975bb`, `7d04c4e`).
+
+**Next:** Step C (restyle the app layout to the Figma design), then Phase 3 notifications. See §6 and §8.
+
+**Design source:** the Figma Make export in `Design/` (`figma-export/src` and `screens/`). Before each step, compare
+with the matching Figma screens and list the differences for approval.
 
 All code must follow [RULES.md](RULES.md).
 
@@ -22,8 +29,8 @@ All code must follow [RULES.md](RULES.md).
 | Rendering | Server-rendered PHP pages, one shared header/footer | Keep |
 | Front end | Hand-written CSS with design tokens + one vanilla JS file (progressive enhancement, no build step) | Keep |
 | Password hashing | Argon2id (`PASSWORD_ARGON2ID`), bcrypt fallback, auto-rehash on login | Upgraded this session |
-| **Add in Phase 2** | **Git** repository (not yet initialised) | Required |
-| **Add in Phase 3** | **Composer** + **PHPMailer** (SMTP email) | Required |
+| Version control | **Git** | In use |
+| Email | **Composer** + **PHPMailer** (SMTP; test mode saves emails for the Test mailbox) | In use |
 | **Add in Phase 3** | Windows Task Scheduler / cron running `cron/*.php` (SLA checks, email queue) | Required |
 | **Add in Phase 6** | **PHPUnit** (tests) + **PHPStan** level 6 (static analysis) | Required |
 | Optional | Chart.js (self-hosted in `assets/vendor/`) for Phase 4 reports | Optional |
@@ -40,10 +47,11 @@ because the database stays the same.
 
 | Role | Can do |
 | --- | --- |
-| **Employee** | Create tickets, see and reply to **their own** tickets, attach files, reopen a resolved ticket, rate the resolution |
-| **IT Manager** | Approves or declines requests that need approval (Access requests and some Service requests) before they reach the support teams; raises own tickets |
-| **Agent** (ITG or CCG support) | Everything an employee can, plus: see the queue, assign/claim tickets, change status/priority/category, write internal notes, merge duplicates |
-| **Admin** | Everything an agent can, plus: users, categories, SLA targets, settings, audit log, reports |
+| **Employee** | Belongs to one department (ITG, CCG, TSG or IMS, set by the admin). Create tickets, see and reply to **their own** tickets, attach files, reopen a resolved ticket, rate the resolution |
+| **Agent** (ITG, CCG, TSG or IMS support) | Everything an employee can, plus: see their team's queue, assign/claim tickets, change status/priority/category, write internal notes, merge duplicates |
+| **IT Manager/Admin** (`admin`) | Approves or declines requests that need approval before they reach the support teams (nobody approves their own); everything an agent can for every team; users, categories, SLA targets, settings, audit log, reports. (The separate IT Manager role was merged into this one in migration 007.) |
+
+The Figma design's "People Manager" per department is **not** used: the IT Manager/Admin approves (decided 2026-11-20).
 
 Authorization is checked **per request and per record**: an employee opening
 `ticket.php?id=42` must own ticket 42, or the page returns 404.
@@ -163,19 +171,47 @@ Each phase ends with its **exit criteria** met, a manual test pass, and a short 
 - Decided in Phase 2: due times use calendar minutes from `sla_targets` in config.php (Phase 4 adds business
   hours and the SLA pause); staff close tickets manually from Resolved until `cron/auto_close.php` exists.
 
+### Step C — Figma layout (before Phase 3, ≈ 3–4 days)
+- Restyle the signed-in app to the Figma shell: left sidebar with icons per role, DM Sans / Manrope,
+  card style, page headers; restyle the Change password page. No database changes.
+- **Exit:** every existing page uses the new layout, at desktop and phone width, light and dark, no console errors.
+
 ### Phase 3 — Notifications & communication (≈ 2 weeks)
-- Composer + PHPMailer, SMTP settings in `config.php`.
-- Email queue + `cron/send_email.php` (pages never wait on SMTP).
-- Emails: ticket created (to requester + agents), assigned, new reply, status changed, resolved.
-- In-app notification bell with unread count.
+- ✅ Composer + PHPMailer, SMTP settings in `config.php`, test mode + admin Test mailbox.
+- ✅ Email queue + `cron/send_email.php` (pages never wait on SMTP).
+- ✅ Self-service password reset by emailed 6-digit code.
+- In-app notification bell with unread count, notifications page and pop-ups (as in Figma).
+- Who is notified (approved 2026-11-20):
+
+  | Event | Employee | Whole team | Assigned agent | IT Manager/Admin |
+  | --- | --- | --- | --- | --- |
+  | Ticket submitted | ✔ confirmation | ✔ new in queue | | |
+  | Needs approval | ✔ waiting for approval | | | ✔ approval needed |
+  | Approved / declined | ✔ (reason if declined) | ✔ if approved | | |
+  | Assigned | ✔ | | ✔ | |
+  | Agent replies or asks for info | ✔ | | | |
+  | Employee replies | | ✔ if nobody assigned | ✔ | |
+  | Priority changed | ✔ | | ✔ | |
+  | Resolved | ✔ please confirm | | | ✔ |
+  | Reopened | | | ✔ | ✔ |
+  | Closed | ✔ | | | |
+
 - **Exit:** every event above delivers one email and one in-app notification; a failing SMTP server does not break any page.
 
 ### Phase 4 — SLA, reports & feedback (≈ 2 weeks)
-- SLA policies per priority, due dates on tickets, overdue/at-risk badges, `cron/sla_check.php`
-  escalates to admins, `cron/auto_close.php` closes resolved tickets after 7 days.
+- SLA policies per priority, due dates using office hours (`office_days`, `office_start`, `office_end`;
+  Philippine holidays), overdue/at-risk badges, `cron/sla_check.php` escalates to admins,
+  `cron/auto_close.php` closes resolved tickets after 7 days.
+- Workflow items decided 2026-11-20 (as in the Figma design):
+  - **Priority from Impact × Urgency** (matrix editable by the admin), instead of the employee choosing it.
+  - **Location** field on new tickets, and a **Justification** field for requests that need approval.
+  - **Escalated** and **Reopened** statuses (escalation level, reason, responsible person).
+  - *Kept as built for now:* agents claim tickets or the admin assigns them. Figma's auto-assignment with
+    30-minute acceptance is revisited after the teams have used the system.
 - Satisfaction rating on resolve.
-- Reports: tickets by status/category/agent, average first response and resolution time,
+- Reports: tickets by status/category/agent/team, average first response and resolution time,
   SLA compliance %, CSV export.
+- Data clean-up job using the `retention` settings in `config.php`.
 - **Exit:** report numbers match a manual count on test data; SLA pauses while *Waiting on requester*.
 
 ### Phase 5 — Administration & security hardening II (≈ 1.5 weeks)
@@ -210,3 +246,15 @@ Each phase ends with its **exit criteria** met, a manual test pass, and a short 
 | Password guessing | Per-email + per-IP throttling now; 2FA for staff in Phase 5 |
 | Data loss | Daily backups + tested restore (Phase 5) |
 | Scope creep | New ideas go into Phase 7 unless they block a current exit criterion |
+| Drifting from the Figma design | Compare each step with the matching Figma screens first; differences need approval |
+
+---
+
+## 8. Open items (waiting on others)
+
+| Item | Who |
+| --- | --- |
+| Confirm the draft TSG and IMS categories (migration 007) | TSG and IMS heads |
+| Confirm data retention periods (`retention` in `config.php`) | IT head |
+| Company email (SMTP) details; until then the Test mailbox is used | IT / email administrator |
+| Final home of the system: Oscar (the construction company's system); integration approach | Company |

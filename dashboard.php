@@ -4,7 +4,7 @@ $me = require_login();
 require __DIR__ . '/lib/tickets.php';
 
 $intro = [
-    'employee' => 'Report an IT problem or request, then follow it here until it is resolved.',
+    'employee' => 'Send a request or report a problem to ITG, CCG, TSG or IMS, then follow it here until it is resolved.',
     'agent'    => 'Pick up tickets from the queue, keep requesters updated and resolve issues.',
     'it_manager' => 'Approve or decline requests before they go to the support teams.',
     'admin'    => 'Approve requests, oversee the four support teams, manage people and keep the system configured.',
@@ -58,7 +58,7 @@ require __DIR__ . '/includes/header.php';
 <?php else: ?>
   <div class="stats">
     <a class="stat stat-link" href="<?= e(url_with('tickets/mine.php', ['show' => 'active'])) ?>">
-      <span class="stat-num"><?= $counts['in_hand'] ?></span><span class="stat-label">With IT support</span></a>
+      <span class="stat-num"><?= $counts['in_hand'] ?></span><span class="stat-label">With the support teams</span></a>
     <a class="stat stat-link<?= $counts['waiting'] > 0 ? ' stat-alert' : '' ?>" href="<?= e(url_with('tickets/mine.php', ['show' => 'waiting'])) ?>">
       <span class="stat-num"><?= $counts['waiting'] ?></span><span class="stat-label">Waiting on you</span></a>
     <a class="stat stat-link" href="<?= e(url_with('tickets/mine.php', ['show' => 'resolved'])) ?>">
@@ -93,8 +93,8 @@ require __DIR__ . '/includes/header.php';
   <a class="tile" href="<?= e(url('tickets/mine.php')) ?>">
     <h2>My tickets</h2>
     <p><?= $mine['waiting'] > 0
-          ? e('IT support is waiting for your answer on ' . $mine['waiting'] . ' ticket' . ($mine['waiting'] === 1 ? '' : 's') . '.')
-          : e($mine['in_hand'] . ' of your tickets ' . ($mine['in_hand'] === 1 ? 'is' : 'are') . ' with IT support.') ?></p>
+          ? e('A support team is waiting for your answer on ' . $mine['waiting'] . ' ticket' . ($mine['waiting'] === 1 ? '' : 's') . '.')
+          : e($mine['in_hand'] . ' of your tickets ' . ($mine['in_hand'] === 1 ? 'is' : 'are') . ' with the support teams.') ?></p>
     <span class="tile-link">See my tickets →</span>
   </a>
   <?php if ($me['role'] === 'admin'): ?>

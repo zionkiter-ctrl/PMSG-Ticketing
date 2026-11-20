@@ -1,5 +1,5 @@
 <?php
-// One ticket: details, timeline, replies, and (for IT staff) assignment and workflow controls.
+// One ticket: details, timeline, replies, and (for support staff) assignment and workflow controls.
 require __DIR__ . '/../includes/bootstrap.php';
 $me = require_login();
 require __DIR__ . '/../includes/ticket_ui.php';
@@ -15,6 +15,8 @@ if (!$ticket || !can_view_ticket($me, $ticket)) {
 $ref = (string) $ticket['reference'];
 $self = 'tickets/view.php?ref=' . rawurlencode($ref);
 $staff = is_staff($me);
+// "ITG support", "TSG support", ... (older tickets without a team: "the support team")
+$supportName = $ticket['support_group'] ? $ticket['support_group'] . ' support' : 'the support team';
 
 $error = '';
 $replyBody = '';
@@ -40,11 +42,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $error = $fileError;
                 } elseif ($action === 'reopen') {
                     $error = (string) reopen_ticket($me, $ticket, $replyBody, $valid);
-                    $done = 'The ticket was reopened and IT support can see your message.';
+                    $done = 'The ticket was reopened and ' . $supportName . ' can see your message.';
                 } else {
                     $setStatus = $staff ? (string) ($_POST['set_status'] ?? '') : '';
                     $error = (string) add_reply($me, $ticket, $replyBody, $replyInternal, $valid, $setStatus);
-                    $done = $replyInternal ? 'Internal note added. Only IT staff can see it.' : 'Your reply was added.';
+                    $done = $replyInternal ? 'Internal note added. Only support staff can see it.' : 'Your reply was added.';
                     if ($setStatus !== '') {
                         $done .= ' Status is now ' . status_label($setStatus) . '.';
                     }
@@ -156,9 +158,9 @@ require __DIR__ . '/../includes/header.php';
     <?= $ticket['approval_comment'] ? 'Reason: ' . e($ticket['approval_comment']) : '' ?>
     <?php if ($forRequester): ?><a href="<?= e(url('tickets/new.php')) ?>">Raise a new ticket</a> if you need to ask again.<?php endif; ?></div>
 <?php elseif ($forRequester && $ticket['status'] === 'waiting'): ?>
-  <div class="notice notice-warn" role="status">IT support is waiting for your answer. Reply below to continue.</div>
+  <div class="notice notice-warn" role="status"><?= e(ucfirst($supportName)) ?> is waiting for your answer. Reply below to continue.</div>
 <?php elseif ($forRequester && $ticket['status'] === 'resolved'): ?>
-  <div class="notice notice-ok" role="status">IT support marked this as resolved. If the problem is still there, reopen it below.</div>
+  <div class="notice notice-ok" role="status"><?= e(ucfirst($supportName)) ?> marked this as resolved. If the problem is still there, reopen it below.</div>
 <?php elseif (in_array($ticket['status'], FINAL_STATUSES, true)): ?>
   <div class="notice notice-info" role="status">This ticket is <?= e(strtolower(status_label($ticket['status']))) ?> and can no longer be changed.
     <a href="<?= e(url('tickets/new.php')) ?>">Raise a new ticket</a> if you need more help.</div>
@@ -204,11 +206,11 @@ require __DIR__ . '/../includes/header.php';
         <h2 class="no-top">Reply</h2>
         <label for="body" class="visually-hidden">Your message</label>
         <textarea id="body" name="body" rows="5" maxlength="<?= TEXT_MAX ?>" required
-                  placeholder="<?= $staff ? 'Write to the requester, or add an internal note…' : ($ticket['status'] === 'pending_approval' ? 'Add details for the IT Manager/Admin…' : 'Write your reply to IT support…') ?>"><?= e($replyBody) ?></textarea>
+                  placeholder="<?= $staff ? 'Write to the requester, or add an internal note…' : ($ticket['status'] === 'pending_approval' ? 'Add details for the IT Manager/Admin…' : 'Write your reply to ' . $supportName . '…') ?>"><?= e($replyBody) ?></textarea>
         <?php if ($staff): ?>
           <label class="check">
             <input type="checkbox" name="internal" value="1" <?= $replyInternal ? 'checked' : '' ?>>
-            <span>Internal note <span class="muted">— only IT staff can see it</span></span>
+            <span>Internal note <span class="muted">— only support staff can see it</span></span>
           </label>
           <?php if ($canEdit && $transitions): ?>
             <label for="set_status">Then set status to</label>
@@ -228,7 +230,7 @@ require __DIR__ . '/../includes/header.php';
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="reopen">
         <h2 class="no-top">Still not fixed?</h2>
-        <label for="body">Tell IT support what is still wrong</label>
+        <label for="body">Tell <?= e($supportName) ?> what is still wrong</label>
         <textarea id="body" name="body" rows="4" maxlength="<?= TEXT_MAX ?>" required><?= e($replyBody) ?></textarea>
         <?= file_field() ?>
         <p class="form-actions"><button type="submit" class="btn" data-busy-label="Reopening…">Reopen ticket</button></p>
@@ -374,7 +376,7 @@ require __DIR__ . '/../includes/header.php';
     <?php if (can_cancel_ticket($me, $ticket)): ?>
       <section class="panel">
         <form method="post" action="<?= e(url($self)) ?>"
-              data-confirm="Cancel ticket <?= e($ref) ?>? IT support will stop working on it.">
+              data-confirm="Cancel ticket <?= e($ref) ?>? <?= e(ucfirst($supportName)) ?> will stop working on it.">
           <?= csrf_field() ?>
           <input type="hidden" name="action" value="cancel">
           <p class="hint no-top-margin">Fixed it yourself, or sent this by mistake?</p>
