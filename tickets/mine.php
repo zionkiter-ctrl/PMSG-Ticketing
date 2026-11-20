@@ -1,0 +1,108 @@
+<?php
+// The signed-in person's own tickets, with status filters.
+require __DIR__ . '/../includes/bootstrap.php';
+$me = require_login();
+require __DIR__ . '/../includes/ticket_ui.php';
+
+const MINE_TABS = [
+    'active'   => 'Active',
+    'waiting'  => 'Waiting on you',
+    'resolved' => 'Resolved',
+    'closed'   => 'Closed',
+    'all'      => 'All',
+];
+$show = (string) ($_GET['show'] ?? 'active');
+if (!isset(MINE_TABS[$show])) {
+    $show = 'active';
+}
+$q = clean_line((string) ($_GET['q'] ?? ''));
+$q = mb_substr($q, 0, 100);
+
+$where = ['t.requester_id = ?'];
+$params = [(int) $me['id']];
+$where[] = match ($show) {
+    'active'   => "t.status IN ('new','open','in_progress','waiting')",
+    'waiting'  => "t.status = 'waiting'",
+    'resolved' => "t.status = 'resolved'",
+    'closed'   => "t.status IN ('closed','cancelled')",
+    default    => '1 = 1',
+};
+if ($q !== '') {
+    $where[] = '(t.subject LIKE ? OR t.reference LIKE ?)';
+    $params[] = like_pattern($q);
+    $params[] = like_pattern($q);
+}
+
+$perPage = (int) cfg('tickets_per_page');
+[$rows, $total, $page] = ticket_rows($where, $params, 't.updated_at DESC, t.id DESC', page_number(), $perPage);
+$counts = my_ticket_counts($me);
+$tabCounts = ['active' => $counts['in_hand'] + $counts['waiting'], 'waiting' => $counts['waiting']];
+$keep = ['q' => $q];
+
+$page_title = 'My tickets';
+$nav = 'mine';
+require __DIR__ . '/../includes/header.php';
+?>
+<div class="page-head">
+  <div>
+    <h1>My tickets</h1>
+    <p class="sub">Everything you have reported to IT support, newest activity first.</p>
+  </div>
+  <a class="btn" href="<?= e(url('tickets/new.php')) ?>">New ticket</a>
+</div>
+
+<?php if ($counts['waiting'] > 0 && $show !== 'waiting'): ?>
+  <div class="notice notice-warn" role="status">
+    IT support is waiting for your answer on <?= (int) $counts['waiting'] ?> ticket<?= $counts['waiting'] === 1 ? '' : 's' ?>.
+    <a href="<?= e(url_with('tickets/mine.php', ['show' => 'waiting'])) ?>">Show them</a>
+  </div>
+<?php endif; ?>
+
+<div class="list-head">
+  <?= filter_tabs('tickets/mine.php', 'show', $show, MINE_TABS, $keep, $tabCounts) ?>
+  <form method="get" action="<?= e(url('tickets/mine.php')) ?>" class="search-form" role="search">
+    <input type="hidden" name="show" value="<?= e($show) ?>">
+    <label for="q" class="visually-hidden">Search my tickets</label>
+    <input id="q" type="search" name="q" class="search" value="<?= e($q) ?>" placeholder="Search subject or reference">
+    <button type="submit" class="btn btn-quiet">Search</button>
+  </form>
+</div>
+
+<?php if (!$rows): ?>
+  <div class="empty panel">
+    <?php if ($q !== '' || $show !== 'all'): ?>
+      <p>No tickets match this view.</p>
+      <p><a href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>">Show all my tickets</a> ·
+         <a href="<?= e(url('tickets/new.php')) ?>">Report a problem →</a></p>
+    <?php else: ?>
+      <p>No tickets yet.</p>
+      <p><a class="btn" href="<?= e(url('tickets/new.php')) ?>">Report a problem →</a></p>
+    <?php endif; ?>
+  </div>
+<?php else: ?>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th scope="col">Ticket</th><th scope="col">Status</th><th scope="col">Priority</th>
+            <th scope="col">Category</th><th scope="col">Last update</th></tr>
+      </thead>
+      <tbody>
+      <?php foreach ($rows as $t): ?>
+        <tr>
+          <td data-label="Ticket">
+            <a class="ticket-link" href="<?= e(ticket_url($t['reference'])) ?>"><?= e($t['subject']) ?></a>
+            <span class="ref small muted"><?= e($t['reference']) ?></span>
+          </td>
+          <td data-label="Status"><?= status_badge($t['status'], true) ?></td>
+          <td data-label="Priority"><?= priority_badge($t['priority']) ?></td>
+          <td data-label="Category" class="small"><?= e(category_display($t['category_name'], $t['parent_category_name'])) ?></td>
+          <td data-label="Last update" class="small"><?= time_tag($t['updated_at']) ?></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted small list-foot"><?= (int) $total ?> ticket<?= $total === 1 ? '' : 's' ?></p>
+  <?= pagination('tickets/mine.php', ['show' => $show] + $keep, $page, $total, $perPage) ?>
+<?php endif; ?>
+<?php require __DIR__ . '/../includes/footer.php'; ?>

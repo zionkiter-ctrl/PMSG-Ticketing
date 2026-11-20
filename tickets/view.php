@@ -1,0 +1,336 @@
+<?php
+// One ticket: details, timeline, replies, and (for IT staff) assignment and workflow controls.
+require __DIR__ . '/../includes/bootstrap.php';
+$me = require_login();
+require __DIR__ . '/../includes/ticket_ui.php';
+
+$ref = (string) ($_GET['ref'] ?? '');
+$ticket = find_ticket($ref);
+if (!$ticket || !can_view_ticket($me, $ticket)) {
+    if ($ticket) {
+        audit('ticket_access_denied', null, $ref);
+    }
+    not_found();   // 404, not 403, so references cannot be probed (RULES.md §4.3)
+}
+$ref = (string) $ticket['reference'];
+$self = 'tickets/view.php?ref=' . rawurlencode($ref);
+$staff = is_staff($me);
+
+$error = '';
+$replyBody = '';
+$replyInternal = false;
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (post_was_too_large()) {
+        $error = 'Your attachments are too large to send together. Attach fewer or smaller files and try again.';
+    } else {
+        csrf_check();
+        $action = (string) ($_POST['action'] ?? '');
+        $done = '';   // success message
+
+        switch ($action) {
+            case 'reply':
+            case 'reopen':
+                $replyBody = clean_text((string) ($_POST['body'] ?? ''));
+                $replyInternal = $staff && !empty($_POST['internal']);
+                $files = uploaded_files('attachments');
+                [$valid, $fileError] = validate_uploads($files);
+                if ($fileError !== null) {
+                    $error = $fileError;
+                } elseif ($action === 'reopen') {
+                    $error = (string) reopen_ticket($me, $ticket, $replyBody, $valid);
+                    $done = 'The ticket was reopened and IT support can see your message.';
+                } else {
+                    $setStatus = $staff ? (string) ($_POST['set_status'] ?? '') : '';
+                    $error = (string) add_reply($me, $ticket, $replyBody, $replyInternal, $valid, $setStatus);
+                    $done = $replyInternal ? 'Internal note added. Only IT staff can see it.' : 'Your reply was added.';
+                    if ($setStatus !== '') {
+                        $done .= ' Status is now ' . status_label($setStatus) . '.';
+                    }
+                }
+                if ($error !== '' && $files) {
+                    $error .= ' For your security, choose your attachments again.';
+                }
+                break;
+
+            case 'assign':
+                $who = (string) ($_POST['assignee'] ?? '');
+                $assigneeId = $who === 'me' ? (int) $me['id'] : ((int) $who ?: null);
+                $error = (string) assign_ticket($me, $ticket, $assigneeId);
+                $done = $assigneeId === null ? 'The ticket is now unassigned.'
+                      : ($assigneeId === (int) $me['id'] ? 'You are now assigned to this ticket.' : 'The ticket was assigned.');
+                break;
+
+            case 'status':
+                $to = (string) ($_POST['status'] ?? '');
+                $error = (string) change_status($me, $ticket, $to);
+                $done = 'Status changed to ' . status_label($to) . '.';
+                break;
+
+            case 'priority':
+                $p = (string) ($_POST['priority'] ?? '');
+                $error = (string) change_priority($me, $ticket, $p);
+                $done = 'Priority changed to ' . priority_label($p) . '. Due times were updated.';
+                break;
+
+            case 'category':
+                $error = (string) change_category($me, $ticket, (int) ($_POST['category_id'] ?? 0));
+                $done = 'Category updated.';
+                break;
+
+            case 'cancel':
+                $error = (string) cancel_ticket($me, $ticket);
+                $done = "Ticket {$ref} was cancelled.";
+                break;
+
+            default:
+                $error = 'That action is not available.';
+        }
+
+        if ($error === '') {
+            flash_set('ok', $done);
+            redirect($self);
+        }
+        // Someone else changed it: reload so the page shows the current state.
+        if ($error === TICKET_CONFLICT) {
+            flash_set('error', $error);
+            redirect($self);
+        }
+    }
+}
+
+$forRequester = is_requester($me, $ticket);
+$timeline = ticket_timeline($me, $ticket);
+$attachments = ticket_attachments($me, $ticket);
+$canEdit = can_edit_ticket($me, $ticket);
+$canReply = can_reply($me, $ticket);
+$transitions = array_values(array_filter(STAFF_TRANSITIONS[$ticket['status']] ?? [], fn($s) => $s !== 'closed'));
+$category = category_display($ticket['category_name'], $ticket['parent_category_name']);
+$assignedToMe = (int) ($ticket['assignee_id'] ?? 0) === (int) $me['id'];
+
+$page_title = $ref;
+$nav = $staff && !$forRequester ? 'queue' : 'mine';
+require __DIR__ . '/../includes/header.php';
+?>
+<p class="crumbs">
+  <?php if ($staff): ?>
+    <a href="<?= e(url('tickets/queue.php')) ?>">← Ticket queue</a>
+  <?php else: ?>
+    <a href="<?= e(url('tickets/mine.php')) ?>">← My tickets</a>
+  <?php endif; ?>
+</p>
+
+<div class="page-head">
+  <div>
+    <h1><?= e($ticket['subject']) ?></h1>
+    <p class="sub"><span class="ref"><?= e($ref) ?></span> · Raised by <?= e($ticket['requester_name']) ?>
+      <?= time_tag($ticket['created_at']) ?></p>
+  </div>
+  <div class="badges"><?= status_badge($ticket['status'], $forRequester) ?> <?= priority_badge($ticket['priority']) ?></div>
+</div>
+
+<?php if ($error): ?>
+  <div class="notice notice-error" role="alert"><?= e($error) ?></div>
+<?php endif; ?>
+
+<?php if ($forRequester && $ticket['status'] === 'waiting'): ?>
+  <div class="notice notice-warn" role="status">IT support is waiting for your answer. Reply below to continue.</div>
+<?php elseif ($forRequester && $ticket['status'] === 'resolved'): ?>
+  <div class="notice notice-ok" role="status">IT support marked this as resolved. If the problem is still there, reopen it below.</div>
+<?php elseif (in_array($ticket['status'], FINAL_STATUSES, true)): ?>
+  <div class="notice notice-info" role="status">This ticket is <?= e(strtolower(status_label($ticket['status']))) ?> and can no longer be changed.
+    <a href="<?= e(url('tickets/new.php')) ?>">Raise a new ticket</a> if you need more help.</div>
+<?php endif; ?>
+
+<div class="ticket-layout">
+  <div class="ticket-main">
+    <ol class="timeline">
+      <li class="comment comment-original">
+        <div class="comment-head">
+          <span class="avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($ticket['requester_name'], 0, 1))) ?></span>
+          <span><strong><?= e($ticket['requester_name']) ?></strong> <span class="muted small">· <?= time_tag($ticket['created_at']) ?></span></span>
+        </div>
+        <div class="comment-body"><?= nl2br(e($ticket['description'])) ?></div>
+        <?= attachment_list($attachments[0] ?? []) ?>
+      </li>
+      <?php foreach ($timeline as $item): $row = $item['row']; ?>
+        <?php if ($item['kind'] === 'event'): ?>
+          <?php if ($row['event'] === 'created') continue; ?>
+          <li class="event"><?= event_text($row, $forRequester) ?> <span class="muted">· <?= time_tag($row['created_at']) ?></span></li>
+        <?php else: $internal = (int) $row['is_internal'] === 1; $byStaff = in_array($row['author_role'], STAFF_ROLES, true); ?>
+          <li class="comment<?= $internal ? ' comment-internal' : '' ?><?= $byStaff && !$internal ? ' comment-staff' : '' ?>">
+            <div class="comment-head">
+              <span class="avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($row['author_name'], 0, 1))) ?></span>
+              <span><strong><?= e($row['author_name']) ?></strong>
+                <?php if ($byStaff): ?><span class="badge badge-admin">IT support</span><?php endif; ?>
+                <?php if ($internal): ?><span class="badge badge-warn">Internal note</span><?php endif; ?>
+                <span class="muted small">· <?= time_tag($row['created_at']) ?></span></span>
+            </div>
+            <div class="comment-body"><?= nl2br(e($row['body'])) ?></div>
+            <?= attachment_list($attachments[(int) $row['id']] ?? []) ?>
+          </li>
+        <?php endif; ?>
+      <?php endforeach; ?>
+    </ol>
+
+    <?php if ($canReply): ?>
+      <form method="post" action="<?= e(url($self)) ?>" enctype="multipart/form-data" class="panel reply-form" data-busy-form id="reply">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="reply">
+        <h2 class="no-top">Reply</h2>
+        <label for="body" class="visually-hidden">Your message</label>
+        <textarea id="body" name="body" rows="5" maxlength="<?= TEXT_MAX ?>" required
+                  placeholder="<?= $staff ? 'Write to the requester, or add an internal note…' : 'Write your reply to IT support…' ?>"><?= e($replyBody) ?></textarea>
+        <?php if ($staff): ?>
+          <label class="check">
+            <input type="checkbox" name="internal" value="1" <?= $replyInternal ? 'checked' : '' ?>>
+            <span>Internal note <span class="muted">— only IT staff can see it</span></span>
+          </label>
+          <?php if ($canEdit && $transitions): ?>
+            <label for="set_status">Then set status to</label>
+            <select id="set_status" name="set_status" class="small">
+              <option value="">Keep as <?= e(status_label($ticket['status'])) ?></option>
+              <?php foreach ($transitions as $s): ?>
+                <option value="<?= e($s) ?>"><?= e(status_label($s)) ?></option>
+              <?php endforeach; ?>
+            </select>
+          <?php endif; ?>
+        <?php endif; ?>
+        <?= file_field() ?>
+        <p class="form-actions"><button type="submit" class="btn" data-busy-label="Sending…">Send</button></p>
+      </form>
+    <?php elseif (can_reopen_ticket($me, $ticket)): ?>
+      <form method="post" action="<?= e(url($self)) ?>" enctype="multipart/form-data" class="panel reply-form" data-busy-form id="reply">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="reopen">
+        <h2 class="no-top">Still not fixed?</h2>
+        <label for="body">Tell IT support what is still wrong</label>
+        <textarea id="body" name="body" rows="4" maxlength="<?= TEXT_MAX ?>" required><?= e($replyBody) ?></textarea>
+        <?= file_field() ?>
+        <p class="form-actions"><button type="submit" class="btn" data-busy-label="Reopening…">Reopen ticket</button></p>
+      </form>
+    <?php endif; ?>
+  </div>
+
+  <aside class="ticket-side">
+    <section class="panel" aria-labelledby="details-h">
+      <h2 id="details-h" class="no-top">Details</h2>
+      <dl class="meta">
+        <dt>Reference</dt><dd class="ref"><?= e($ref) ?></dd>
+        <dt>Status</dt><dd><?= status_badge($ticket['status'], $forRequester) ?></dd>
+        <dt>Priority</dt><dd><?= priority_badge($ticket['priority']) ?></dd>
+        <dt>Category</dt><dd><?= e($category) ?></dd>
+        <dt>Department</dt><dd><?= e($ticket['department_name'] ?? 'Not specified') ?></dd>
+        <dt>Requester</dt><dd><?= e($ticket['requester_name']) ?><br><span class="muted small"><?= e($ticket['requester_email']) ?></span></dd>
+        <dt>Assigned to</dt><dd><?= $ticket['assignee_name'] ? e($ticket['assignee_name']) : '<span class="muted">Not assigned yet</span>' ?></dd>
+        <dt>Raised</dt><dd><?= e(fmt_datetime($ticket['created_at'])) ?></dd>
+        <dt>Last update</dt><dd><?= e(fmt_datetime($ticket['updated_at'])) ?></dd>
+        <?php if ($staff && in_array($ticket['status'], ACTIVE_STATUSES, true)): ?>
+          <dt>First reply due</dt>
+          <dd><?= $ticket['first_response_at'] ? 'Replied ' . e(fmt_datetime($ticket['first_response_at'])) : time_tag($ticket['due_response_at']) ?></dd>
+          <dt>Resolve by</dt>
+          <dd><?= due_tag($ticket) ?></dd>
+        <?php endif; ?>
+        <?php if ($ticket['resolved_at']): ?><dt>Resolved</dt><dd><?= e(fmt_datetime($ticket['resolved_at'])) ?></dd><?php endif; ?>
+        <?php if ($ticket['closed_at']): ?><dt><?= e(status_label($ticket['status'])) ?></dt><dd><?= e(fmt_datetime($ticket['closed_at'])) ?></dd><?php endif; ?>
+      </dl>
+    </section>
+
+    <?php if ($canEdit): $staffList = staff_members(); ?>
+      <section class="panel manage" aria-labelledby="manage-h">
+        <h2 id="manage-h" class="no-top">Manage</h2>
+
+        <?php if (!$assignedToMe): ?>
+          <form method="post" action="<?= e(url($self)) ?>">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="assign">
+            <input type="hidden" name="assignee" value="me">
+            <button type="submit" class="btn btn-wide"><?= $ticket['assignee_id'] ? 'Take over this ticket' : 'Assign to me' ?></button>
+          </form>
+        <?php endif; ?>
+
+        <form method="post" action="<?= e(url($self)) ?>">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="assign">
+          <label for="assignee">Assigned to</label>
+          <div class="row-form">
+            <select id="assignee" name="assignee">
+              <option value="">Nobody</option>
+              <?php foreach ($staffList as $s): ?>
+                <option value="<?= (int) $s['id'] ?>" <?= (int) $s['id'] === (int) ($ticket['assignee_id'] ?? 0) ? 'selected' : '' ?>><?= e($s['full_name']) ?></option>
+              <?php endforeach; ?>
+            </select>
+            <button type="submit" class="btn btn-quiet">Save</button>
+          </div>
+        </form>
+
+        <?php if ($transitions): ?>
+        <form method="post" action="<?= e(url($self)) ?>">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="status">
+          <label for="status">Status</label>
+          <div class="row-form">
+            <select id="status" name="status">
+              <?php foreach ($transitions as $s): ?>
+                <option value="<?= e($s) ?>"><?= e(status_label($s)) ?></option>
+              <?php endforeach; ?>
+            </select>
+            <button type="submit" class="btn btn-quiet">Change</button>
+          </div>
+          <p class="hint">Now: <?= e(status_label($ticket['status'])) ?></p>
+        </form>
+        <?php endif; ?>
+
+        <form method="post" action="<?= e(url($self)) ?>">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="priority">
+          <label for="priority">Priority</label>
+          <div class="row-form">
+            <select id="priority" name="priority">
+              <?php foreach (TICKET_PRIORITIES as $p): ?>
+                <option value="<?= e($p) ?>" <?= $ticket['priority'] === $p ? 'selected' : '' ?>><?= e(priority_label($p)) ?></option>
+              <?php endforeach; ?>
+            </select>
+            <button type="submit" class="btn btn-quiet">Save</button>
+          </div>
+        </form>
+
+        <form method="post" action="<?= e(url($self)) ?>">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="category">
+          <label for="category_id">Category</label>
+          <div class="row-form">
+            <select id="category_id" name="category_id">
+              <?= category_options(category_groups(), (int) $ticket['category_id']) ?>
+            </select>
+            <button type="submit" class="btn btn-quiet">Save</button>
+          </div>
+        </form>
+
+        <?php if ($ticket['status'] === 'resolved'): ?>
+          <form method="post" action="<?= e(url($self)) ?>" class="danger-zone"
+                data-confirm="Close ticket <?= e($ref) ?> now? Nobody will be able to reply to it or reopen it.">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="status">
+            <input type="hidden" name="status" value="closed">
+            <button type="submit" class="btn btn-danger">Close ticket</button>
+            <p class="hint">Closing is final. Only close once the requester has confirmed the fix.</p>
+          </form>
+        <?php endif; ?>
+      </section>
+    <?php endif; ?>
+
+    <?php if (can_cancel_ticket($me, $ticket)): ?>
+      <section class="panel">
+        <form method="post" action="<?= e(url($self)) ?>"
+              data-confirm="Cancel ticket <?= e($ref) ?>? IT support will stop working on it.">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="cancel">
+          <p class="hint no-top-margin">Fixed it yourself, or sent this by mistake?</p>
+          <button type="submit" class="btn btn-danger">Cancel this ticket</button>
+        </form>
+      </section>
+    <?php endif; ?>
+  </aside>
+</div>
+<?php require __DIR__ . '/../includes/footer.php'; ?>

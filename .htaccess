@@ -1,0 +1,15 @@
+# PMSG Ticketing - Apache settings for this folder only.
+
+# Uploads: 5 files x 10 MB per reply (RULES.md §4.6). XAMPP's default post_max_size is 40M.
+# Only applies when PHP runs as an Apache module (XAMPP). With PHP-FPM, set these in php.ini.
+<IfModule php_module>
+  php_value upload_max_filesize 11M
+  php_value post_max_size 60M
+</IfModule>
+
+# Never serve project documents, SQL or dotfiles.
+<FilesMatch "(\.(md|sql|log|bak)|^\..*)$">
+  Require all denied
+</FilesMatch>
+
+Options -Indexes

@@ -1,0 +1,59 @@
+<?php
+// =====================================================================
+// All settings live here. Change them in this one file only.
+// TEMPLATE: copy this file to config.php and fill in real values.
+// config.php is never committed (it holds the DB password); this example is.
+// =====================================================================
+return [
+    'app_name'       => 'PMSG Ticketing',
+    'company_domain' => 'dcicompany.com',   // only emails ending in @this-domain can sign in
+
+    // Folder the app is served from. If you copy it to C:\xampp\htdocs\ticketing
+    // the address is http://localhost/ticketing and this stays '/ticketing'.
+    // Use '' if the app sits at the very top of the website.
+    'base_url'       => '/ticketing',
+
+    'db' => [
+        'host'    => '127.0.0.1',
+        'port'    => 3306,
+        'name'    => 'ticketing',
+        'user'    => 'root',     // XAMPP default. On a shared server use a dedicated user.
+        'pass'    => '',         // XAMPP default is empty. Set a real password on any shared server.
+        'charset' => 'utf8mb4',
+    ],
+
+    // ---- Sessions ----
+    'session_name'          => 'pmsg_session',
+    'session_idle_minutes'  => 30,   // signed out after this long with no activity
+    'session_max_hours'     => 10,   // signed out this long after sign-in, whatever happens
+
+    // ---- Sign-in throttling ----
+    'max_failed_logins'     => 5,    // failed attempts allowed per email...
+    'max_failed_per_ip'     => 20,   // ...and per IP address...
+    'lockout_minutes'       => 15,   // ...within this many minutes
+
+    // ---- Passwords ----
+    'min_password_len'      => 10,
+    'temp_password_hours'   => 72,   // a temporary password stops working after this long
+
+    // ---- Time ----
+    // PHP and MySQL both use this zone, so stored times and "2 hours ago" agree.
+    'timezone'              => 'Asia/Singapore',
+
+    // ---- Tickets ----
+    'ticket_prefix'         => 'PMSG',   // references look like PMSG-2026-000123
+    'tickets_per_page'      => 25,
+    // Default targets in minutes (Phase 4 moves these to an admin screen and adds business hours).
+    'sla_targets' => [
+        'critical' => ['response' => 30,   'resolution' => 240],    // 30 min / 4 h
+        'high'     => ['response' => 120,  'resolution' => 1440],   // 2 h / 1 day
+        'medium'   => ['response' => 240,  'resolution' => 4320],   // 4 h / 3 days
+        'low'      => ['response' => 1440, 'resolution' => 7200],   // 1 day / 5 days
+    ],
+
+    // ---- File uploads ----
+    // MUST be outside the web root. Default: C:\xampp\ticketing-storage (next to htdocs, not in it).
+    'storage_path'          => dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'ticketing-storage',
+    'upload_max_mb'         => 10,   // per file
+    'upload_max_files'      => 5,    // per ticket or reply
+];

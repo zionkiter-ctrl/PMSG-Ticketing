@@ -1,0 +1,403 @@
+<?php
+declare(strict_types=1);
+
+// ---------- Output and navigation ----------
+
+function e(?string $text): string
+{
+    return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
+}
+
+function base(): string
+{
+    return rtrim((string) cfg('base_url'), '/');
+}
+
+function url(string $path): string
+{
+    return base() . '/' . ltrim($path, '/');
+}
+
+// Only ever redirects inside the app: $path is always an app-relative path we chose.
+function redirect(string $path): never
+{
+    header('Location: ' . url($path));
+    exit;
+}
+
+// Builds a link to $path with the given query values, dropping empty ones (keeps filters bookmarkable).
+function url_with(string $path, array $query): string
+{
+    $query = array_filter($query, static fn($v): bool => $v !== null && $v !== '' && $v !== 0);
+    return url($path) . ($query ? '?' . http_build_query($query) : '');
+}
+
+function not_found(): never
+{
+    http_response_code(404);
+    $page_title = 'Not found';
+    require __DIR__ . '/header.php';
+    echo '<h1>Not found</h1><p class="sub">That page or ticket does not exist, or you do not have access to it.</p>'
+       . '<p><a class="btn btn-quiet" href="' . e(url('dashboard.php')) . '">Back to home</a></p>';
+    require __DIR__ . '/footer.php';
+    exit;
+}
+
+// ---------- Dates (one shared format, see RULES.md §3) ----------
+
+function fmt_datetime(?string $value, string $empty = 'Never'): string
+{
+    return $value ? date('M j, Y g:i A', (int) strtotime($value)) : $empty;
+}
+
+function time_ago(?string $value): string
+{
+    if (!$value) {
+        return '';
+    }
+    $diff = time() - (int) strtotime($value);
+    $future = $diff < 0;
+    $s = abs($diff);
+    if ($s < 60) {
+        return $future ? 'in under a minute' : 'just now';
+    }
+    foreach ([['day', 86400], ['hour', 3600], ['minute', 60]] as [$unit, $secs]) {
+        if ($s >= $secs) {
+            $n = intdiv($s, $secs);
+            $text = $n . ' ' . $unit . ($n === 1 ? '' : 's');
+            return $future ? 'in ' . $text : $text . ' ago';
+        }
+    }
+    return '';
+}
+
+// Relative time with the full date on hover, for lists.
+function time_tag(?string $value, string $empty = '—'): string
+{
+    if (!$value) {
+        return e($empty);
+    }
+    return '<time datetime="' . e(date('c', (int) strtotime($value))) . '" title="' . e(fmt_datetime($value)) . '">'
+         . e(time_ago($value)) . '</time>';
+}
+
+// ---------- Pagination ----------
+
+function page_number(): int
+{
+    return max(1, (int) ($_GET['page'] ?? 1));
+}
+
+// Renders "Previous / Page 2 of 5 / Next". $query keeps the current filters.
+function pagination(string $path, array $query, int $page, int $total, int $perPage): string
+{
+    $pages = (int) ceil($total / max(1, $perPage));
+    if ($pages <= 1) {
+        return '';
+    }
+    $html = '<nav class="pagination" aria-label="Pages">';
+    $html .= $page > 1
+        ? '<a class="btn btn-quiet" href="' . e(url_with($path, $query + ['page' => $page - 1])) . '" rel="prev">← Previous</a>'
+        : '<span></span>';
+    $html .= '<span class="muted small">Page ' . $page . ' of ' . $pages . '</span>';
+    $html .= $page < $pages
+        ? '<a class="btn btn-quiet" href="' . e(url_with($path, $query + ['page' => $page + 1])) . '" rel="next">Next →</a>'
+        : '<span></span>';
+    return $html . '</nav>';
+}
+
+// ---------- Requests ----------
+
+// When a POST is bigger than post_max_size, PHP silently empties $_POST and $_FILES.
+// Call before csrf_check() on pages with file uploads so the user gets a useful message.
+function post_was_too_large(): bool
+{
+    return $_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && empty($_FILES)
+        && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0;
+}
+
+function client_ip(): string
+{
+    // REMOTE_ADDR only. Do not trust X-Forwarded-For unless a known proxy sets it.
+    return substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+}
+
+// ---------- CSRF protection for every form ----------
+
+function csrf_token(): string
+{
+    if (empty($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf'];
+}
+
+function csrf_rotate(): void
+{
+    $_SESSION['csrf'] = bin2hex(random_bytes(32));
+}
+
+function csrf_field(): string
+{
+    return '<input type="hidden" name="csrf" value="' . e(csrf_token()) . '">';
+}
+
+function csrf_check(): void
+{
+    $sent = (string) ($_POST['csrf'] ?? '');
+    if (!hash_equals(csrf_token(), $sent)) {
+        http_response_code(400);
+        exit('Your session expired. Go back, refresh the page and try again.');
+    }
+}
+
+// ---------- One-time messages ----------
+
+function flash_set(string $type, string $message): void
+{
+    $_SESSION['flash'] = ['type' => $type, 'message' => $message];
+}
+
+function flash_get(): ?array
+{
+    $f = $_SESSION['flash'] ?? null;
+    unset($_SESSION['flash']);
+    return $f;
+}
+
+// ---------- Company email rule ----------
+
+function valid_company_email(string $email): bool
+{
+    $email = strtolower(trim($email));
+    if (strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return false;
+    }
+    $suffix = '@' . strtolower((string) cfg('company_domain'));
+    return str_ends_with($email, $suffix);
+}
+
+// ---------- Passwords ----------
+
+function hash_password(string $password): string
+{
+    // Argon2id when PHP has it (XAMPP 8.x does), bcrypt otherwise.
+    return defined('PASSWORD_ARGON2ID')
+        ? password_hash($password, PASSWORD_ARGON2ID)
+        : password_hash($password, PASSWORD_DEFAULT);
+}
+
+function password_needs_upgrade(string $hash): bool
+{
+    return defined('PASSWORD_ARGON2ID')
+        ? password_needs_rehash($hash, PASSWORD_ARGON2ID)
+        : password_needs_rehash($hash, PASSWORD_DEFAULT);
+}
+
+function random_password(int $length = 14): string
+{
+    // No look-alike characters (0/O, 1/l/I) so it is easy to read out.
+    $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    $out = '';
+    for ($i = 0; $i < $length; $i++) {
+        $out .= $chars[random_int(0, strlen($chars) - 1)];
+    }
+    return $out;
+}
+
+// Length first (NIST 800-63B): no forced symbols, but block the obvious.
+function password_problem(string $password, string $email = ''): ?string
+{
+    $min = (int) cfg('min_password_len');
+    $len = mb_strlen($password, 'UTF-8');
+    if ($len < $min) {
+        return "Password must be at least {$min} characters.";
+    }
+    if ($len > 128) {
+        return 'Password must be 128 characters or fewer.';
+    }
+    if (!defined('PASSWORD_ARGON2ID') && strlen($password) > 72) {
+        return 'Password must be 72 bytes or fewer.';   // bcrypt ignores anything past 72 bytes
+    }
+    $lower = strtolower($password);
+    if (count(array_unique(str_split($lower))) < 4) {
+        return 'Password is too repetitive. Use a mix of words or characters.';
+    }
+    $local = strtolower(strstr($email, '@', true) ?: '');
+    if ($local !== '' && strlen($local) >= 3 && str_contains($lower, $local)) {
+        return 'Password must not contain your email name.';
+    }
+    $company = strtolower(strtok((string) cfg('company_domain'), '.') ?: '');
+    $common = ['password', 'qwerty', '123456', '12345678', 'letmein', 'welcome', 'admin',
+               'iloveyou', 'abc123', 'changeme', 'ticketing', 'pmsg'];
+    if ($company !== '') {
+        $common[] = $company;
+    }
+    foreach ($common as $word) {
+        if (str_contains($lower, $word) && strlen($lower) - strlen($word) < 6) {
+            return 'Password is too easy to guess. Try a short phrase of unrelated words.';
+        }
+    }
+    return null;
+}
+
+// ---------- Audit trail ----------
+
+function audit(string $action, ?int $targetUserId = null, ?string $details = null, ?int $actorId = null): void
+{
+    if ($actorId === null && !empty($_SESSION['user_id'])) {
+        $actorId = (int) $_SESSION['user_id'];
+    }
+    try {
+        db()->prepare(
+            'INSERT INTO audit_log (actor_id, action, target_user_id, details, ip_address) VALUES (?, ?, ?, ?, ?)'
+        )->execute([$actorId, $action, $targetUserId, $details !== null ? mb_substr($details, 0, 500) : null, client_ip()]);
+    } catch (Throwable $e) {
+        // Auditing must never break the action itself.
+        error_log('[ticketing] audit failed: ' . $e->getMessage());
+    }
+}
+
+// ---------- Session lifecycle ----------
+
+function start_user_session(array $user): void
+{
+    session_regenerate_id(true);
+    $_SESSION = [];
+    $_SESSION['user_id']         = (int) $user['id'];
+    $_SESSION['session_version'] = (int) $user['session_version'];
+    $_SESSION['signed_in_at']    = time();
+    $_SESSION['last_seen_at']    = time();
+    csrf_rotate();
+}
+
+function logout_session(): void
+{
+    $_SESSION = [];
+    if (ini_get('session.use_cookies')) {
+        $p = session_get_cookie_params();
+        setcookie(session_name(), '', [
+            'expires'  => time() - 3600,
+            'path'     => $p['path'],
+            'domain'   => $p['domain'] ?? '',
+            'secure'   => $p['secure'],
+            'httponly' => $p['httponly'],
+            'samesite' => $p['samesite'] ?? 'Lax',
+        ]);
+    }
+    session_destroy();
+}
+
+// Signs out, then starts a clean session just to carry a message to the login page.
+function end_session_with_message(string $message): void
+{
+    logout_session();
+    session_start();
+    session_regenerate_id(true);
+    flash_set('info', $message);
+}
+
+// Re-reads the user from the database on every request, so a deactivated
+// account, a changed role or a password reset takes effect immediately.
+function current_user(): ?array
+{
+    static $user = false;
+    if ($user !== false) {
+        return $user;
+    }
+    $user = null;
+    if (empty($_SESSION['user_id'])) {
+        return null;
+    }
+
+    $now = time();
+    if ($now - (int) ($_SESSION['last_seen_at'] ?? 0) > (int) cfg('session_idle_minutes') * 60) {
+        end_session_with_message('You were signed out after a period of inactivity.');
+        return null;
+    }
+    if ($now - (int) ($_SESSION['signed_in_at'] ?? 0) > (int) cfg('session_max_hours') * 3600) {
+        end_session_with_message('Your session has ended. Please sign in again.');
+        return null;
+    }
+
+    $st = db()->prepare(
+        'SELECT id, full_name, email, role, is_active, must_change_password, session_version
+         FROM users WHERE id = ?'
+    );
+    $st->execute([$_SESSION['user_id']]);
+    $row = $st->fetch();
+
+    if (!$row || (int) $row['is_active'] !== 1) {
+        end_session_with_message('Your account is not active. Please contact your administrator.');
+        return null;
+    }
+    if ((int) $row['session_version'] !== (int) ($_SESSION['session_version'] ?? -1)) {
+        end_session_with_message('Your password was changed, so you were signed out. Please sign in again.');
+        return null;
+    }
+
+    $_SESSION['last_seen_at'] = $now;
+    $user = $row;
+    return $user;
+}
+
+function require_login(bool $allowPasswordChange = false): array
+{
+    $user = current_user();
+    if (!$user) {
+        redirect('login.php');
+    }
+    if ((int) $user['must_change_password'] === 1 && !$allowPasswordChange) {
+        redirect('change_password.php');
+    }
+    return $user;
+}
+
+function require_role(array $roles): array
+{
+    $user = require_login();
+    if (!in_array($user['role'], $roles, true)) {
+        audit('access_denied', null, (string) ($_SERVER['REQUEST_URI'] ?? ''));
+        http_response_code(403);
+        exit('You do not have permission to open this page.');
+    }
+    return $user;
+}
+
+// ---------- Failed-login throttling (per email AND per IP) ----------
+
+function recent_failed_attempts(string $email): int
+{
+    $minutes = (int) cfg('lockout_minutes');
+    $st = db()->prepare(
+        "SELECT COUNT(*) FROM login_attempts
+         WHERE email = ? AND attempted_at > (NOW() - INTERVAL {$minutes} MINUTE)"
+    );
+    $st->execute([$email]);
+    return (int) $st->fetchColumn();
+}
+
+function recent_failed_from_ip(string $ip): int
+{
+    $minutes = (int) cfg('lockout_minutes');
+    $st = db()->prepare(
+        "SELECT COUNT(*) FROM login_attempts
+         WHERE ip_address = ? AND attempted_at > (NOW() - INTERVAL {$minutes} MINUTE)"
+    );
+    $st->execute([$ip]);
+    return (int) $st->fetchColumn();
+}
+
+function record_failed_attempt(string $email): void
+{
+    $st = db()->prepare('INSERT INTO login_attempts (email, ip_address) VALUES (?, ?)');
+    $st->execute([substr($email, 0, 255), client_ip()]);
+}
+
+function clear_failed_attempts(string $email): void
+{
+    $st = db()->prepare('DELETE FROM login_attempts WHERE email = ?');
+    $st->execute([$email]);
+    // Tidy up old rows from anyone.
+    db()->exec('DELETE FROM login_attempts WHERE attempted_at < (NOW() - INTERVAL 1 DAY)');
+}

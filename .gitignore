@@ -1,0 +1,21 @@
+# Real settings and secrets (commit config.example.php instead)
+config.php
+.env
+
+# Uploaded files (normally outside this folder, see storage_path in config.php)
+ticketing-storage/
+storage/
+
+# Database dumps and logs
+*.sql.gz
+*.dump
+*.log
+backups/
+
+# Tooling
+vendor/
+.phpunit.result.cache
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

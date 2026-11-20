@@ -1,0 +1,116 @@
+<?php
+declare(strict_types=1);
+
+// HTML pieces shared by the ticket pages. Every dynamic value goes through e().
+require_once __DIR__ . '/../lib/tickets.php';
+
+function status_badge(string $status, bool $forRequester = false): string
+{
+    $class = match ($status) {
+        'new'       => 'badge-info',
+        'waiting'   => 'badge-warn',
+        'resolved'  => 'badge-ok',
+        'closed', 'cancelled' => 'badge-off',
+        default     => '',
+    };
+    return '<span class="badge ' . $class . '">' . e(status_label($status, $forRequester)) . '</span>';
+}
+
+function priority_badge(string $priority): string
+{
+    $class = match ($priority) {
+        'critical' => 'badge-error',
+        'high'     => 'badge-warn',
+        'low'      => 'badge-off',
+        default    => 'badge-info',
+    };
+    return '<span class="badge ' . $class . '">' . e(priority_label($priority)) . '</span>';
+}
+
+function ticket_url(string $reference): string
+{
+    return url_with('tickets/view.php', ['ref' => $reference]);
+}
+
+// Due time for lists: "in 3 hours", or a red "Overdue" badge plus how long ago.
+function due_tag(array $ticket): string
+{
+    if (!in_array($ticket['status'], ACTIVE_STATUSES, true) || !$ticket['due_resolution_at']) {
+        return '<span class="muted">—</span>';
+    }
+    return (is_overdue($ticket) ? '<span class="badge badge-error">Overdue</span> ' : '') . time_tag($ticket['due_resolution_at']);
+}
+
+function category_options(array $groups, int $selected): string
+{
+    $html = '';
+    foreach ($groups as $g) {
+        if (!$g['children']) {
+            $html .= '<option value="' . (int) $g['id'] . '"' . ($selected === $g['id'] ? ' selected' : '') . '>'
+                   . e($g['name']) . '</option>';
+            continue;
+        }
+        $html .= '<optgroup label="' . e($g['name']) . '">';
+        foreach ($g['children'] as $c) {
+            $html .= '<option value="' . (int) $c['id'] . '"' . ($selected === $c['id'] ? ' selected' : '') . '>'
+                   . e($c['name']) . '</option>';
+        }
+        $html .= '</optgroup>';
+    }
+    return $html;
+}
+
+function file_field(string $id = 'attachments'): string
+{
+    return '<label for="' . e($id) . '">Attachments <span class="muted">(optional)</span></label>'
+         . '<input id="' . e($id) . '" name="attachments[]" type="file" multiple accept="' . e(upload_accept_attr()) . '"'
+         . ' aria-describedby="' . e($id) . '-hint" data-max-files="' . (int) cfg('upload_max_files') . '"'
+         . ' data-max-mb="' . (int) cfg('upload_max_mb') . '">'
+         . '<p class="hint" id="' . e($id) . '-hint">' . e(upload_hint()) . '</p>'
+         . '<p class="hint file-problem" role="alert" hidden></p>';
+}
+
+function attachment_list(array $attachments): string
+{
+    if (!$attachments) {
+        return '';
+    }
+    $html = '<ul class="attachments" aria-label="Attachments">';
+    foreach ($attachments as $a) {
+        $html .= '<li><a href="' . e(url_with('tickets/download.php', ['id' => (int) $a['id']])) . '" download>'
+               . e($a['original_name']) . '</a>'
+               . ' <span class="muted small">' . e(format_bytes((int) $a['size_bytes'])) . '</span></li>';
+    }
+    return $html . '</ul>';
+}
+
+// One line of timeline text, e.g. "Alex Tan changed the status from New to In progress".
+function event_text(array $ev, bool $forRequester): string
+{
+    $who = '<strong>' . e($ev['actor_name'] ?? 'System') . '</strong>';
+    $old = (string) $ev['old_value'];
+    $new = (string) $ev['new_value'];
+    return match ($ev['event']) {
+        'created'          => $who . ' raised this ticket',
+        'status_changed'   => $who . ' changed the status from ' . e(status_label($old, $forRequester))
+                              . ' to ' . e(status_label($new, $forRequester)),
+        'assigned'         => $new === ''
+                              ? $who . ' unassigned ' . e($old)
+                              : $who . ' assigned the ticket to <strong>' . e($new) . '</strong>',
+        'priority_changed' => $who . ' changed the priority from ' . e(priority_label($old)) . ' to ' . e(priority_label($new)),
+        'category_changed' => $who . ' changed the category from ' . e($old) . ' to ' . e($new),
+        default            => $who . ' updated the ticket',
+    };
+}
+
+// The filter tabs above a list. $tabs: key => label; $counts optional key => number.
+function filter_tabs(string $path, string $param, string $current, array $tabs, array $keep, array $counts = []): string
+{
+    $html = '<nav class="tabs" aria-label="Filter">';
+    foreach ($tabs as $key => $label) {
+        $href = url_with($path, [$param => $key] + $keep);
+        $html .= '<a href="' . e($href) . '"' . ($key === $current ? ' aria-current="page"' : '') . '>' . e($label)
+               . (isset($counts[$key]) ? ' <span class="count">' . (int) $counts[$key] . '</span>' : '') . '</a>';
+    }
+    return $html . '</nav>';
+}
