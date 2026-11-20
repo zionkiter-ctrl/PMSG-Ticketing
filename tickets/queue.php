@@ -1,5 +1,6 @@
 <?php
-// IT staff queue: unassigned / mine / all, filtered by status, priority and category, sorted by due time.
+// Support queue: unassigned / mine / all, filtered by team, status, priority and category, sorted by due time.
+// Agents see only their own team's tickets (ITG or CCG), and only once they need no approval or are approved.
 require __DIR__ . '/../includes/bootstrap.php';
 $me = require_role(['agent', 'admin']);
 require __DIR__ . '/../includes/ticket_ui.php';
@@ -16,7 +17,11 @@ const QUEUE_SORTS = [
 $view = (string) ($_GET['view'] ?? 'unassigned');
 $view = isset(QUEUE_VIEWS[$view]) ? $view : 'unassigned';
 $status = (string) ($_GET['status'] ?? 'active');
-$status = ($status === 'active' || $status === 'any' || in_array($status, TICKET_STATUSES, true)) ? $status : 'active';
+$status = ($status === 'active' || $status === 'any' || in_array($status, $me['role'] === 'admin' ? TICKET_STATUSES : WORK_STATUSES, true))
+        ? $status : 'active';
+$myGroup = user_group($me);   // null = this person sees both teams
+$team = (string) ($_GET['team'] ?? '');
+$team = ($myGroup === null && isset(SUPPORT_GROUPS[$team])) ? $team : '';
 $priority = (string) ($_GET['priority'] ?? '');
 $priority = in_array($priority, TICKET_PRIORITIES, true) ? $priority : '';
 $categoryId = max(0, (int) ($_GET['category'] ?? 0));
@@ -25,8 +30,11 @@ $sort = isset(QUEUE_SORTS[$sort]) ? $sort : 'due';
 $q = mb_substr(clean_line((string) ($_GET['q'] ?? '')), 0, 100);
 
 // ---- Build the query from fixed SQL pieces; values go in as parameters ----
-$where = [];
-$params = [];
+[$where, $params] = staff_scope($me);
+if ($team !== '') {
+    $where[] = 't.support_group = ?';
+    $params[] = $team;
+}
 if ($status === 'active') {
     $where[] = "t.status IN ('new','open','in_progress','waiting')";
 } elseif ($status !== 'any') {
@@ -73,10 +81,11 @@ foreach (['unassigned' => 't.assignee_id IS NULL', 'mine' => 't.assignee_id = ?'
     $tabCounts[$key] = ticket_rows($w, $p, 't.id', 1, 1)[1];
 }
 
-$keep = ['status' => $status === 'active' ? '' : $status, 'priority' => $priority, 'category' => $categoryId,
+$keep = ['team' => $team, 'status' => $status === 'active' ? '' : $status, 'priority' => $priority, 'category' => $categoryId,
          'sort' => $sort === 'due' ? '' : $sort, 'q' => $q];
-$filtered = $status !== 'active' || $priority !== '' || $categoryId > 0 || $q !== '';
+$filtered = $team !== '' || $status !== 'active' || $priority !== '' || $categoryId > 0 || $q !== '';
 $categories = category_groups();
+$statusOptions = $me['role'] === 'admin' ? TICKET_STATUSES : WORK_STATUSES;
 
 $page_title = 'Ticket queue';
 $nav = 'queue';
@@ -84,8 +93,9 @@ require __DIR__ . '/../includes/header.php';
 ?>
 <div class="page-head">
   <div>
-    <h1>Ticket queue</h1>
-    <p class="sub">Pick up new tickets, keep requesters updated and resolve issues. Due times show when each fix is expected.</p>
+    <h1>Ticket queue<?= $myGroup !== null ? ' · ' . e($myGroup) : '' ?></h1>
+    <p class="sub"><?= $myGroup !== null ? e(support_group_label($myGroup)) . ' tickets. ' : '' ?>Pick up new tickets, keep requesters updated and resolve issues.
+      Requests that need approval appear here once the IT Manager approves them.</p>
   </div>
 </div>
 
@@ -93,11 +103,22 @@ require __DIR__ . '/../includes/header.php';
 
 <form method="get" action="<?= e(url('tickets/queue.php')) ?>" class="filters panel" role="search" aria-label="Filter tickets">
   <input type="hidden" name="view" value="<?= e($view) ?>">
+  <?php if ($myGroup === null): ?>
+  <div>
+    <label for="f-team">Team</label>
+    <select id="f-team" name="team">
+      <option value="">Both teams</option>
+      <?php foreach (SUPPORT_GROUPS as $g => $label): ?>
+        <option value="<?= e($g) ?>" <?= $team === $g ? 'selected' : '' ?>><?= e($label) ?></option>
+      <?php endforeach; ?>
+    </select>
+  </div>
+  <?php endif; ?>
   <div>
     <label for="f-status">Status</label>
     <select id="f-status" name="status">
       <option value="active" <?= $status === 'active' ? 'selected' : '' ?>>All active</option>
-      <?php foreach (TICKET_STATUSES as $s): ?>
+      <?php foreach ($statusOptions as $s): ?>
         <option value="<?= e($s) ?>" <?= $status === $s ? 'selected' : '' ?>><?= e(status_label($s)) ?></option>
       <?php endforeach; ?>
       <option value="any" <?= $status === 'any' ? 'selected' : '' ?>>Any status</option>
@@ -117,7 +138,7 @@ require __DIR__ . '/../includes/header.php';
     <select id="f-category" name="category">
       <option value="0">Any category</option>
       <?php foreach ($categories as $g): ?>
-        <option value="<?= (int) $g['id'] ?>" <?= $categoryId === $g['id'] ? 'selected' : '' ?>><?= e($g['name']) ?><?= $g['children'] ? ' (all)' : '' ?></option>
+        <option value="<?= (int) $g['id'] ?>" <?= $categoryId === $g['id'] ? 'selected' : '' ?>><?= e(category_heading($g, true)) ?><?= $g['children'] ? ' (all)' : '' ?></option>
         <?php foreach ($g['children'] as $c): ?>
           <option value="<?= (int) $c['id'] ?>" <?= $categoryId === $c['id'] ? 'selected' : '' ?>>&nbsp;&nbsp;<?= e($c['name']) ?></option>
         <?php endforeach; ?>
@@ -171,7 +192,8 @@ require __DIR__ . '/../includes/header.php';
         <tr<?= is_overdue($t) ? ' class="row-overdue"' : '' ?>>
           <td data-label="Ticket">
             <a class="ticket-link" href="<?= e(ticket_url($t['reference'])) ?>"><?= e($t['subject']) ?></a>
-            <span class="ref small muted"><?= e($t['reference']) ?> · <?= e(category_display($t['category_name'], $t['parent_category_name'])) ?></span>
+            <span class="ref small muted"><?= e($t['reference']) ?> · <?= e(support_group_label($t['support_group'], true)) ?>
+              <?= e(request_type_label($t['request_type'])) ?> · <?= e(category_display($t['category_name'], $t['parent_category_name'])) ?></span>
           </td>
           <td data-label="Requester" class="small"><?= e($t['requester_name']) ?></td>
           <td data-label="Status"><?= status_badge($t['status']) ?></td>

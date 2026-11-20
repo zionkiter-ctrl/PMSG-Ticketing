@@ -19,6 +19,7 @@ $staff = is_staff($me);
 $error = '';
 $replyBody = '';
 $replyInternal = false;
+$approvalComment = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (post_was_too_large()) {
@@ -78,6 +79,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $done = 'Category updated.';
                 break;
 
+            case 'approve':
+            case 'reject':
+                $approvalComment = clean_text((string) ($_POST['approval_comment'] ?? ''));
+                $error = (string) decide_approval($me, $ticket, $action === 'approve', $approvalComment);
+                $team = support_group_label($ticket['support_group'], true);
+                $done = $action === 'approve'
+                    ? "Approved. Ticket {$ref} is now with {$team} support."
+                    : "Ticket {$ref} was not approved. The requester can see your reason.";
+                break;
+
             case 'cancel':
                 $error = (string) cancel_ticket($me, $ticket);
                 $done = "Ticket {$ref} was cancelled.";
@@ -107,13 +118,17 @@ $canReply = can_reply($me, $ticket);
 $transitions = array_values(array_filter(STAFF_TRANSITIONS[$ticket['status']] ?? [], fn($s) => $s !== 'closed'));
 $category = category_display($ticket['category_name'], $ticket['parent_category_name']);
 $assignedToMe = (int) ($ticket['assignee_id'] ?? 0) === (int) $me['id'];
+$canApprove = can_approve_ticket($me, $ticket);
+$asApprover = !$forRequester && ($me['role'] === 'it_manager' || $canApprove);   // came here to approve
 
 $page_title = $ref;
-$nav = $staff && !$forRequester ? 'queue' : 'mine';
+$nav = $forRequester ? 'mine' : ($asApprover ? 'approvals' : ($staff ? 'queue' : 'mine'));
 require __DIR__ . '/../includes/header.php';
 ?>
 <p class="crumbs">
-  <?php if ($staff): ?>
+  <?php if ($asApprover): ?>
+    <a href="<?= e(url('tickets/approvals.php')) ?>">← Approvals</a>
+  <?php elseif ($staff && !$forRequester): ?>
     <a href="<?= e(url('tickets/queue.php')) ?>">← Ticket queue</a>
   <?php else: ?>
     <a href="<?= e(url('tickets/mine.php')) ?>">← My tickets</a>
@@ -133,7 +148,14 @@ require __DIR__ . '/../includes/header.php';
   <div class="notice notice-error" role="alert"><?= e($error) ?></div>
 <?php endif; ?>
 
-<?php if ($forRequester && $ticket['status'] === 'waiting'): ?>
+<?php if ($forRequester && $ticket['status'] === 'pending_approval'): ?>
+  <div class="notice notice-warn" role="status">This request is waiting for IT Manager approval. Once approved it goes to
+    <?= e(support_group_label($ticket['support_group'], true)) ?> support. You can add details below, or cancel it if you no longer need it.</div>
+<?php elseif ($ticket['status'] === 'rejected'): ?>
+  <div class="notice notice-error" role="status"><strong>Not approved</strong><?= $ticket['approver_name'] ? ' by ' . e($ticket['approver_name']) : '' ?>.
+    <?= $ticket['approval_comment'] ? 'Reason: ' . e($ticket['approval_comment']) : '' ?>
+    <?php if ($forRequester): ?><a href="<?= e(url('tickets/new.php')) ?>">Raise a new ticket</a> if you need to ask again.<?php endif; ?></div>
+<?php elseif ($forRequester && $ticket['status'] === 'waiting'): ?>
   <div class="notice notice-warn" role="status">IT support is waiting for your answer. Reply below to continue.</div>
 <?php elseif ($forRequester && $ticket['status'] === 'resolved'): ?>
   <div class="notice notice-ok" role="status">IT support marked this as resolved. If the problem is still there, reopen it below.</div>
@@ -157,12 +179,14 @@ require __DIR__ . '/../includes/header.php';
         <?php if ($item['kind'] === 'event'): ?>
           <?php if ($row['event'] === 'created') continue; ?>
           <li class="event"><?= event_text($row, $forRequester) ?> <span class="muted">· <?= time_tag($row['created_at']) ?></span></li>
-        <?php else: $internal = (int) $row['is_internal'] === 1; $byStaff = in_array($row['author_role'], STAFF_ROLES, true); ?>
+        <?php else: $internal = (int) $row['is_internal'] === 1; $byStaff = in_array($row['author_role'], STAFF_ROLES, true);
+                    $byManager = $row['author_role'] === 'it_manager'; ?>
           <li class="comment<?= $internal ? ' comment-internal' : '' ?><?= $byStaff && !$internal ? ' comment-staff' : '' ?>">
             <div class="comment-head">
               <span class="avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($row['author_name'], 0, 1))) ?></span>
               <span><strong><?= e($row['author_name']) ?></strong>
                 <?php if ($byStaff): ?><span class="badge badge-admin">IT support</span><?php endif; ?>
+                <?php if ($byManager): ?><span class="badge badge-admin">IT Manager</span><?php endif; ?>
                 <?php if ($internal): ?><span class="badge badge-warn">Internal note</span><?php endif; ?>
                 <span class="muted small">· <?= time_tag($row['created_at']) ?></span></span>
             </div>
@@ -180,7 +204,7 @@ require __DIR__ . '/../includes/header.php';
         <h2 class="no-top">Reply</h2>
         <label for="body" class="visually-hidden">Your message</label>
         <textarea id="body" name="body" rows="5" maxlength="<?= TEXT_MAX ?>" required
-                  placeholder="<?= $staff ? 'Write to the requester, or add an internal note…' : 'Write your reply to IT support…' ?>"><?= e($replyBody) ?></textarea>
+                  placeholder="<?= $staff ? 'Write to the requester, or add an internal note…' : ($ticket['status'] === 'pending_approval' ? 'Add details for the IT Manager…' : 'Write your reply to IT support…') ?>"><?= e($replyBody) ?></textarea>
         <?php if ($staff): ?>
           <label class="check">
             <input type="checkbox" name="internal" value="1" <?= $replyInternal ? 'checked' : '' ?>>
@@ -213,13 +237,40 @@ require __DIR__ . '/../includes/header.php';
   </div>
 
   <aside class="ticket-side">
+    <?php if ($canApprove): ?>
+      <section class="panel" aria-labelledby="approve-h">
+        <h2 id="approve-h" class="no-top">Approval needed</h2>
+        <p class="hint no-top-margin"><?= e(request_type_label($ticket['request_type'])) ?> · <?= e($category) ?>.
+          If you approve, it goes to <?= e(support_group_label($ticket['support_group'], true)) ?> support and the due times start.</p>
+        <form method="post" action="<?= e(url($self)) ?>" data-busy-form>
+          <?= csrf_field() ?>
+          <label for="approval_comment">Comment <span class="muted">(required if not approving)</span></label>
+          <textarea id="approval_comment" name="approval_comment" rows="3" maxlength="1000"><?= e($approvalComment) ?></textarea>
+          <p class="form-actions">
+            <button type="submit" name="action" value="approve" class="btn" data-busy-label="Saving…">Approve</button>
+            <button type="submit" name="action" value="reject" class="btn btn-danger"
+                    data-confirm-click="Reject ticket <?= e($ref) ?>? The requester will see your comment and the ticket will end.">Don't approve</button>
+          </p>
+        </form>
+      </section>
+    <?php elseif ($ticket['status'] === 'pending_approval' && is_approver($me) && $forRequester): ?>
+      <div class="notice notice-info" role="status">This is your own request, so another IT Manager has to approve it.</div>
+    <?php endif; ?>
+
     <section class="panel" aria-labelledby="details-h">
       <h2 id="details-h" class="no-top">Details</h2>
       <dl class="meta">
         <dt>Reference</dt><dd class="ref"><?= e($ref) ?></dd>
         <dt>Status</dt><dd><?= status_badge($ticket['status'], $forRequester) ?></dd>
         <dt>Priority</dt><dd><?= priority_badge($ticket['priority']) ?></dd>
+        <dt>Team</dt><dd><?= e(support_group_label($ticket['support_group'])) ?></dd>
+        <dt>Request type</dt><dd><?= e(request_type_label($ticket['request_type'])) ?></dd>
         <dt>Category</dt><dd><?= e($category) ?></dd>
+        <dt>Approval</dt>
+        <dd><?= approval_badge((string) $ticket['approval_status']) ?>
+          <?php if ($ticket['approval_decided_at']): ?>
+            <br><span class="muted small"><?= e($ticket['approver_name'] ?? '') ?> · <?= e(fmt_datetime($ticket['approval_decided_at'])) ?></span>
+          <?php endif; ?></dd>
         <dt>Department</dt><dd><?= e($ticket['department_name'] ?? 'Not specified') ?></dd>
         <dt>Requester</dt><dd><?= e($ticket['requester_name']) ?><br><span class="muted small"><?= e($ticket['requester_email']) ?></span></dd>
         <dt>Assigned to</dt><dd><?= $ticket['assignee_name'] ? e($ticket['assignee_name']) : '<span class="muted">Not assigned yet</span>' ?></dd>
@@ -236,7 +287,7 @@ require __DIR__ . '/../includes/header.php';
       </dl>
     </section>
 
-    <?php if ($canEdit): $staffList = staff_members(); ?>
+    <?php if ($canEdit): $staffList = staff_members($ticket['support_group']); ?>
       <section class="panel manage" aria-labelledby="manage-h">
         <h2 id="manage-h" class="no-top">Manage</h2>
 
@@ -301,7 +352,7 @@ require __DIR__ . '/../includes/header.php';
           <label for="category_id">Category</label>
           <div class="row-form">
             <select id="category_id" name="category_id">
-              <?= category_options(category_groups(), (int) $ticket['category_id']) ?>
+              <?= category_options(category_groups(ticket_category_scope($ticket)), (int) $ticket['category_id']) ?>
             </select>
             <button type="submit" class="btn btn-quiet">Save</button>
           </div>

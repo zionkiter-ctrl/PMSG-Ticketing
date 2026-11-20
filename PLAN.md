@@ -41,7 +41,8 @@ because the database stays the same.
 | Role | Can do |
 | --- | --- |
 | **Employee** | Create tickets, see and reply to **their own** tickets, attach files, reopen a resolved ticket, rate the resolution |
-| **Agent** (IT support) | Everything an employee can, plus: see the queue, assign/claim tickets, change status/priority/category, write internal notes, merge duplicates |
+| **IT Manager** | Approves or declines requests that need approval (Access requests and some Service requests) before they reach the support teams; raises own tickets |
+| **Agent** (ITG or CCG support) | Everything an employee can, plus: see the queue, assign/claim tickets, change status/priority/category, write internal notes, merge duplicates |
 | **Admin** | Everything an agent can, plus: users, categories, SLA targets, settings, audit log, reports |
 
 Authorization is checked **per request and per record**: an employee opening

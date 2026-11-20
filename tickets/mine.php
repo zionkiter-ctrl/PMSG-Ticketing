@@ -6,6 +6,7 @@ require __DIR__ . '/../includes/ticket_ui.php';
 
 const MINE_TABS = [
     'active'   => 'Active',
+    'approval' => 'Waiting for approval',
     'waiting'  => 'Waiting on you',
     'resolved' => 'Resolved',
     'closed'   => 'Closed',
@@ -21,10 +22,11 @@ $q = mb_substr($q, 0, 100);
 $where = ['t.requester_id = ?'];
 $params = [(int) $me['id']];
 $where[] = match ($show) {
-    'active'   => "t.status IN ('new','open','in_progress','waiting')",
+    'active'   => "t.status IN ('pending_approval','new','open','in_progress','waiting')",
+    'approval' => "t.status = 'pending_approval'",
     'waiting'  => "t.status = 'waiting'",
     'resolved' => "t.status = 'resolved'",
-    'closed'   => "t.status IN ('closed','cancelled')",
+    'closed'   => "t.status IN ('closed','cancelled','rejected')",
     default    => '1 = 1',
 };
 if ($q !== '') {
@@ -36,7 +38,8 @@ if ($q !== '') {
 $perPage = (int) cfg('tickets_per_page');
 [$rows, $total, $page] = ticket_rows($where, $params, 't.updated_at DESC, t.id DESC', page_number(), $perPage);
 $counts = my_ticket_counts($me);
-$tabCounts = ['active' => $counts['in_hand'] + $counts['waiting'], 'waiting' => $counts['waiting']];
+$tabCounts = ['active' => $counts['in_hand'] + $counts['waiting'], 'approval' => $counts['pending_approval'],
+              'waiting' => $counts['waiting']];
 $keep = ['q' => $q];
 
 $page_title = 'My tickets';
@@ -46,7 +49,7 @@ require __DIR__ . '/../includes/header.php';
 <div class="page-head">
   <div>
     <h1>My tickets</h1>
-    <p class="sub">Everything you have reported to IT support, newest activity first.</p>
+    <p class="sub">Everything you have sent to ITG or CCG support, newest activity first.</p>
   </div>
   <a class="btn" href="<?= e(url('tickets/new.php')) ?>">New ticket</a>
 </div>
@@ -91,7 +94,8 @@ require __DIR__ . '/../includes/header.php';
         <tr>
           <td data-label="Ticket">
             <a class="ticket-link" href="<?= e(ticket_url($t['reference'])) ?>"><?= e($t['subject']) ?></a>
-            <span class="ref small muted"><?= e($t['reference']) ?></span>
+            <span class="ref small muted"><?= e($t['reference']) ?> · <?= e(support_group_label($t['support_group'], true)) ?>
+              <?= e(request_type_label($t['request_type'])) ?></span>
           </td>
           <td data-label="Status"><?= status_badge($t['status'], true) ?></td>
           <td data-label="Priority"><?= priority_badge($t['priority']) ?></td>

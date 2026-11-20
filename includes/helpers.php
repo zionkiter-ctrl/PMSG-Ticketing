@@ -38,7 +38,7 @@ function not_found(): never
     $page_title = 'Not found';
     require __DIR__ . '/header.php';
     echo '<h1>Not found</h1><p class="sub">That page or ticket does not exist, or you do not have access to it.</p>'
-       . '<p><a class="btn btn-quiet" href="' . e(url('dashboard.php')) . '">Back to home</a></p>';
+       . '<p><a class="btn btn-quiet" href="' . e(url(($u = current_user()) ? home_for($u) : 'login.php')) . '">Back to home</a></p>';
     require __DIR__ . '/footer.php';
     exit;
 }
@@ -321,8 +321,10 @@ function current_user(): ?array
     }
 
     $st = db()->prepare(
-        'SELECT id, full_name, email, role, is_active, must_change_password, session_version
-         FROM users WHERE id = ?'
+        'SELECT u.id, u.full_name, u.email, u.role, u.support_group, u.department_id, d.code AS department_code,
+                u.is_active, u.must_change_password, u.session_version
+         FROM users u LEFT JOIN departments d ON d.id = u.department_id
+         WHERE u.id = ?'
     );
     $st->execute([$_SESSION['user_id']]);
     $row = $st->fetch();
@@ -339,6 +341,79 @@ function current_user(): ?array
     $_SESSION['last_seen_at'] = $now;
     $user = $row;
     return $user;
+}
+
+// ---------- Where each role lands, and which colours they see ----------
+
+// The role comes from the account (set by an admin), never from the sign-in form.
+// Agents land on the queue, which already shows only their own team's tickets (ITG or CCG).
+function home_for(array $user): string
+{
+    return match ($user['role']) {
+        'agent' => 'tickets/queue.php',
+        default => 'dashboard.php',   // employee dashboard, or the IT Manager / admin view of it
+    };
+}
+
+// The 4 departments with their own colour theme (assets/style.css, [data-dept]).
+const DEPARTMENT_THEMES = ['ITG', 'CCG', 'TSG', 'IMS'];
+
+// Employees see their department's colours, agents their team's (ITG blue, CCG teal),
+// IT Managers and admins the default theme.
+function theme_code(?array $user): ?string
+{
+    if (!$user) {
+        return null;
+    }
+    $code = match ($user['role']) {
+        'employee' => $user['department_code'] ?? null,
+        'agent'    => $user['support_group'] ?? null,
+        default    => null,
+    };
+    return in_array($code, DEPARTMENT_THEMES, true) ? $code : null;
+}
+
+// "ITG – Information Technology Group", or just "CCG" while only the code is known.
+function department_label(?string $code, string $name): string
+{
+    return ($code === null || $code === $name) ? $name : "{$code} – {$name}";
+}
+
+// ---------- Email test mode ----------
+// Until SMTP is set up ('mail' => ['transport' => 'smtp'] in config.php), emails are saved as files
+// and admins read them on admin/mailbox.php. See lib/mailer.php.
+function mail_test_mode(): bool
+{
+    $mail = cfg('mail');
+    return !is_array($mail) || ($mail['transport'] ?? 'file') !== 'smtp';
+}
+
+// ---------- "Remember me" on the sign-in page: remembers the email address only ----------
+// No password, token or session is stored, so the cookie cannot sign anyone in.
+
+const REMEMBER_EMAIL_DAYS = 90;
+
+function remember_cookie_name(): string
+{
+    return (string) cfg('session_name') . '_email';
+}
+
+function remembered_email(): string
+{
+    $email = strtolower(trim((string) ($_COOKIE[remember_cookie_name()] ?? '')));
+    return valid_company_email($email) ? $email : '';
+}
+
+function remember_email(?string $email): void
+{
+    $p = session_get_cookie_params();
+    setcookie(remember_cookie_name(), $email ?? '', [
+        'expires'  => $email === null ? time() - 3600 : time() + REMEMBER_EMAIL_DAYS * 86400,
+        'path'     => $p['path'],
+        'secure'   => $p['secure'],
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
 }
 
 function require_login(bool $allowPasswordChange = false): array

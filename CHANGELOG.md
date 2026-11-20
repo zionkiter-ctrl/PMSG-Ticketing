@@ -1,5 +1,75 @@
 # Changelog
 
+## Self-service password reset by emailed code (2026-11-20)
+
+**Upgrade:** paste `database/migrations/006_password_reset.sql` into phpMyAdmin → SQL → Go (safe to run again).
+Copy the new `reset_*` and `mail` settings from `config.example.php` into `config.php` (already done on this PC).
+PHPMailer is installed with Composer in `vendor/` (on another PC: `composer install`).
+
+### Added
+- **Forgot password?** now works without IT: work email → 6-digit code by email → new password (3 steps,
+  same look as the sign-in page). The code works for 15 minutes, once; 5 wrong tries cancel it; only the newest
+  code works. At most 3 codes per email and 10 per IP address per hour.
+- The page answers the same way whether or not an email has an account; inactive accounts get no code.
+- Only a hash of the code is stored, and the email text is wiped from the queue once sent.
+- A successful reset signs the account out everywhere and clears any temporary password.
+- Audit actions `password_reset_requested`, `_unknown`, `_inactive`, `_throttled`, `_code_failed`, `_code_ok`, `_done`.
+- **Email queue** (`email_queue`, `lib/mailer.php`): pages never wait for the mail server; mail is sent right after the
+  page is delivered, and `cron/send_email.php` retries failures. Phase 3 notifications will use the same queue.
+- **Test mode** (`'transport' => 'file'`): emails are saved as `.eml` files in `<storage_path>\mail` until SMTP is set up.
+- **Test mailbox** (`admin/mailbox.php`, admins only, menu item shown only in test mode): read every email the system
+  would have sent, e.g. a reset code during a demo; "Delete all". Returns 404 once `transport` is `smtp`.
+  Audit actions `test_mailbox_read`, `test_mailbox_cleared`. The code page shows a test-mode hint.
+- `vendor/`, `cron/` and `composer.json`/`.lock` are blocked from the web.
+
+## Sign-in redesign, role landing pages and department colours (2026-11-20)
+
+**Upgrade:** paste `database/paste_004_005.sql` into phpMyAdmin → `ticketing` → SQL → Go
+(runs 004 if it is not in yet, then 005; safe to run again). Then, in Users, choose each employee's department.
+
+### Added
+- **New sign-in page** from the Figma design (`Design/screens/log in page.png`): blue brand panel with the
+  DCI logo and "PMSG Ticketing System", "Welcome back" form, eye button to show the password,
+  Remember me, Forgot password?, security note. DM Sans / Manrope fonts saved in `assets/fonts/`
+  (the Content-Security-Policy is unchanged). Stacks into one column on phones.
+- **Email + password only**: no role cards and no department choice on the sign-in page. The account
+  decides where people land (`home_for()`): employees and IT Managers/admins → dashboard,
+  ITG / CCG agents → their team's queue.
+- **Departments ITG, CCG, TSG, IMS** (migration 005: `departments.code`, `users.department_id`).
+  Employees see their department's colours (blue, teal, purple, orange); ITG agents blue, CCG agents teal.
+  Teal and orange use their darker shade on buttons for readable white text.
+- **Users page**: Department field, required for employees, plus a department picker on each row
+  (audit action `department_changed`).
+- **Remember me** remembers the email address only (HttpOnly cookie, 90 days). It cannot sign anyone in.
+- **Forgot password?** page: ask the IT administrator for a reset (emailed reset codes come with Phase 3).
+
+### Changed
+- The 6 starter departments are now inactive (not deleted; old tickets keep them).
+- The demo-only parts of the design were left out: role cards, department dropdown, prefilled email,
+  "Demo prototype" note.
+
+## Request types, ITG/CCG routing and IT Manager approval (2026-11-20)
+
+**Upgrade:** in phpMyAdmin run `database/migrations/004_request_types_approval.sql`. Then, in Users,
+give the IT Manager the new **IT Manager** role and set each agent's support team (ITG or CCG).
+Nothing is deleted: the original 17 categories and every existing ticket are kept (existing tickets are marked ITG).
+
+### Added
+- **New ticket form is a chain**: team (ITG / CCG) → request type (Access, Incident, Service; CCG takes
+  service requests only) → category → sub-category → details. Each step lists only what fits the step above;
+  changing a step clears everything below it. Works with JavaScript off ("Continue" reloads the next step).
+- **Catalog** (categories with `request_type`, `support_group`, `requires_approval`, `description`):
+  Access Request (6 categories, all need approval), Incident Request (15 categories), ITG Service Request
+  (5 categories, approval per sub-category, from the Figma design) and CCG Service Request (4 categories).
+- **Approval**: the chosen sub-category decides it. Approval tickets start as *Waiting for approval* with no due
+  times; the IT Manager approves (goes to the team as New, due times start) or declines with a reason
+  (ticket ends as *Not approved*). Nobody approves their own request; admins can also decide.
+- **Routing**: tickets carry `support_group`. Agents with a team see, and can be assigned, only that team's
+  tickets, and only once approved or not needing approval. Admins and agents with no team see both (Team filter).
+- **Approvals** page for IT Managers and admins; IT Manager dashboard; *Waiting for approval* tab in My tickets.
+- New role `it_manager`, `users.support_group`, ticket statuses `pending_approval` and `rejected`,
+  audit actions `ticket_approved`, `ticket_rejected`, `team_changed`.
+
 ## Phase 2 — Core ticketing (2026-11-20)
 
 **Upgrade:** run `database/migrations/003_core_ticketing.sql`, then copy the new settings from

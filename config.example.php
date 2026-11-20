@@ -36,6 +36,28 @@ return [
     'min_password_len'      => 10,
     'temp_password_hours'   => 72,   // a temporary password stops working after this long
 
+    // ---- "Forgot password?" (6-digit code by email) ----
+    'reset_code_minutes'    => 15,   // a code stops working after this long
+    'reset_code_attempts'   => 5,    // wrong tries before a code is cancelled
+    'reset_max_per_email'   => 3,    // codes per email address per hour...
+    'reset_max_per_ip'      => 10,   // ...and per IP address per hour
+
+    // ---- Outgoing email ----
+    // 'file' = test mode: nothing is sent, each email is saved as an .eml file in <storage_path>\mail
+    //          (double-click it to open in Outlook). Switch to 'smtp' once the details below are filled in.
+    // Microsoft 365: host smtp.office365.com, port 587, encryption tls.
+    // Google Workspace: host smtp.gmail.com, port 587, encryption tls (with an app password).
+    'mail' => [
+        'transport'  => 'file',
+        'host'       => '',
+        'port'       => 587,
+        'encryption' => 'tls',       // 'tls' (port 587), 'ssl' (port 465) or '' (none)
+        'username'   => '',          // usually the sender mailbox, e.g. it-helpdesk@dcicompany.com
+        'password'   => '',          // never commit this file with a real password in it
+        'from_email' => 'it-helpdesk@dcicompany.com',
+        'from_name'  => 'PMSG Ticketing',
+    ],
+
     // ---- Time ----
     // PHP and MySQL both use this zone, so stored times and "2 hours ago" agree.
     'timezone'              => 'Asia/Singapore',

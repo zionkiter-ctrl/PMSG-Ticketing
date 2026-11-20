@@ -9,14 +9,33 @@
   $$('[data-reveal]').forEach(function (btn) {
     var input = document.getElementById(btn.getAttribute('data-reveal'));
     if (!input) return;
+    var iconOnly = btn.classList.contains('reveal-icon');   // eye icon: CSS swaps the icon, we swap the label
     btn.addEventListener('click', function () {
       var show = input.type === 'password';
       input.type = show ? 'text' : 'password';
-      btn.textContent = show ? 'Hide' : 'Show';
+      if (iconOnly) btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      else btn.textContent = show ? 'Hide' : 'Show';
       btn.setAttribute('aria-pressed', show ? 'true' : 'false');
       input.focus();
     });
   });
+
+  // ---- Sign in: the button looks pale until email and password are both filled (as in the design).
+  // It stays clickable; the server gives the real message if something is missing.
+  var loginForm = $('[data-login-form]');
+  if (loginForm) {
+    var loginBtn = $('.login-submit', loginForm);
+    var loginFields = $$('#email, #password', loginForm);
+    var loginIdle = function () {
+      loginBtn.classList.toggle('is-idle', loginFields.some(function (f) { return !f.value; }));
+    };
+    loginFields.forEach(function (f) {
+      f.addEventListener('input', loginIdle);
+      f.addEventListener('change', loginIdle);
+    });
+    loginIdle();
+    setTimeout(loginIdle, 600);   // browsers may fill saved passwords a moment after load
+  }
 
   // ---- Caps Lock warning on sign-in ----
   var pw = $('#password'), caps = $('#caps-warning');
@@ -79,6 +98,13 @@
     }
   });
 
+  // ---- Confirm one particular submit button (e.g. "Don't approve") ----
+  $$('[data-confirm-click]').forEach(function (btn) {
+    btn.addEventListener('click', function (ev) {
+      if (!window.confirm(btn.getAttribute('data-confirm-click'))) ev.preventDefault();
+    });
+  });
+
   // ---- Role dropdowns save on change (with confirmation) ----
   $$('select[data-autosubmit]').forEach(function (sel) {
     sel.setAttribute('data-original', sel.value);
@@ -135,6 +161,121 @@
       if (problem) { problem.textContent = msg; problem.hidden = !msg; }
     });
   });
+
+  // ---- New ticket: team → request type → category → sub-category ----
+  // Each step only lists what fits the step above it; changing a step clears everything below it.
+  // The server checks the same chain again (tickets/new.php, resolve_request()).
+  var requestForm = $('[data-request-form]');
+  if (requestForm) {
+    var catalog = {};
+    try { catalog = JSON.parse(requestForm.getAttribute('data-catalog') || '{}'); } catch (err) { catalog = {}; }
+    var step = function (name) { return $('[data-step="' + name + '"]', requestForm); };
+    var catSelect = $('#category', requestForm), subSelect = $('#subcategory', requestForm);
+    var catLabel = $('[data-category-label]', requestForm), catHint = $('[data-category-hint]', requestForm);
+    var note = $('[data-approval-note]', requestForm);
+    var checked = function (name) {
+      var r = $('input[name="' + name + '"]:checked', requestForm);
+      return r ? r.value : '';
+    };
+    var option = function (value, text) {
+      var o = document.createElement('option');
+      o.value = value; o.textContent = text;
+      return o;
+    };
+    var currentGroup = function () { return checked('support_group'); };
+    var currentType = function () {
+      var g = currentGroup();
+      if (g === 'CCG') return 'service';          // CCG only takes service requests
+      return g === 'ITG' ? checked('request_type') : '';
+    };
+    var categoryList = function () {
+      var g = currentGroup(), t = currentType();
+      return (g && t && catalog[g] && catalog[g][t]) || [];
+    };
+    var findCategory = function () {
+      var id = parseInt(catSelect.value, 10);
+      return categoryList().filter(function (c) { return c.id === id; })[0] || null;
+    };
+
+    var fillCategories = function () {
+      var keep = catSelect.value;
+      catSelect.innerHTML = '';
+      catSelect.appendChild(option('0', 'Choose a category…'));
+      categoryList().forEach(function (c) { catSelect.appendChild(option(String(c.id), c.name)); });
+      catSelect.value = $('option[value="' + keep + '"]', catSelect) ? keep : '0';
+    };
+    var fillSubcategories = function (cat) {
+      var keep = subSelect.value;
+      subSelect.innerHTML = '';
+      subSelect.appendChild(option('0', 'Choose a sub-category…'));
+      if (cat) {
+        [[false, 'No approval needed'], [true, 'IT Manager approval required']].forEach(function (pair) {
+          var items = cat.children.filter(function (ch) { return ch.approval === pair[0]; });
+          if (!items.length) return;
+          var og = document.createElement('optgroup');
+          og.label = pair[1];
+          items.forEach(function (ch) { og.appendChild(option(String(ch.id), ch.name)); });
+          subSelect.appendChild(og);
+        });
+      }
+      subSelect.value = $('option[value="' + keep + '"]', subSelect) ? keep : '0';
+    };
+
+    // Clear everything below the step that changed.
+    var clearBelow = function (changed) {
+      if (changed === 'group') {
+        $$('input[name="request_type"]', requestForm).forEach(function (r) { r.checked = false; });
+      }
+      if (changed === 'group' || changed === 'type') catSelect.value = '0';
+      if (changed !== 'subcategory') subSelect.value = '0';
+    };
+
+    var render = function () {
+      var g = currentGroup(), t = currentType();
+      step('type').hidden = g !== 'ITG';
+      fillCategories();
+      var cats = categoryList();
+      step('category').hidden = cats.length === 0;
+      catLabel.textContent = g === 'CCG' ? 'Request category' : (t === 'incident' ? 'Incident category' : 'Category');
+
+      var cat = findCategory();
+      catHint.textContent = (cat && cat.description) || '';
+      catHint.hidden = !catHint.textContent;
+      fillSubcategories(cat);
+      step('subcategory').hidden = !(cat && cat.children.length);
+
+      // The final choice decides whether approval is needed.
+      var approval = null;
+      if (cat && !cat.children.length) {
+        approval = cat.approval;
+      } else if (cat) {
+        var sid = parseInt(subSelect.value, 10);
+        cat.children.forEach(function (ch) { if (ch.id === sid) approval = ch.approval; });
+      }
+      note.hidden = approval === null;
+      if (approval !== null) {
+        note.innerHTML = '';
+        var strong = document.createElement('strong');
+        strong.textContent = approval ? 'IT Manager approval required.' : 'No approval needed.';
+        note.appendChild(strong);
+        note.appendChild(document.createTextNode(approval
+          ? ' Your ticket goes to the IT Manager first, then to ' + g + ' support once approved.'
+          : ' Your ticket goes straight to ' + g + ' support.'));
+      }
+      step('details').hidden = approval === null;
+    };
+
+    $$('[data-nojs]', requestForm).forEach(function (el) { el.hidden = true; });
+    $$('input[name="support_group"]', requestForm).forEach(function (r) {
+      r.addEventListener('change', function () { clearBelow('group'); render(); });
+    });
+    $$('input[name="request_type"]', requestForm).forEach(function (r) {
+      r.addEventListener('change', function () { clearBelow('type'); render(); });
+    });
+    catSelect.addEventListener('change', function () { clearBelow('category'); render(); });
+    subSelect.addEventListener('change', render);
+    render();
+  }
 
   // ---- Mobile menu ----
   var toggle = $('.menu-toggle'), nav = $('#main-nav');

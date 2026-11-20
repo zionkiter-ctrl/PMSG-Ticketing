@@ -17,8 +17,10 @@ CREATE TABLE IF NOT EXISTS users (
   full_name                VARCHAR(120)  NOT NULL,
   email                    VARCHAR(255)  NOT NULL,
   password_hash            VARCHAR(255)  NOT NULL,
-  role                     ENUM('employee','agent','admin') NOT NULL DEFAULT 'employee',
-  is_active                TINYINT(1)    NOT NULL DEFAULT 1,
+  role                     ENUM('employee','agent','it_manager','admin') NOT NULL DEFAULT 'employee',
+  support_group            ENUM('ITG','CCG') NULL,       -- agents: their support team; NULL = both
+  department_id            INT UNSIGNED  NULL,           -- employees: ITG / CCG / TSG / IMS (sets their colours)
+  is_active               TINYINT(1)    NOT NULL DEFAULT 1,
   must_change_password     TINYINT(1)    NOT NULL DEFAULT 0,
   session_version          INT UNSIGNED  NOT NULL DEFAULT 1,
   temp_password_expires_at DATETIME      NULL,
@@ -26,7 +28,8 @@ CREATE TABLE IF NOT EXISTS users (
   created_at               DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   last_login_at            DATETIME      NULL,
   PRIMARY KEY (id),
-  UNIQUE KEY uq_users_email (email)
+  UNIQUE KEY uq_users_email (email),
+  KEY idx_users_department (department_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Failed sign-in attempts, used to slow down password guessing (per email and per IP).
@@ -66,24 +69,35 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 -- Tickets (Phase 2, migration 003)
 -- ---------------------------------------------------------------------
 
+-- code (ITG / CCG / TSG / IMS) picks the colour theme in assets/style.css (migration 005).
 CREATE TABLE IF NOT EXISTS departments (
   id        INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  code      VARCHAR(10)  NULL,
   name      VARCHAR(80)  NOT NULL,
   is_active TINYINT(1)   NOT NULL DEFAULT 1,
   PRIMARY KEY (id),
-  UNIQUE KEY uq_departments_name (name)
+  UNIQUE KEY uq_departments_name (name),
+  UNIQUE KEY uq_departments_code (code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE users
+  ADD CONSTRAINT fk_users_department FOREIGN KEY IF NOT EXISTS (department_id) REFERENCES departments (id);
 
 -- A category with parent_id set is a sub-category of that parent.
 CREATE TABLE IF NOT EXISTS categories (
   id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
   name             VARCHAR(80)  NOT NULL,
   parent_id        INT UNSIGNED NULL,
+  request_type      ENUM('access','incident','service') NULL,   -- NULL = original categories (before migration 004)
+  support_group     ENUM('ITG','CCG') NULL,
+  requires_approval TINYINT(1)   NOT NULL DEFAULT 0,
+  description       VARCHAR(255) NULL,
   default_priority ENUM('low','medium','high','critical') NOT NULL DEFAULT 'medium',
   is_active        TINYINT(1)   NOT NULL DEFAULT 1,
   sort_order       SMALLINT     NOT NULL DEFAULT 0,
   PRIMARY KEY (id),
   KEY idx_categories_parent (parent_id),
+  KEY idx_categories_type (support_group, request_type, parent_id),
   CONSTRAINT fk_categories_parent FOREIGN KEY (parent_id) REFERENCES categories (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -93,11 +107,18 @@ CREATE TABLE IF NOT EXISTS tickets (
   requester_id       INT UNSIGNED NOT NULL,
   assignee_id        INT UNSIGNED NULL,
   category_id        INT UNSIGNED NOT NULL,
+  request_type        ENUM('access','incident','service') NULL,
+  support_group       ENUM('ITG','CCG') NULL,
+  requires_approval   TINYINT(1)    NOT NULL DEFAULT 0,
+  approval_status     ENUM('not_required','pending','approved','rejected') NOT NULL DEFAULT 'not_required',
+  approver_id         INT UNSIGNED  NULL,
+  approval_decided_at DATETIME      NULL,
+  approval_comment    VARCHAR(1000) NULL,
   department_id      INT UNSIGNED NULL,
   subject            VARCHAR(150) NOT NULL,
   description        TEXT         NOT NULL,
   priority           ENUM('low','medium','high','critical') NOT NULL DEFAULT 'medium',
-  status             ENUM('new','open','in_progress','waiting','resolved','closed','cancelled') NOT NULL DEFAULT 'new',
+  status             ENUM('pending_approval','new','open','in_progress','waiting','resolved','closed','cancelled','rejected') NOT NULL DEFAULT 'new',
   due_response_at    DATETIME     NULL,
   due_resolution_at  DATETIME     NULL,
   first_response_at  DATETIME     NULL,
@@ -113,10 +134,14 @@ CREATE TABLE IF NOT EXISTS tickets (
   KEY idx_tickets_status_due (status, due_resolution_at),
   KEY idx_tickets_category (category_id),
   KEY idx_tickets_department (department_id),
+  KEY idx_tickets_approval (approval_status, created_at),
+  KEY idx_tickets_group_status (support_group, status),
+  KEY idx_tickets_approver (approver_id),
   CONSTRAINT fk_tickets_requester  FOREIGN KEY (requester_id)  REFERENCES users (id),
   CONSTRAINT fk_tickets_assignee   FOREIGN KEY (assignee_id)   REFERENCES users (id),
   CONSTRAINT fk_tickets_category   FOREIGN KEY (category_id)   REFERENCES categories (id),
-  CONSTRAINT fk_tickets_department FOREIGN KEY (department_id) REFERENCES departments (id)
+  CONSTRAINT fk_tickets_department FOREIGN KEY (department_id) REFERENCES departments (id),
+  CONSTRAINT fk_tickets_approver   FOREIGN KEY (approver_id)   REFERENCES users (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Replies. is_internal = 1 is an IT-staff-only note: never shown to employees (filtered in SQL).
@@ -171,10 +196,47 @@ CREATE TABLE IF NOT EXISTS ticket_events (
   CONSTRAINT fk_events_actor  FOREIGN KEY (actor_id)  REFERENCES users (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Self-service password reset (migration 006). Only a hash of each 6-digit code is stored.
+-- Rows are also written for emails without an account, so limits do not reveal who has one.
+CREATE TABLE IF NOT EXISTS password_resets (
+  id          INT UNSIGNED     NOT NULL AUTO_INCREMENT,
+  user_id     INT UNSIGNED     NULL,
+  email       VARCHAR(255)     NOT NULL,
+  code_hash   VARCHAR(255)     NULL,
+  attempts    TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  ip_address  VARCHAR(45)      NOT NULL DEFAULT '',
+  created_at  DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at  DATETIME         NULL,
+  used_at     DATETIME         NULL,
+  PRIMARY KEY (id),
+  KEY idx_resets_email_time (email, created_at),
+  KEY idx_resets_ip_time (ip_address, created_at),
+  KEY idx_resets_user (user_id),
+  CONSTRAINT fk_resets_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Outgoing email (migration 006). Sent after the page is delivered and by cron/send_email.php.
+CREATE TABLE IF NOT EXISTS email_queue (
+  id          BIGINT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  to_email    VARCHAR(255)     NOT NULL,
+  to_name     VARCHAR(120)     NULL,
+  subject     VARCHAR(255)     NOT NULL,
+  body_text   MEDIUMTEXT       NULL,
+  body_html   MEDIUMTEXT       NULL,
+  status      ENUM('pending','sending','sent','failed') NOT NULL DEFAULT 'pending',
+  attempts    TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  last_error  VARCHAR(500)     NULL,
+  send_after  DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at  DATETIME         NULL,
+  created_at  DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  sent_at     DATETIME         NULL,
+  PRIMARY KEY (id),
+  KEY idx_queue_status (status, send_after)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Starter lists. Admin screens to edit them arrive in Phase 5; until then edit in phpMyAdmin.
-INSERT IGNORE INTO departments (id, name) VALUES
-  (1, 'Administration'), (2, 'Finance'), (3, 'Human Resources'), (4, 'Operations'),
-  (5, 'Sales and Marketing'), (6, 'IT');
+INSERT IGNORE INTO departments (code, name) VALUES
+  ('ITG', 'Information Technology Group'), ('CCG', 'CCG'), ('TSG', 'TSG'), ('IMS', 'IMS');
 
 INSERT IGNORE INTO categories (id, name, parent_id, default_priority, sort_order) VALUES
   (1,  'Hardware',             NULL, 'medium', 10),
@@ -195,7 +257,106 @@ INSERT IGNORE INTO categories (id, name, parent_id, default_priority, sort_order
   (16, 'New software or access', 5,  'low',    52),
   (17, 'Something else',       5,    'low',    59);
 
-INSERT IGNORE INTO schema_migrations (version) VALUES ('001_initial'), ('002_auth_hardening'), ('003_core_ticketing');
+-- Request catalog (migration 004): ITG Access / Incident / Service and CCG Service requests.
+-- Parents come before their sub-categories. Approval is read from the chosen sub-category.
+INSERT IGNORE INTO categories
+  (id, name, parent_id, request_type, support_group, requires_approval, sort_order, description)
+VALUES
+  (100, 'Hardware', NULL, 'access', 'ITG', 1, 100, NULL),
+  (101, 'Shared printers', 100, 'access', 'ITG', 1, 101, NULL),
+  (102, 'Scanners', 100, 'access', 'ITG', 1, 102, NULL),
+  (103, 'Biometric devices', 100, 'access', 'ITG', 1, 103, NULL),
+  (104, 'Conference room equipment', 100, 'access', 'ITG', 1, 104, NULL),
+  (110, 'Software', NULL, 'access', 'ITG', 1, 110, NULL),
+  (111, 'Licensed software access (Adobe, AutoCAD, MATLAB, SAP GUI, etc.)', 110, 'access', 'ITG', 1, 111, NULL),
+  (112, 'Application permissions', 110, 'access', 'ITG', 1, 112, NULL),
+  (120, 'Network', NULL, 'access', 'ITG', 1, 120, NULL),
+  (121, 'HR system access', 120, 'access', 'ITG', 1, 121, NULL),
+  (122, 'ERP system access', 120, 'access', 'ITG', 1, 122, NULL),
+  (123, 'Finance system access', 120, 'access', 'ITG', 1, 123, NULL),
+  (124, 'CRM system access', 120, 'access', 'ITG', 1, 124, NULL),
+  (125, 'Attendance system access', 120, 'access', 'ITG', 1, 125, NULL),
+  (126, 'LMS system access', 120, 'access', 'ITG', 1, 126, NULL),
+  (130, 'Microsoft Services', NULL, 'access', 'ITG', 1, 130, NULL),
+  (131, 'HR system access', 130, 'access', 'ITG', 1, 131, NULL),
+  (132, 'ERP system access', 130, 'access', 'ITG', 1, 132, NULL),
+  (133, 'Finance system access', 130, 'access', 'ITG', 1, 133, NULL),
+  (134, 'CRM system access', 130, 'access', 'ITG', 1, 134, NULL),
+  (135, 'Attendance system access', 130, 'access', 'ITG', 1, 135, NULL),
+  (136, 'LMS system access', 130, 'access', 'ITG', 1, 136, NULL),
+  (140, 'Security', NULL, 'access', 'ITG', 1, 140, NULL),
+  (141, 'User account creation', 140, 'access', 'ITG', 1, 141, NULL),
+  (142, 'Password reset', 140, 'access', 'ITG', 1, 142, NULL),
+  (143, 'Active Directory permissions', 140, 'access', 'ITG', 1, 143, NULL),
+  (144, 'MFA enrollment', 140, 'access', 'ITG', 1, 144, NULL),
+  (145, 'Security group membership', 140, 'access', 'ITG', 1, 145, NULL),
+  (146, 'Privileged access', 140, 'access', 'ITG', 1, 146, NULL),
+  (150, 'Other Services', NULL, 'access', 'ITG', 1, 150, NULL),
+  (151, 'HR system access', 150, 'access', 'ITG', 1, 151, NULL),
+  (152, 'ERP system access', 150, 'access', 'ITG', 1, 152, NULL),
+  (153, 'Finance system access', 150, 'access', 'ITG', 1, 153, NULL),
+  (154, 'CRM system access', 150, 'access', 'ITG', 1, 154, NULL),
+  (155, 'Attendance system access', 150, 'access', 'ITG', 1, 155, NULL),
+  (156, 'LMS system access', 150, 'access', 'ITG', 1, 156, NULL),
+  (200, 'Hardware Incident', NULL, 'incident', 'ITG', 0, 200, 'Physical device failures or malfunctions.'),
+  (201, 'Software Incident', NULL, 'incident', 'ITG', 0, 201, 'Issues with applications or operating systems.'),
+  (202, 'Network Incident', NULL, 'incident', 'ITG', 0, 202, 'Connectivity or network infrastructure problems.'),
+  (203, 'Security Incident', NULL, 'incident', 'ITG', 0, 203, 'Events that threaten confidentiality, integrity, or availability of data.'),
+  (204, 'Account & Access Incident', NULL, 'incident', 'ITG', 0, 204, 'User authentication and permission issues.'),
+  (205, 'Email & Collaboration Incident', NULL, 'incident', 'ITG', 0, 205, 'Problems with communication platforms.'),
+  (206, 'Cloud Service Incident', NULL, 'incident', 'ITG', 0, 206, 'Issues involving cloud services.'),
+  (207, 'Server Incident', NULL, 'incident', 'ITG', 0, 207, 'Problems affecting servers or server applications.'),
+  (208, 'Database Incident', NULL, 'incident', 'ITG', 0, 208, 'Database availability or performance issues.'),
+  (209, 'Storage Incident', NULL, 'incident', 'ITG', 0, 209, 'Storage capacity or accessibility issues.'),
+  (210, 'Backup & Recovery Incident', NULL, 'incident', 'ITG', 0, 210, 'Failures related to backup jobs or data restoration.'),
+  (211, 'Performance Incident', NULL, 'incident', 'ITG', 0, 211, 'Systems operating slower than expected.'),
+  (212, 'Telephony/VoIP Incident', NULL, 'incident', 'ITG', 0, 212, 'Phone system or conferencing issues.'),
+  (213, 'Mobile Device Incident', NULL, 'incident', 'ITG', 0, 213, 'Issues affecting smartphones or tablets.'),
+  (214, 'Peripheral Incident', NULL, 'incident', 'ITG', 0, 214, 'Problems with accessories.'),
+  (300, 'Hardware', NULL, 'service', 'ITG', 1, 300, NULL),
+  (301, 'Laptop Assessment', 300, 'service', 'ITG', 0, 301, NULL),
+  (302, 'Desktop Assessment', 300, 'service', 'ITG', 0, 302, NULL),
+  (303, 'Printer Connection', 300, 'service', 'ITG', 0, 303, NULL),
+  (304, 'Other Equipment Inspection', 300, 'service', 'ITG', 0, 304, NULL),
+  (305, 'Monitor / Mouse / Keyboard / Headset', 300, 'service', 'ITG', 0, 305, NULL),
+  (306, 'Request of New Asset/Equipment', 300, 'service', 'ITG', 1, 306, NULL),
+  (307, 'DMS Registration', 300, 'service', 'ITG', 1, 307, NULL),
+  (310, 'Software', NULL, 'service', 'ITG', 1, 310, NULL),
+  (311, 'DCI Standard Software Installation', 310, 'service', 'ITG', 0, 311, NULL),
+  (312, 'DCI Account Update', 310, 'service', 'ITG', 0, 312, NULL),
+  (313, 'Oscar Password Reset', 310, 'service', 'ITG', 0, 313, NULL),
+  (314, 'Additional Business App Installation', 310, 'service', 'ITG', 1, 314, NULL),
+  (315, 'Other Software Installation', 310, 'service', 'ITG', 1, 315, NULL),
+  (320, 'Network', NULL, 'service', 'ITG', 1, 320, NULL),
+  (321, 'BYOD WiFi Access', 320, 'service', 'ITG', 0, 321, NULL),
+  (322, 'WiFi Access', 320, 'service', 'ITG', 0, 322, NULL),
+  (323, 'LAN Connection', 320, 'service', 'ITG', 1, 323, NULL),
+  (324, 'Network Sharing Access', 320, 'service', 'ITG', 1, 324, NULL),
+  (325, 'VPN Access', 320, 'service', 'ITG', 1, 325, NULL),
+  (330, 'Microsoft', NULL, 'service', 'ITG', 1, 330, NULL),
+  (331, 'Password Reset', 330, 'service', 'ITG', 0, 331, NULL),
+  (332, 'M365 Account Update', 330, 'service', 'ITG', 0, 332, NULL),
+  (333, 'OneDrive', 330, 'service', 'ITG', 0, 333, NULL),
+  (334, 'Teams', 330, 'service', 'ITG', 0, 334, NULL),
+  (335, 'Distribution List', 330, 'service', 'ITG', 1, 335, NULL),
+  (340, 'Other Service Request', NULL, 'service', 'ITG', 1, 340, NULL),
+  (341, 'Asset Transfer', 340, 'service', 'ITG', 0, 341, NULL),
+  (342, 'USB Access', 340, 'service', 'ITG', 1, 342, NULL),
+  (343, 'Biometric Access', 340, 'service', 'ITG', 1, 343, NULL),
+  (344, 'New Employee Setup', 340, 'service', 'ITG', 1, 344, NULL),
+  (400, 'Unit Rates', NULL, 'service', 'CCG', 0, 400, NULL),
+  (401, 'Unit Rate Request', 400, 'service', 'CCG', 0, 401, NULL),
+  (410, 'Vendor Lists', NULL, 'service', 'CCG', 0, 410, NULL),
+  (411, 'Vendor List Request', 410, 'service', 'CCG', 0, 411, NULL),
+  (420, 'Terms of Reference', NULL, 'service', 'CCG', 0, 420, NULL),
+  (421, 'Terms of Reference Support', 420, 'service', 'CCG', 0, 421, NULL),
+  (430, 'Contract Support', NULL, 'service', 'CCG', 0, 430, NULL),
+  (431, 'Contract Support Request', 430, 'service', 'CCG', 0, 431, NULL);
+
+
+INSERT IGNORE INTO schema_migrations (version) VALUES
+  ('001_initial'), ('002_auth_hardening'), ('003_core_ticketing'), ('004_request_types_approval'), ('005_user_departments'),
+  ('006_password_reset');
 
 -- The first admin account is created by opening setup.php in the browser
 -- (it hashes the password properly). No passwords are stored in this file.

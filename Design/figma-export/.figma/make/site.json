@@ -1,0 +1,10 @@
+{
+  "description": "A secure login and sign-up portal for the PMSG Ticketing System, helping users access ticketing services through a polished navy-blue and white interface.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

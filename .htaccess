@@ -8,8 +8,13 @@
 </IfModule>
 
 # Never serve project documents, SQL or dotfiles.
-<FilesMatch "(\.(md|sql|log|bak)|^\..*)$">
+<FilesMatch "(\.(md|sql|log|bak)|^\..*|^composer\.(json|lock))$">
   Require all denied
 </FilesMatch>
+
+# Third-party code (Composer) and command-line scripts are never served.
+<If "%{REQUEST_URI} =~ m#/(vendor|cron)/#">
+  Require all denied
+</If>
 
 Options -Indexes

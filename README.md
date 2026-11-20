@@ -5,7 +5,7 @@ Centralized IT support ticketing system. Stand-alone PHP + MariaDB/MySQL, no fra
 - **Plan, phases and data model:** [PLAN.md](PLAN.md)
 - **Rules every change must follow:** [RULES.md](RULES.md)
 
-Current stage: Phase 2 complete. Employees raise tickets with attachments and follow them;
+Current stage: Phase 2 complete, plus request types (Access / Incident / Service), ITG/CCG routing and IT Manager approval (migration 004). Employees raise tickets with attachments and follow them;
 IT staff work a queue, assign, reply, add internal notes and move tickets through the workflow.
 Email notifications arrive in Phase 3. Changes per phase: [CHANGELOG.md](CHANGELOG.md).
 
@@ -28,6 +28,13 @@ table, in number order, in the phpMyAdmin **SQL** tab. Everyone is signed out on
 upgrading to 002 (the session cookie name changed). 003 adds tickets and seeds starter
 departments and categories (edit them in phpMyAdmin until the Phase 5 admin screens).
 
+**Quickest way for 004 + 005:** open `database\paste_004_005.sql`, copy everything, paste it into
+phpMyAdmin → `ticketing` → **SQL** → Go. It is safe to run more than once. Then, in Users, set each
+employee's department (ITG, CCG, TSG or IMS) and each agent's support team.
+
+**006 (Forgot password by email code):** paste `database\migrations\006_password_reset.sql` the same way,
+then add the `reset_*` and `mail` settings from `config.example.php` to `config.php`.
+
 After upgrading to Phase 2, also add the new settings from `config.example.php`
 (`timezone`, `ticket_prefix`, `tickets_per_page`, `sla_targets`, `storage_path`, `upload_max_mb`,
 `upload_max_files`) to your `config.php`.
@@ -47,6 +54,22 @@ After upgrading to Phase 2, also add the new settings from `config.example.php`
 | `sla_targets` | First-response and resolution targets per priority, in minutes |
 | `storage_path` | Upload folder. **Must be outside the web root** (default `C:\xampp\ticketing-storage`); the app refuses to store files inside it |
 | `upload_max_mb`, `upload_max_files` | Per-file size limit and files per ticket or reply |
+| `reset_code_minutes`, `reset_code_attempts`, `reset_max_per_email`, `reset_max_per_ip` | Forgot-password code lifetime, wrong tries allowed, codes per email / per IP per hour |
+| `mail` | Outgoing email. `transport` `file` = test mode (emails saved in `<storage_path>\mail`); `smtp` = really send, using `host`, `port`, `encryption`, `username`, `password`, `from_email`, `from_name` |
+
+### Before real email is set up (test mode)
+
+Nothing is sent. Every email is saved instead, and admins read it in the app under **Test mailbox**.
+Demo of "Forgot password?": request a code as the employee (private window), open Test mailbox as admin,
+read the code, type it in. The Test mailbox disappears when `transport` becomes `smtp`.
+
+### Sending email for real
+
+1. In `config.php` → `mail`, fill in `host`, `port`, `encryption`, `username`, `password`, `from_email`
+   (Microsoft 365: `smtp.office365.com`, 587, `tls`), then set `'transport' => 'smtp'`.
+2. Recommended: in Windows Task Scheduler, run every minute
+   `C:\xampp\php\php.exe C:\xampp\htdocs\ticketing\cron\send_email.php`. It retries emails that failed the first time.
+3. Third-party code is installed with Composer: `composer install` in this folder creates `vendor\` (PHPMailer).
 
 Uploads of 5 × 10 MB need `post_max_size` ≥ 60M. The included `.htaccess` sets this when PHP runs as
 an Apache module (XAMPP). With PHP-FPM, set `upload_max_filesize = 11M` and `post_max_size = 60M` in `php.ini`.
@@ -54,6 +77,13 @@ an Apache module (XAMPP). With PHP-FPM, set `upload_max_filesize = 11M` and `pos
 ## How accounts work
 
 - Only an admin can create accounts. There is no public sign-up.
+- People sign in with email and password only. The account decides where they land: employees and
+  IT Managers/admins on the dashboard, ITG and CCG agents on their team's queue.
+- Every employee belongs to one department (ITG, CCG, TSG or IMS), set by the admin. Each department
+  has its own colours in the app; ITG agents see blue and CCG agents teal.
+- "Remember me" on the sign-in page only remembers the email address on that device (90 days).
+- "Forgot password?" emails a 6-digit code to the account's work email (valid 15 minutes, once), then the person
+  chooses a new password. Anyone who can't open their email can still ask the IT administrator to reset it in Users.
 - New or reset accounts get a random temporary password, shown once to the admin. It expires
   after `temp_password_hours` and must be changed at first sign-in.
 - Changing or resetting a password, or deactivating an account, signs that person out on every device.
@@ -77,19 +107,28 @@ Full rules: [RULES.md §4](RULES.md).
 - [ ] Daily database backup scheduled and one restore tested
 - [ ] `storage_path` outside the web root and included in backups
 - [ ] QA test accounts (`qa.*@dcicompany.com`) deactivated
+- [ ] `mail` → `transport` set to `smtp` and a test "Forgot password?" email received
+- [ ] Task Scheduler runs `cron\send_email.php` every minute
 
 ## Folder layout
 
 ```
 ticketing/
   config.php             settings
-  index.php login.php logout.php change_password.php dashboard.php keepalive.php setup.php
+  index.php login.php forgot_password.php reset_password.php logout.php change_password.php dashboard.php keepalive.php setup.php
   config.example.php     template for config.php (the one to commit)
+  composer.json/.lock    third-party code list (PHPMailer); vendor/ is created by composer install
   admin/users.php        user management (admin only)
+  admin/mailbox.php      Test mailbox: emails saved while in test mode (admin only)
   tickets/               new, mine, view, queue (IT staff), download (attachments, permission-checked)
-  lib/                   tickets.php (rules, workflow, permissions), uploads.php (file checks, storage)
-  includes/              bootstrap (headers, session, DB), helpers, header, footer, ticket_ui (badges etc.)
-  assets/                style.css (design tokens, light/dark), app.js (progressive enhancement)
-  database/              schema.sql (fresh install), migrations/ (upgrades)
+  lib/                   tickets.php (rules, workflow, permissions), uploads.php (file checks, storage),
+                         mailer.php (email queue + sending), password_reset.php (emailed reset codes)
+  cron/send_email.php    sends / retries queued email (command line only)
+  includes/              bootstrap (headers, session, DB), helpers, header, footer, ticket_ui (badges etc.),
+                         auth_brand (sign-in blue panel), icons (inline SVG icons)
+  assets/                style.css (design tokens, light/dark, department colours), app.js (progressive enhancement),
+                         fonts/ (DM Sans, Manrope - self-hosted, OFL), img/ (company logo)
+  database/              schema.sql (fresh install), migrations/ (upgrades), paste_004_005.sql (ready to paste)
+  Design/                Figma Make export and screenshots (reference only, not served to users)
   PLAN.md RULES.md
 ```

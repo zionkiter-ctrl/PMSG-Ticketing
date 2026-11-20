@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         start_user_session($st->fetch());   // keep this browser signed in with a fresh session ID
         audit('password_changed', (int) $me['id']);
         flash_set('ok', 'Your password has been changed. Any other devices were signed out.');
-        redirect('dashboard.php');
+        redirect(home_for($me));
     }
 }
 
@@ -92,6 +92,6 @@ require __DIR__ . '/includes/header.php';
     <button type="submit" class="link-button">Sign out instead</button>
   </form>
 <?php else: ?>
-  <p class="hint center"><a href="<?= e(url('dashboard.php')) ?>">Cancel</a></p>
+  <p class="hint center"><a href="<?= e(url(home_for($me))) ?>">Cancel</a></p>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

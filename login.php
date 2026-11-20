@@ -1,17 +1,23 @@
 <?php
+// Sign in with work email + password only.
+// The role, support team and department come from the account an admin created: they decide
+// where the person lands (home_for()) and which colours they see (theme_code()).
 require __DIR__ . '/includes/bootstrap.php';
+require __DIR__ . '/includes/icons.php';
 
-if (current_user()) {
-    redirect('dashboard.php');
+if ($signedIn = current_user()) {
+    redirect(home_for($signedIn));
 }
 
-$error = '';
-$email = '';
+$error    = '';
+$email    = remembered_email();
+$remember = true;   // ticked by default, as in the design; it only ever remembers the email address
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $email    = strtolower(trim((string) ($_POST['email'] ?? '')));
     $password = (string) ($_POST['password'] ?? '');
+    $remember = ($_POST['remember'] ?? '') === '1';
     $lockMsg  = 'Too many failed attempts. Please wait ' . (int) cfg('lockout_minutes') . ' minutes and try again.';
 
     if ($email === '' || $password === '') {
@@ -26,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = $lockMsg;
     } else {
         $st = db()->prepare(
-            'SELECT id, password_hash, is_active, must_change_password, temp_password_expires_at, session_version
+            'SELECT id, role, password_hash, is_active, must_change_password, temp_password_expires_at, session_version
              FROM users WHERE email = ?'
         );
         $st->execute([$email]);
@@ -59,45 +65,73 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 db()->prepare('UPDATE users SET password_hash = ? WHERE id = ?')
                     ->execute([hash_password($password), $user['id']]);
             }
+            remember_email($remember ? $email : null);
             start_user_session($user);
             db()->prepare('UPDATE users SET last_login_at = NOW() WHERE id = ?')->execute([$user['id']]);
             audit('login_success', (int) $user['id']);
-            redirect('dashboard.php');
+            // A temporary password still goes to change_password.php first (require_login() handles it).
+            redirect(home_for($user));
         }
     }
 }
 
+$notice = flash_get();   // e.g. "signed out after inactivity": shown inside the form panel
 $page_title = 'Sign in';
 $bare = true;
+$body_class = 'auth';
+$main_class = 'login-shell';
 require __DIR__ . '/includes/header.php';
 ?>
-<div class="auth-brand">
-  <span class="logo" aria-hidden="true">P</span>
-  <span><?= e(cfg('app_name')) ?></span>
+<div class="login-booklet">
+  <?php require __DIR__ . '/includes/auth_brand.php'; ?>
+  <section class="login-panel" aria-labelledby="login-title">
+    <div class="login-heading">
+      <p class="login-eyebrow">Secure sign in</p>
+      <h1 id="login-title">Welcome back</h1>
+      <p class="login-lead">Sign in with your work email to open your workspace.</p>
+    </div>
+
+    <?php if ($error): ?>
+      <div class="notice notice-error" role="alert"><?= e($error) ?></div>
+    <?php elseif ($notice): ?>
+      <div class="notice notice-<?= e($notice['type']) ?>" role="status"><?= e($notice['message']) ?></div>
+    <?php endif; ?>
+
+    <form method="post" action="<?= e(url('login.php')) ?>" class="login-form" novalidate data-busy-form data-login-form>
+      <?= csrf_field() ?>
+      <div class="field">
+        <label for="email">Username (work email)</label>
+        <input id="email" name="email" type="email" autocomplete="username" inputmode="email" maxlength="255"
+               placeholder="name@<?= e(cfg('company_domain')) ?>" value="<?= e($email) ?>" required
+               <?= $email === '' ? 'autofocus' : '' ?>>
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <div class="password-field">
+          <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required
+                 placeholder="Enter your password" <?= $email !== '' ? 'autofocus' : '' ?>>
+          <button type="button" class="reveal reveal-icon" data-reveal="password" aria-controls="password"
+                  aria-pressed="false" aria-label="Show password"><?= icon('eye', 17, 'when-hidden') ?><?= icon('eye-off', 17, 'when-shown') ?></button>
+        </div>
+        <p class="hint caps-warning" id="caps-warning" hidden>Caps Lock is on.</p>
+      </div>
+
+      <div class="login-options">
+        <label class="login-check">
+          <input type="checkbox" name="remember" value="1" <?= $remember ? 'checked' : '' ?> aria-describedby="remember-hint">
+          <span>Remember me</span>
+        </label>
+        <a class="login-link" href="<?= e(url('forgot_password.php')) ?>">Forgot password?</a>
+      </div>
+      <p class="visually-hidden" id="remember-hint">Remembers your email address on this device. Your password is never saved.</p>
+
+      <button type="submit" class="login-submit" data-busy-label="Signing in…">
+        <span>Sign in</span><?= icon('arrow-right', 17) ?>
+      </button>
+    </form>
+
+    <p class="security-note"><?= icon('lock', 12) ?> Protected by enterprise-grade security</p>
+  </section>
 </div>
-<h1>Sign in</h1>
-<p class="sub">Use your company email to get IT help and track your requests.</p>
-
-<?php if ($error): ?>
-  <div class="notice notice-error" role="alert"><?= e($error) ?></div>
-<?php endif; ?>
-
-<form method="post" action="<?= e(url('login.php')) ?>" novalidate data-busy-form>
-  <?= csrf_field() ?>
-  <label for="email">Company email</label>
-  <input id="email" name="email" type="email" autocomplete="username" inputmode="email" maxlength="255"
-         placeholder="name@<?= e(cfg('company_domain')) ?>" value="<?= e($email) ?>" required
-         <?= $email === '' ? 'autofocus' : '' ?>>
-
-  <label for="password">Password</label>
-  <div class="password-field">
-    <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required
-           <?= $email !== '' ? 'autofocus' : '' ?>>
-    <button type="button" class="reveal" data-reveal="password" aria-controls="password" aria-pressed="false">Show</button>
-  </div>
-  <p class="hint caps-warning" id="caps-warning" hidden>Caps Lock is on.</p>
-
-  <button type="submit" class="btn btn-block" data-busy-label="Signing in…">Sign in</button>
-</form>
-<p class="hint center">Forgot your password? Ask an IT administrator to reset it.</p>
 <?php require __DIR__ . '/includes/footer.php'; ?>

@@ -7,15 +7,44 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/uploads.php';
 
-const TICKET_STATUSES   = ['new', 'open', 'in_progress', 'waiting', 'resolved', 'closed', 'cancelled'];
+const TICKET_STATUSES   = ['pending_approval', 'new', 'open', 'in_progress', 'waiting', 'resolved', 'closed', 'cancelled', 'rejected'];
+const WORK_STATUSES     = ['new', 'open', 'in_progress', 'waiting', 'resolved', 'closed', 'cancelled'];  // what support teams handle
 const ACTIVE_STATUSES   = ['new', 'open', 'in_progress', 'waiting'];
-const FINAL_STATUSES    = ['closed', 'cancelled'];
+const FINAL_STATUSES    = ['closed', 'cancelled', 'rejected'];
 const TICKET_PRIORITIES = ['critical', 'high', 'medium', 'low'];   // most urgent first
 const STAFF_ROLES       = ['agent', 'admin'];
+const APPROVER_ROLES    = ['it_manager', 'admin'];   // admin can stand in so requests never get stuck
+
+// Request types and the support teams that receive them (migration 004).
+const REQUEST_TYPES = [
+    'access'   => 'Access Request',
+    'incident' => 'Incident Request',
+    'service'  => 'Service Request',
+];
+const REQUEST_TYPE_HELP = [
+    'access'   => 'Get access to equipment, software, systems or accounts.',
+    'incident' => 'Report something that is broken, down or not working.',
+    'service'  => 'Ask for an IT service, setup or installation.',
+];
+const SUPPORT_GROUPS = [
+    'ITG' => 'ITG – IT Support Group',
+    'CCG' => 'CCG – Cost Control Group',
+];
+const SUPPORT_GROUP_HELP = [
+    'ITG' => 'Hardware, software, network, Microsoft, security and other IT services.',
+    'CCG' => 'Unit rates, vendor lists, terms of reference and contract support.',
+];
+// Which request types each team takes. CCG only takes its own service requests.
+const GROUP_REQUEST_TYPES = [
+    'ITG' => ['access', 'incident', 'service'],
+    'CCG' => ['service'],
+];
 
 // Where IT staff may move a ticket from each status (PLAN.md §3).
 // Closing is a separate, confirmed action from Resolved; cancelling is the requester's only.
 const STAFF_TRANSITIONS = [
+    'pending_approval' => [],   // only the IT Manager moves it on (decide_approval())
+    'rejected'    => [],
     'new'         => ['open', 'in_progress', 'waiting', 'resolved'],
     'open'        => ['in_progress', 'waiting', 'resolved'],
     'in_progress' => ['open', 'waiting', 'resolved'],
@@ -34,6 +63,8 @@ const TEXT_MAX    = 10000;
 function status_label(string $status, bool $forRequester = false): string
 {
     return match ($status) {
+        'pending_approval' => 'Waiting for approval',
+        'rejected'    => 'Not approved',
         'new'         => 'New',
         'open'        => 'Open',
         'in_progress' => 'In progress',
@@ -66,6 +97,38 @@ function category_display(?string $name, ?string $parentName): string
     return $parentName ? $parentName . ' › ' . $name : (string) $name;
 }
 
+function role_label(string $role): string
+{
+    return match ($role) {
+        'it_manager' => 'IT Manager',
+        default      => ucfirst($role),
+    };
+}
+
+function request_type_label(?string $type): string
+{
+    return $type === null ? 'General (before request types)' : (REQUEST_TYPES[$type] ?? ucfirst($type));
+}
+
+function support_group_label(?string $group, bool $short = false): string
+{
+    if ($group === null) {
+        return 'Not set';
+    }
+    return $short ? $group : (SUPPORT_GROUPS[$group] ?? $group);
+}
+
+function approval_label(string $status): string
+{
+    return match ($status) {
+        'not_required' => 'Not required',
+        'pending'      => 'Waiting for IT Manager',
+        'approved'     => 'Approved',
+        'rejected'     => 'Not approved',
+        default        => ucfirst($status),
+    };
+}
+
 // ---------- Permissions (the ONE place these are decided, RULES.md §4.3) ----------
 
 function is_staff(array $user): bool
@@ -78,15 +141,51 @@ function is_requester(array $user, array $ticket): bool
     return (int) $ticket['requester_id'] === (int) $user['id'];
 }
 
-function can_view_ticket(array $user, array $ticket): bool
+function is_approver(array $user): bool
 {
-    return is_staff($user) || is_requester($user, $ticket);
+    return in_array($user['role'], APPROVER_ROLES, true);
 }
 
-// Assign, change status/priority/category, write internal notes.
+// The support team an agent works in, or null if they work both (admins always see both).
+function user_group(array $user): ?string
+{
+    $g = $user['support_group'] ?? null;
+    return ($user['role'] === 'agent' && isset(SUPPORT_GROUPS[$g])) ? $g : null;
+}
+
+// A ticket reaches the support teams only once it needs no approval or has been approved.
+function ticket_released(array $ticket): bool
+{
+    return in_array($ticket['approval_status'] ?? 'not_required', ['not_required', 'approved'], true);
+}
+
+function can_view_ticket(array $user, array $ticket): bool
+{
+    if (is_requester($user, $ticket) || $user['role'] === 'admin') {
+        return true;
+    }
+    if ($user['role'] === 'agent') {
+        $group = user_group($user);
+        return ticket_released($ticket) && ($group === null || $ticket['support_group'] === $group);
+    }
+    if ($user['role'] === 'it_manager') {
+        return (int) $ticket['requires_approval'] === 1;
+    }
+    return false;
+}
+
+// Assign, change status/priority/category, write internal notes. Not while waiting for approval.
 function can_edit_ticket(array $user, array $ticket): bool
 {
-    return is_staff($user) && !in_array($ticket['status'], FINAL_STATUSES, true);
+    return is_staff($user) && can_view_ticket($user, $ticket) && ticket_released($ticket)
+        && !in_array($ticket['status'], FINAL_STATUSES, true) && $ticket['status'] !== 'pending_approval';
+}
+
+// IT Manager (or admin) approves or rejects. Nobody approves their own request.
+function can_approve_ticket(array $user, array $ticket): bool
+{
+    return is_approver($user) && !is_requester($user, $ticket)
+        && $ticket['status'] === 'pending_approval' && $ticket['approval_status'] === 'pending';
 }
 
 function can_reply(array $user, array $ticket): bool
@@ -94,13 +193,20 @@ function can_reply(array $user, array $ticket): bool
     if (!can_view_ticket($user, $ticket) || in_array($ticket['status'], FINAL_STATUSES, true)) {
         return false;
     }
+    // While waiting for approval the conversation is between the requester and the approver.
+    if ($ticket['status'] === 'pending_approval') {
+        return is_requester($user, $ticket) || is_approver($user);
+    }
+    if (!is_staff($user) && !is_requester($user, $ticket)) {
+        return false;   // the IT Manager reads approved tickets but does not work them
+    }
     // A requester answers a resolved ticket by reopening it (see reopen_ticket()).
     return is_staff($user) || $ticket['status'] !== 'resolved';
 }
 
 function can_cancel_ticket(array $user, array $ticket): bool
 {
-    return is_requester($user, $ticket) && $ticket['status'] === 'new';
+    return is_requester($user, $ticket) && in_array($ticket['status'], ['new', 'pending_approval'], true);
 }
 
 function can_reopen_ticket(array $user, array $ticket): bool
@@ -123,10 +229,11 @@ function find_ticket(string $ref): ?array
     $st = db()->prepare(
         'SELECT t.*, r.full_name AS requester_name, r.email AS requester_email,
                 a.full_name AS assignee_name, c.name AS category_name, pc.name AS parent_category_name,
-                d.name AS department_name
+                d.name AS department_name, ap.full_name AS approver_name
          FROM tickets t
          JOIN users r            ON r.id = t.requester_id
          LEFT JOIN users a       ON a.id = t.assignee_id
+         LEFT JOIN users ap      ON ap.id = t.approver_id
          JOIN categories c       ON c.id = t.category_id
          LEFT JOIN categories pc ON pc.id = c.parent_id
          LEFT JOIN departments d ON d.id = t.department_id
@@ -136,30 +243,53 @@ function find_ticket(string $ref): ?array
     return $st->fetch() ?: null;
 }
 
-function staff_members(): array
+// People who can work tickets of a support team: agents of that team, agents who work both teams, and admins.
+// $group null = everyone in support (for tickets from before support teams existed).
+function staff_members(?string $group = null): array
 {
-    return db()->query(
-        "SELECT id, full_name, role FROM users WHERE is_active = 1 AND role IN ('agent','admin') ORDER BY full_name"
-    )->fetchAll();
+    $st = db()->prepare(
+        "SELECT id, full_name, role, support_group FROM users
+         WHERE is_active = 1 AND (role = 'admin' OR (role = 'agent' AND (? IS NULL OR support_group IS NULL OR support_group = ?)))
+         ORDER BY full_name"
+    );
+    $st->execute([$group, $group]);
+    return $st->fetchAll();
 }
 
-function find_staff(int $id): ?array
+function find_staff(int $id, ?string $group = null): ?array
 {
-    $st = db()->prepare("SELECT id, full_name FROM users WHERE id = ? AND is_active = 1 AND role IN ('agent','admin')");
-    $st->execute([$id]);
+    $st = db()->prepare(
+        "SELECT id, full_name FROM users
+         WHERE id = ? AND is_active = 1 AND (role = 'admin' OR (role = 'agent' AND (? IS NULL OR support_group IS NULL OR support_group = ?)))"
+    );
+    $st->execute([$id, $group, $group]);
     return $st->fetch() ?: null;
 }
 
-// Active categories as [{id, name, children: [{id, name}, ...]}, ...]. Parents with children are group headings only.
-function category_groups(): array
+// Active categories as [{id, name, request_type, support_group, children: [{id, name}, ...]}, ...].
+// Parents with children are group headings only.
+// $scope: optional 'request_type' and 'support_group' keys; a null value matches the original categories.
+function category_groups(array $scope = []): array
 {
-    $rows = db()->query(
-        'SELECT id, name, parent_id FROM categories WHERE is_active = 1 ORDER BY sort_order, name'
-    )->fetchAll();
+    $where = ['is_active = 1'];
+    $params = [];
+    foreach (['request_type', 'support_group'] as $col) {
+        if (array_key_exists($col, $scope)) {
+            $where[] = "{$col} <=> ?";
+            $params[] = $scope[$col];
+        }
+    }
+    $st = db()->prepare(
+        'SELECT id, name, parent_id, request_type, support_group FROM categories WHERE ' . implode(' AND ', $where)
+        . ' ORDER BY sort_order, name'
+    );
+    $st->execute($params);
+    $rows = $st->fetchAll();
     $groups = [];
     foreach ($rows as $r) {
         if ($r['parent_id'] === null) {
-            $groups[(int) $r['id']] = ['id' => (int) $r['id'], 'name' => $r['name'], 'children' => []];
+            $groups[(int) $r['id']] = ['id' => (int) $r['id'], 'name' => $r['name'], 'request_type' => $r['request_type'],
+                                       'support_group' => $r['support_group'], 'children' => []];
         }
     }
     foreach ($rows as $r) {
@@ -170,11 +300,19 @@ function category_groups(): array
     return array_values($groups);
 }
 
+// The categories staff may move a ticket to: same request type and team (original categories for older tickets).
+function ticket_category_scope(array $ticket): array
+{
+    return $ticket['request_type'] === null
+        ? ['request_type' => null, 'support_group' => null]
+        : ['request_type' => $ticket['request_type'], 'support_group' => $ticket['support_group']];
+}
+
 // A category a ticket may be filed under: active, and not a heading that has sub-categories.
 function find_selectable_category(int $id): ?array
 {
     $st = db()->prepare(
-        'SELECT c.id, c.name, p.name AS parent_name,
+        'SELECT c.id, c.name, c.request_type, c.support_group, c.requires_approval, p.name AS parent_name,
                 (SELECT COUNT(*) FROM categories k WHERE k.parent_id = c.id AND k.is_active = 1) AS kids
          FROM categories c LEFT JOIN categories p ON p.id = c.parent_id
          WHERE c.id = ? AND c.is_active = 1'
@@ -182,6 +320,88 @@ function find_selectable_category(int $id): ?array
     $st->execute([$id]);
     $row = $st->fetch();
     return ($row && (int) $row['kids'] === 0) ? $row : null;
+}
+
+// ---------- Request catalog (new-ticket form) ----------
+
+// Every active catalog entry, shaped for the form:
+// [group => [type => [ {id, name, description, approval, children: [{id, name, approval}]} ]]].
+// Incident categories have no children: the category itself is what the employee picks.
+function request_catalog(): array
+{
+    $rows = db()->query(
+        "SELECT id, name, parent_id, request_type, support_group, requires_approval, description
+         FROM categories
+         WHERE is_active = 1 AND request_type IS NOT NULL AND support_group IS NOT NULL
+         ORDER BY sort_order, name"
+    )->fetchAll();
+    $parents = [];
+    foreach ($rows as $r) {
+        if ($r['parent_id'] === null) {
+            $parents[(int) $r['id']] = ['id' => (int) $r['id'], 'name' => $r['name'], 'description' => (string) $r['description'],
+                                        'approval' => (int) $r['requires_approval'] === 1, 'children' => [],
+                                        'group' => $r['support_group'], 'type' => $r['request_type']];
+        }
+    }
+    foreach ($rows as $r) {
+        $pid = (int) $r['parent_id'];
+        if ($r['parent_id'] !== null && isset($parents[$pid])
+            && $parents[$pid]['group'] === $r['support_group'] && $parents[$pid]['type'] === $r['request_type']) {
+            $parents[$pid]['children'][] = ['id' => (int) $r['id'], 'name' => $r['name'],
+                                            'approval' => (int) $r['requires_approval'] === 1];
+        }
+    }
+    $catalog = [];
+    foreach (GROUP_REQUEST_TYPES as $group => $types) {
+        foreach ($types as $type) {
+            $catalog[$group][$type] = [];
+        }
+    }
+    foreach ($parents as $p) {
+        if (isset($catalog[$p['group']][$p['type']])) {
+            $catalog[$p['group']][$p['type']][] = $p;
+        }
+    }
+    return $catalog;
+}
+
+// Checks the employee's chain of choices against the catalog and returns [leaf category, null] or [null, message].
+// The leaf decides routing and approval; nothing about routing is taken from the browser.
+// $form: support_group, request_type, category (top level id), subcategory (id, 0 when the category has none).
+function resolve_request(array $form, array $catalog): array
+{
+    $group = $form['support_group'];
+    if (!isset(GROUP_REQUEST_TYPES[$group])) {
+        return [null, 'Choose the team that should handle your request: ITG or CCG.'];
+    }
+    $type = $form['request_type'];
+    if (!in_array($type, GROUP_REQUEST_TYPES[$group], true)) {
+        return [null, 'Choose a request type: Access, Incident or Service request.'];
+    }
+    $category = null;
+    foreach ($catalog[$group][$type] ?? [] as $c) {
+        if ($c['id'] === $form['category']) {
+            $category = $c;
+        }
+    }
+    if (!$category) {
+        return [null, 'Choose a category from the list for a ' . strtolower(REQUEST_TYPES[$type]) . '.'];
+    }
+    $leafId = 0;
+    if (!$category['children']) {
+        $leafId = $category['id'];
+    } else {
+        foreach ($category['children'] as $child) {
+            if ($child['id'] === $form['subcategory']) {
+                $leafId = $child['id'];
+            }
+        }
+    }
+    $leaf = $leafId ? find_selectable_category($leafId) : null;
+    if (!$leaf || $leaf['support_group'] !== $group || $leaf['request_type'] !== $type) {
+        return [null, 'Choose a sub-category under ' . $category['name'] . '.'];
+    }
+    return [$leaf, null];
 }
 
 function active_departments(): array
@@ -217,9 +437,6 @@ function new_ticket_problem(array $form): ?string
     $len = mb_strlen($form['subject']);
     if ($len < 5 || $len > SUBJECT_MAX) {
         return 'Give the ticket a short subject between 5 and ' . SUBJECT_MAX . ' characters, e.g. "Printer on 2nd floor is jammed".';
-    }
-    if (!find_selectable_category($form['category_id'])) {
-        return 'Choose the category that best matches the problem.';
     }
     if (!in_array($form['priority'], TICKET_PRIORITIES, true)) {
         return 'Choose how urgent this is.';
@@ -285,17 +502,29 @@ function add_event(int $ticketId, ?int $actorId, string $event, ?string $old = n
 }
 
 // Creates the ticket with its first timeline event and attachments. Returns the new reference.
-function create_ticket(array $user, array $form, array $files): string
+// $leaf is the category from resolve_request(): it decides the request type, the support team and
+// whether the IT Manager must approve first. Approval-bound tickets start as 'pending_approval'
+// with no due times; the clock starts when the IT Manager approves (decide_approval()).
+function create_ticket(array $user, array $form, array $leaf, array $files): string
 {
     $reference = '';
-    ticket_transaction(function (array &$moved) use ($user, $form, $files, &$reference): ?string {
-        [$respond, $resolve] = sla_minutes($form['priority']);
+    ticket_transaction(function (array &$moved) use ($user, $form, $leaf, $files, &$reference): ?string {
+        $needsApproval = (int) $leaf['requires_approval'] === 1;
+        if ($needsApproval) {
+            $status = 'pending_approval';
+            $due = 'NULL, NULL';
+        } else {
+            [$respond, $resolve] = sla_minutes($form['priority']);
+            $status = 'new';
+            $due = "NOW() + INTERVAL {$respond} MINUTE, NOW() + INTERVAL {$resolve} MINUTE";
+        }
         db()->prepare(
-            "INSERT INTO tickets (requester_id, category_id, department_id, subject, description, priority, status,
-                                  due_response_at, due_resolution_at)
-             VALUES (?, ?, ?, ?, ?, ?, 'new', NOW() + INTERVAL {$respond} MINUTE, NOW() + INTERVAL {$resolve} MINUTE)"
-        )->execute([(int) $user['id'], $form['category_id'], $form['department_id'] ?: null,
-                    $form['subject'], $form['description'], $form['priority']]);
+            "INSERT INTO tickets (requester_id, category_id, request_type, support_group, requires_approval, approval_status,
+                                  department_id, subject, description, priority, status, due_response_at, due_resolution_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, {$due})"
+        )->execute([(int) $user['id'], (int) $leaf['id'], $leaf['request_type'], $leaf['support_group'],
+                    $needsApproval ? 1 : 0, $needsApproval ? 'pending' : 'not_required',
+                    $form['department_id'] ?: null, $form['subject'], $form['description'], $form['priority'], $status]);
         $id = (int) db()->lastInsertId();
 
         db()->prepare("UPDATE tickets SET reference = CONCAT(?, '-', YEAR(created_at), '-', LPAD(id, 6, '0')) WHERE id = ?")
@@ -305,11 +534,54 @@ function create_ticket(array $user, array $form, array $files): string
         $reference = (string) $st->fetchColumn();
 
         add_event($id, (int) $user['id'], 'created');
+        if ($needsApproval) {
+            add_event($id, null, 'approval_requested', null, (string) $leaf['support_group']);
+        }
         store_uploads($files, $id, null, (int) $user['id'], $moved);
-        audit('ticket_created', null, $reference . ' (' . $form['priority'] . ')');
+        audit('ticket_created', null, $reference . ' (' . $leaf['request_type'] . ', ' . $leaf['support_group'] . ', '
+            . $form['priority'] . ($needsApproval ? ', needs approval' : '') . ')');
         return null;
     });
     return $reference;
+}
+
+// The IT Manager's decision. Approve: the ticket goes to its support team as New and the due times start now.
+// Reject: the ticket ends as Not approved. The comment (required when rejecting) is shown to the requester.
+function decide_approval(array $actor, array $ticket, bool $approve, string $comment): ?string
+{
+    if (!can_approve_ticket($actor, $ticket)) {
+        return is_requester($actor, $ticket)
+            ? 'You cannot approve your own request. Another IT Manager has to decide.'
+            : 'This request is no longer waiting for approval.';
+    }
+    if (!$approve && mb_strlen($comment) < 5) {
+        return 'Tell the requester why the request is not approved (at least 5 characters).';
+    }
+    if (mb_strlen($comment) > 1000) {
+        return 'Keep the approval comment under 1000 characters.';
+    }
+    [$respond, $resolve] = sla_minutes((string) $ticket['priority']);
+    return ticket_transaction(function (array &$moved) use ($actor, $ticket, $approve, $comment, $respond, $resolve): ?string {
+        $set = $approve
+            ? "status = 'new', approval_status = 'approved',
+               due_response_at = NOW() + INTERVAL {$respond} MINUTE, due_resolution_at = NOW() + INTERVAL {$resolve} MINUTE"
+            : "status = 'rejected', approval_status = 'rejected', closed_at = NOW()";
+        $st = db()->prepare(
+            "UPDATE tickets SET {$set}, approver_id = ?, approval_decided_at = NOW(), approval_comment = ?
+             WHERE id = ? AND status = 'pending_approval' AND approval_status = 'pending'"
+        );
+        $st->execute([(int) $actor['id'], $comment !== '' ? $comment : null, (int) $ticket['id']]);
+        if ($st->rowCount() !== 1) {
+            return TICKET_CONFLICT;
+        }
+        if ($comment !== '') {
+            insert_comment($actor, $ticket, $comment, false, [], $moved, false);
+        }
+        add_event((int) $ticket['id'], (int) $actor['id'], $approve ? 'approved' : 'rejected', null, (string) $ticket['support_group']);
+        add_event((int) $ticket['id'], (int) $actor['id'], 'status_changed', 'pending_approval', $approve ? 'new' : 'rejected');
+        audit($approve ? 'ticket_approved' : 'ticket_rejected', (int) $ticket['requester_id'], (string) $ticket['reference']);
+        return null;
+    });
 }
 
 // Status change + timeline + audit. Caller checks the transition and runs the transaction.
@@ -371,9 +643,9 @@ function assign_ticket(array $actor, array $ticket, ?int $assigneeId): ?string
     }
     $assignee = null;
     if ($assigneeId !== null) {
-        $assignee = find_staff($assigneeId);
+        $assignee = find_staff($assigneeId, $ticket['support_group']);
         if (!$assignee) {
-            return 'Choose an active IT support member.';
+            return 'Choose an active member of the ' . support_group_label($ticket['support_group'], true) . ' support team.';
         }
     }
     $from = (string) $ticket['status'];
@@ -440,8 +712,9 @@ function change_category(array $actor, array $ticket, int $categoryId): ?string
         return 'This ticket can no longer be changed.';
     }
     $category = find_selectable_category($categoryId);
-    if (!$category) {
-        return 'Choose a category from the list.';
+    $scope = ticket_category_scope($ticket);
+    if (!$category || $category['request_type'] !== $scope['request_type'] || $category['support_group'] !== $scope['support_group']) {
+        return 'Choose a category from the list. It must stay within the same request type and team.';
     }
     if ((int) $category['id'] === (int) $ticket['category_id']) {
         return 'The ticket is already in that category.';
@@ -460,7 +733,9 @@ function change_category(array $actor, array $ticket, int $categoryId): ?string
 }
 
 // Inserts a comment and its files. Runs inside a caller's transaction.
-function insert_comment(array $author, array $ticket, string $body, bool $internal, array $files, array &$moved): void
+// $isSupportReply false = an approval comment, which must not stop the support team's response clock.
+function insert_comment(array $author, array $ticket, string $body, bool $internal, array $files, array &$moved,
+                        bool $isSupportReply = true): void
 {
     db()->prepare('INSERT INTO ticket_comments (ticket_id, author_id, body, is_internal) VALUES (?, ?, ?, ?)')
         ->execute([(int) $ticket['id'], (int) $author['id'], $body, $internal ? 1 : 0]);
@@ -468,7 +743,8 @@ function insert_comment(array $author, array $ticket, string $body, bool $intern
     store_uploads($files, (int) $ticket['id'], $commentId, (int) $author['id'], $moved);
 
     // First public reply from IT staff (not the requester themselves) stops the response clock.
-    $firstResponse = is_staff($author) && !$internal && !is_requester($author, $ticket);
+    $firstResponse = $isSupportReply && is_staff($author) && !$internal && !is_requester($author, $ticket)
+                  && $ticket['status'] !== 'pending_approval';
     db()->prepare('UPDATE tickets SET updated_at = NOW()'
                 . ($firstResponse ? ', first_response_at = COALESCE(first_response_at, NOW())' : '')
                 . ' WHERE id = ?')
@@ -613,6 +889,7 @@ function ticket_rows(array $where, array $params, string $orderBy, int $page, in
     $st = db()->prepare(
         "SELECT t.id, t.reference, t.subject, t.status, t.priority, t.created_at, t.updated_at,
                 t.due_resolution_at, t.assignee_id, t.requester_id,
+                t.request_type, t.support_group, t.requires_approval, t.approval_status, t.approval_decided_at,
                 r.full_name AS requester_name, a.full_name AS assignee_name,
                 c.name AS category_name, pc.name AS parent_category_name
          {$from} ORDER BY {$orderBy} LIMIT ? OFFSET ?"
@@ -640,21 +917,50 @@ function sql_in(array $values): string
     return "'" . implode("','", $values) . "'";
 }
 
+// SQL limits for the support queue: an agent sees only released tickets of their own team.
+// Uses the alias t. Returns [where fragments, params].
+function staff_scope(array $user): array
+{
+    if ($user['role'] === 'admin') {
+        return [[], []];
+    }
+    $where = ["t.approval_status IN ('not_required','approved')"];
+    $params = [];
+    if (($group = user_group($user)) !== null) {
+        $where[] = 't.support_group = ?';
+        $params[] = $group;
+    }
+    return [$where, $params];
+}
+
+function approval_counts(array $user): array
+{
+    $st = db()->prepare(
+        "SELECT COALESCE(SUM(status = 'pending_approval' AND requester_id <> ?), 0)       AS pending,
+                COALESCE(SUM(approver_id = ? AND approval_decided_at >= CURDATE()), 0)   AS decided_today
+         FROM tickets WHERE requires_approval = 1"
+    );
+    $st->execute([(int) $user['id'], (int) $user['id']]);
+    return array_map('intval', $st->fetch() ?: []);
+}
+
 function dashboard_counts(array $user): array
 {
     $active = sql_in(ACTIVE_STATUSES);
     if (is_staff($user)) {
+        [$scope, $params] = staff_scope($user);
+        $where = implode(' AND ', array_merge(["t.status IN ({$active})"], $scope));
         $st = db()->prepare(
-            "SELECT COALESCE(SUM(assignee_id IS NULL), 0)                                   AS unassigned,
-                    COALESCE(SUM(assignee_id = ?), 0)                                       AS mine,
-                    COUNT(*)                                                                AS active,
-                    COALESCE(SUM(due_resolution_at IS NOT NULL AND due_resolution_at < NOW()), 0) AS overdue
-             FROM tickets WHERE status IN ({$active})"
+            "SELECT COALESCE(SUM(t.assignee_id IS NULL), 0)                                     AS unassigned,
+                    COALESCE(SUM(t.assignee_id = ?), 0)                                         AS mine,
+                    COUNT(*)                                                                    AS active,
+                    COALESCE(SUM(t.due_resolution_at IS NOT NULL AND t.due_resolution_at < NOW()), 0) AS overdue
+             FROM tickets t WHERE {$where}"
         );
-        $st->execute([(int) $user['id']]);
+        $st->execute(array_merge([(int) $user['id']], $params));
     } else {
         $st = db()->prepare(
-            "SELECT COALESCE(SUM(status IN ('new','open','in_progress')), 0) AS in_hand,
+            "SELECT COALESCE(SUM(status IN ('pending_approval','new','open','in_progress')), 0) AS in_hand,
                     COALESCE(SUM(status = 'waiting'), 0)                    AS waiting,
                     COALESCE(SUM(status = 'resolved'), 0)                   AS resolved,
                     COUNT(*)                                                AS total
@@ -669,8 +975,9 @@ function dashboard_counts(array $user): array
 function my_ticket_counts(array $user): array
 {
     $st = db()->prepare(
-        "SELECT COALESCE(SUM(status IN ('new','open','in_progress')), 0) AS in_hand,
-                COALESCE(SUM(status = 'waiting'), 0) AS waiting
+        "SELECT COALESCE(SUM(status IN ('pending_approval','new','open','in_progress')), 0) AS in_hand,
+                COALESCE(SUM(status = 'waiting'), 0) AS waiting,
+                COALESCE(SUM(status = 'pending_approval'), 0) AS pending_approval
          FROM tickets WHERE requester_id = ?"
     );
     $st->execute([(int) $user['id']]);

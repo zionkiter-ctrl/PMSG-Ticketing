@@ -8,7 +8,8 @@ function status_badge(string $status, bool $forRequester = false): string
 {
     $class = match ($status) {
         'new'       => 'badge-info',
-        'waiting'   => 'badge-warn',
+        'waiting', 'pending_approval' => 'badge-warn',
+        'rejected'  => 'badge-error',
         'resolved'  => 'badge-ok',
         'closed', 'cancelled' => 'badge-off',
         default     => '',
@@ -27,6 +28,25 @@ function priority_badge(string $priority): string
     return '<span class="badge ' . $class . '">' . e(priority_label($priority)) . '</span>';
 }
 
+// Team and request type shown together, e.g. "ITG · Access Request".
+function routing_badge(array $ticket): string
+{
+    $group = $ticket['support_group'] ?? null;
+    return '<span class="badge badge-admin">' . e(support_group_label($group, true)) . '</span> '
+         . '<span class="small">' . e(request_type_label($ticket['request_type'] ?? null)) . '</span>';
+}
+
+function approval_badge(string $status): string
+{
+    $class = match ($status) {
+        'pending'  => 'badge-warn',
+        'approved' => 'badge-ok',
+        'rejected' => 'badge-error',
+        default    => 'badge-off',
+    };
+    return '<span class="badge ' . $class . '">' . e(approval_label($status)) . '</span>';
+}
+
 function ticket_url(string $reference): string
 {
     return url_with('tickets/view.php', ['ref' => $reference]);
@@ -41,10 +61,21 @@ function due_tag(array $ticket): string
     return (is_overdue($ticket) ? '<span class="badge badge-error">Overdue</span> ' : '') . time_tag($ticket['due_resolution_at']);
 }
 
-function category_options(array $groups, int $selected): string
+// $prefixed: headings start with team and request type ("ITG Access › Hardware"),
+// needed wherever the same heading name appears under several request types.
+function category_heading(array $g, bool $prefixed): string
+{
+    if (!$prefixed || ($g['request_type'] ?? null) === null) {
+        return $g['name'];
+    }
+    return $g['support_group'] . ' ' . explode(' ', REQUEST_TYPES[$g['request_type']] ?? '')[0] . ' › ' . $g['name'];
+}
+
+function category_options(array $groups, int $selected, bool $prefixed = false): string
 {
     $html = '';
     foreach ($groups as $g) {
+        $g['name'] = category_heading($g, $prefixed);
         if (!$g['children']) {
             $html .= '<option value="' . (int) $g['id'] . '"' . ($selected === $g['id'] ? ' selected' : '') . '>'
                    . e($g['name']) . '</option>';
@@ -99,6 +130,10 @@ function event_text(array $ev, bool $forRequester): string
                               : $who . ' assigned the ticket to <strong>' . e($new) . '</strong>',
         'priority_changed' => $who . ' changed the priority from ' . e(priority_label($old)) . ' to ' . e(priority_label($new)),
         'category_changed' => $who . ' changed the category from ' . e($old) . ' to ' . e($new),
+        'approval_requested' => 'This request needs IT Manager approval before it goes to '
+                              . e(support_group_label($new, true)) . ' support',
+        'approved'         => $who . ' approved this request and sent it to ' . e(support_group_label($new, true)) . ' support',
+        'rejected'         => $who . ' did not approve this request',
         default            => $who . ' updated the ticket',
     };
 }
