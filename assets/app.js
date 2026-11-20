@@ -98,6 +98,14 @@
     }
   });
 
+  // ---- Table rows that open a page when clicked anywhere (the link inside still works by keyboard) ----
+  document.addEventListener('click', function (ev) {
+    var row = ev.target.closest && ev.target.closest('tr[data-href]');
+    if (!row || ev.target.closest('a, button, input, select, textarea, label')) return;
+    if (window.getSelection && String(window.getSelection())) return;   // selecting text, not clicking
+    window.location.href = row.getAttribute('data-href');
+  });
+
   // ---- Confirm one particular submit button (e.g. "Don't approve") ----
   $$('[data-confirm-click]').forEach(function (btn) {
     btn.addEventListener('click', function (ev) {
@@ -182,11 +190,15 @@
       o.value = value; o.textContent = text;
       return o;
     };
+    var groupTypes = {};
+    try { groupTypes = JSON.parse(requestForm.getAttribute('data-group-types') || '{}'); } catch (err) { groupTypes = {}; }
     var currentGroup = function () { return checked('support_group'); };
+    var typesFor = function (g) { return groupTypes[g] || []; };
     var currentType = function () {
-      var g = currentGroup();
-      if (g === 'CCG') return 'service';          // CCG only takes service requests
-      return g === 'ITG' ? checked('request_type') : '';
+      var types = typesFor(currentGroup());
+      if (types.length === 1) return types[0];   // e.g. CCG and TSG only take service requests
+      var t = checked('request_type');
+      return types.indexOf(t) >= 0 ? t : '';
     };
     var categoryList = function () {
       var g = currentGroup(), t = currentType();
@@ -209,7 +221,7 @@
       subSelect.innerHTML = '';
       subSelect.appendChild(option('0', 'Choose a sub-category…'));
       if (cat) {
-        [[false, 'No approval needed'], [true, 'IT Manager approval required']].forEach(function (pair) {
+        [[false, 'No approval needed'], [true, 'IT Manager/Admin approval required']].forEach(function (pair) {
           var items = cat.children.filter(function (ch) { return ch.approval === pair[0]; });
           if (!items.length) return;
           var og = document.createElement('optgroup');
@@ -231,12 +243,15 @@
     };
 
     var render = function () {
-      var g = currentGroup(), t = currentType();
-      step('type').hidden = g !== 'ITG';
+      var g = currentGroup(), t = currentType(), types = typesFor(g);
+      step('type').hidden = types.length < 2;
+      $$('[data-type-option]', requestForm).forEach(function (opt) {
+        opt.hidden = types.indexOf(opt.getAttribute('data-type-option')) < 0;
+      });
       fillCategories();
       var cats = categoryList();
       step('category').hidden = cats.length === 0;
-      catLabel.textContent = g === 'CCG' ? 'Request category' : (t === 'incident' ? 'Incident category' : 'Category');
+      catLabel.textContent = t === 'incident' ? 'Incident category' : (types.length === 1 ? 'Request category' : 'Category');
 
       var cat = findCategory();
       catHint.textContent = (cat && cat.description) || '';
@@ -256,10 +271,10 @@
       if (approval !== null) {
         note.innerHTML = '';
         var strong = document.createElement('strong');
-        strong.textContent = approval ? 'IT Manager approval required.' : 'No approval needed.';
+        strong.textContent = approval ? 'IT Manager/Admin approval required.' : 'No approval needed.';
         note.appendChild(strong);
         note.appendChild(document.createTextNode(approval
-          ? ' Your ticket goes to the IT Manager first, then to ' + g + ' support once approved.'
+          ? ' Your ticket goes to the IT Manager/Admin first, then to ' + g + ' support once approved.'
           : ' Your ticket goes straight to ' + g + ' support.'));
       }
       step('details').hidden = approval === null;

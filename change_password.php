@@ -31,6 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                               password_changed_at = NOW(), session_version = session_version + 1
              WHERE id = ?'
         )->execute([hash_password($new), $me['id']]);
+        cancel_reset_codes((int) $me['id']);
 
         $st = db()->prepare('SELECT id, session_version FROM users WHERE id = ?');
         $st->execute([$me['id']]);

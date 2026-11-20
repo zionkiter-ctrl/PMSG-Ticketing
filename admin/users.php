@@ -3,21 +3,26 @@
 require __DIR__ . '/../includes/bootstrap.php';
 $me = require_role(['admin']);
 
-const ROLES = ['employee', 'agent', 'it_manager', 'admin'];
+// IT Manager and Admin are one role (migration 007): 'admin', shown as "IT Manager/Admin".
+const ROLES = ['employee', 'agent', 'admin'];
 const ROLE_HELP = [
     'employee'   => 'Submits tickets and follows their own requests.',
-    'agent'      => 'Support team member (ITG or CCG): works the queue and resolves tickets.',
-    'it_manager' => 'Approves or declines requests before they go to the support teams.',
-    'admin'      => 'Full access, including user management and settings.',
+    'agent'      => 'Support team member (ITG, CCG, TSG or IMS): works the queue and resolves tickets.',
+    'admin'      => 'Approves requests, sees every team, manages users and settings.',
 ];
-const TEAMS = ['ITG' => 'ITG – IT Support Group', 'CCG' => 'CCG – Cost Control Group'];
+const TEAMS = [
+    'ITG' => 'ITG – Information Technology Group',
+    'CCG' => 'CCG – Cost Control Group',
+    'TSG' => 'TSG – Technical Services Group',
+    'IMS' => 'IMS – Integrated Management System',
+];
 
 function role_name(string $role): string
 {
-    return $role === 'it_manager' ? 'IT Manager' : ucfirst($role);
+    return in_array($role, ['admin', 'it_manager'], true) ? 'IT Manager/Admin' : ucfirst($role);
 }
 
-// '' = works both teams.
+// '' = works every team.
 function read_team(): ?string
 {
     $t = (string) ($_POST['support_group'] ?? '');
@@ -143,7 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 db()->prepare('UPDATE users SET support_group = ? WHERE id = ?')->execute([$team, $target['id']]);
                 audit('team_changed', (int) $target['id'], ($target['support_group'] ?? 'both') . ' -> ' . ($team ?? 'both'));
-                flash_set('ok', "{$target['email']} now works " . ($team ? TEAMS[$team] . ' tickets.' : 'tickets of both teams.'));
+                flash_set('ok', "{$target['email']} now works " . ($team ? TEAMS[$team] . ' tickets.' : 'tickets of every team.'));
                 redirect('admin/users.php');
             }
         } elseif ($action === 'toggle_active') {
@@ -169,6 +174,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                       session_version = session_version + 1
                      WHERE id = ?"
                 )->execute([hash_password($temp), $target['id']]);
+                cancel_reset_codes((int) $target['id']);
                 db()->prepare('DELETE FROM login_attempts WHERE email = ?')->execute([$target['email']]);
                 audit('password_reset', (int) $target['id']);
                 $newPassword    = $temp;
@@ -255,7 +261,7 @@ require __DIR__ . '/../includes/header.php';
     </fieldset>
     <label for="support_group">Support team <span class="muted">(agents only)</span></label>
     <select id="support_group" name="support_group" aria-describedby="team-hint">
-      <option value="">Both teams</option>
+      <option value="">All teams</option>
       <?php foreach (TEAMS as $t => $label): ?>
         <option value="<?= e($t) ?>" <?= $form['support_group'] === $t ? 'selected' : '' ?>><?= e($label) ?></option>
       <?php endforeach; ?>
@@ -318,7 +324,7 @@ require __DIR__ . '/../includes/header.php';
           <input type="hidden" name="action" value="set_team">
           <input type="hidden" name="user_id" value="<?= (int) $u['id'] ?>">
           <select name="support_group" class="small" aria-label="Support team for <?= e($u['email']) ?>" data-autosubmit>
-            <option value="">Both teams</option>
+            <option value="">All teams</option>
             <?php foreach (TEAMS as $t => $label): ?>
               <option value="<?= e($t) ?>" <?= $u['support_group'] === $t ? 'selected' : '' ?>><?= e($t) ?> team</option>
             <?php endforeach; ?>

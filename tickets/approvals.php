@@ -1,5 +1,5 @@
 <?php
-// IT Manager: requests that need approval before they reach ITG or CCG support.
+// IT Manager/Admin: requests that need approval before they reach their support team.
 // Approve or reject on the ticket page (tickets/view.php, decide_approval()).
 require __DIR__ . '/../includes/bootstrap.php';
 $me = require_role(['it_manager', 'admin']);
@@ -50,7 +50,7 @@ require __DIR__ . '/../includes/header.php';
 <div class="page-head">
   <div>
     <h1>Approvals</h1>
-    <p class="sub">Requests that need IT Manager approval. Approved tickets go to their support team (ITG or CCG); the oldest request is first.</p>
+    <p class="sub">Requests that need IT Manager/Admin approval. Approved tickets go to their support team (ITG, CCG, TSG or IMS); the oldest request is first.</p>
   </div>
 </div>
 

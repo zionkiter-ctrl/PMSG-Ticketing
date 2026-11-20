@@ -49,7 +49,7 @@ require __DIR__ . '/../includes/header.php';
 <div class="page-head">
   <div>
     <h1>My tickets</h1>
-    <p class="sub">Everything you have sent to ITG or CCG support, newest activity first.</p>
+    <p class="sub">Everything you have sent to the support teams, newest activity first.</p>
   </div>
   <a class="btn" href="<?= e(url('tickets/new.php')) ?>">New ticket</a>
 </div>

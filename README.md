@@ -5,7 +5,9 @@ Centralized IT support ticketing system. Stand-alone PHP + MariaDB/MySQL, no fra
 - **Plan, phases and data model:** [PLAN.md](PLAN.md)
 - **Rules every change must follow:** [RULES.md](RULES.md)
 
-Current stage: Phase 2 complete, plus request types (Access / Incident / Service), ITG/CCG routing and IT Manager approval (migration 004). Employees raise tickets with attachments and follow them;
+Current stage: Phase 2 complete, plus request types, approval by the IT Manager/Admin, four support teams
+(ITG, CCG, TSG, IMS), the sign-in redesign and self-service password reset (migrations 004–007); Phase 3 started
+(email queue). Employees raise tickets with attachments and follow them;
 IT staff work a queue, assign, reply, add internal notes and move tickets through the workflow.
 Email notifications arrive in Phase 3. Changes per phase: [CHANGELOG.md](CHANGELOG.md).
 
@@ -34,6 +36,9 @@ employee's department (ITG, CCG, TSG or IMS) and each agent's support team.
 
 **006 (Forgot password by email code):** paste `database\migrations\006_password_reset.sql` the same way,
 then add the `reset_*` and `mail` settings from `config.example.php` to `config.php`.
+
+**007 (four teams, IT Manager/Admin):** back up first (Export → Quick → SQL → Go), then paste
+`database\migrations\007_four_teams.sql`. Add the `office_*` and `retention` settings from `config.example.php`.
 
 After upgrading to Phase 2, also add the new settings from `config.example.php`
 (`timezone`, `ticket_prefix`, `tickets_per_page`, `sla_targets`, `storage_path`, `upload_max_mb`,
@@ -78,7 +83,7 @@ an Apache module (XAMPP). With PHP-FPM, set `upload_max_filesize = 11M` and `pos
 
 - Only an admin can create accounts. There is no public sign-up.
 - People sign in with email and password only. The account decides where they land: employees and
-  IT Managers/admins on the dashboard, ITG and CCG agents on their team's queue.
+  IT Manager/Admin on the dashboard, agents of ITG, CCG, TSG and IMS on their team's queue.
 - Every employee belongs to one department (ITG, CCG, TSG or IMS), set by the admin. Each department
   has its own colours in the app; ITG agents see blue and CCG agents teal.
 - "Remember me" on the sign-in page only remembers the email address on that device (90 days).

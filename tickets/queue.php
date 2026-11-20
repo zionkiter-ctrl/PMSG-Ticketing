@@ -1,6 +1,6 @@
 <?php
 // Support queue: unassigned / mine / all, filtered by team, status, priority and category, sorted by due time.
-// Agents see only their own team's tickets (ITG or CCG), and only once they need no approval or are approved.
+// Agents see only their own team's tickets (ITG, CCG, TSG or IMS), and only once they need no approval or are approved.
 require __DIR__ . '/../includes/bootstrap.php';
 $me = require_role(['agent', 'admin']);
 require __DIR__ . '/../includes/ticket_ui.php';
@@ -95,7 +95,7 @@ require __DIR__ . '/../includes/header.php';
   <div>
     <h1>Ticket queue<?= $myGroup !== null ? ' · ' . e($myGroup) : '' ?></h1>
     <p class="sub"><?= $myGroup !== null ? e(support_group_label($myGroup)) . ' tickets. ' : '' ?>Pick up new tickets, keep requesters updated and resolve issues.
-      Requests that need approval appear here once the IT Manager approves them.</p>
+      Requests that need approval appear here once the IT Manager/Admin approves them.</p>
   </div>
 </div>
 

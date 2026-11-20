@@ -6,8 +6,8 @@ require __DIR__ . '/lib/tickets.php';
 $intro = [
     'employee' => 'Report an IT problem or request, then follow it here until it is resolved.',
     'agent'    => 'Pick up tickets from the queue, keep requesters updated and resolve issues.',
-    'it_manager' => 'Approve or decline requests before they go to the ITG and CCG support teams.',
-    'admin'    => 'Oversee the support workflow, manage people and keep the system configured.',
+    'it_manager' => 'Approve or decline requests before they go to the support teams.',
+    'admin'    => 'Approve requests, oversee the four support teams, manage people and keep the system configured.',
 ];
 
 $firstName = explode(' ', trim($me['full_name']))[0];
@@ -42,6 +42,10 @@ require __DIR__ . '/includes/header.php';
   </div>
 <?php elseif ($staff): ?>
   <div class="stats">
+    <?php if ($approvals !== null): ?>
+      <a class="stat stat-link<?= $approvals['pending'] > 0 ? ' stat-alert' : '' ?>" href="<?= e(url('tickets/approvals.php')) ?>">
+        <span class="stat-num"><?= $approvals['pending'] ?></span><span class="stat-label">Waiting for approval</span></a>
+    <?php endif; ?>
     <a class="stat stat-link" href="<?= e(url_with('tickets/queue.php', ['view' => 'unassigned'])) ?>">
       <span class="stat-num"><?= $counts['unassigned'] ?></span><span class="stat-label">Unassigned</span></a>
     <a class="stat stat-link" href="<?= e(url_with('tickets/queue.php', ['view' => 'mine'])) ?>">
@@ -83,7 +87,7 @@ require __DIR__ . '/includes/header.php';
   <?php endif; ?>
   <a class="tile" href="<?= e(url('tickets/new.php')) ?>">
     <h2>New ticket</h2>
-    <p>Raise an access, incident or service request for ITG, or a request for CCG.</p>
+    <p>Raise a request for ITG, CCG, TSG or IMS, or report a problem.</p>
     <span class="tile-link">Report a problem →</span>
   </a>
   <a class="tile" href="<?= e(url('tickets/mine.php')) ?>">

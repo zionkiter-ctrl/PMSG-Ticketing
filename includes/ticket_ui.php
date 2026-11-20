@@ -130,7 +130,7 @@ function event_text(array $ev, bool $forRequester): string
                               : $who . ' assigned the ticket to <strong>' . e($new) . '</strong>',
         'priority_changed' => $who . ' changed the priority from ' . e(priority_label($old)) . ' to ' . e(priority_label($new)),
         'category_changed' => $who . ' changed the category from ' . e($old) . ' to ' . e($new),
-        'approval_requested' => 'This request needs IT Manager approval before it goes to '
+        'approval_requested' => 'This request needs IT Manager/Admin approval before it goes to '
                               . e(support_group_label($new, true)) . ' support',
         'approved'         => $who . ' approved this request and sent it to ' . e(support_group_label($new, true)) . ' support',
         'rejected'         => $who . ' did not approve this request',

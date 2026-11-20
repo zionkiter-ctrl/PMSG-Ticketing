@@ -20,7 +20,6 @@ function reset_setting(string $key): int
         'reset_code_attempts'   => 5,
         'reset_max_per_email'   => 3,    // codes per email per hour
         'reset_max_per_ip'      => 10,   // codes per IP address per hour
-        'reset_verified_minutes' => 10,  // time to choose the new password after the code was accepted
     ];
     $value = cfg($key);
     return $value === null ? $defaults[$key] : (int) $value;
@@ -143,6 +142,45 @@ function reset_check_code(string $email, string $code): ?array
     return $row;
 }
 
+// The "Create a new password" form: email + code + new password + confirm, all on one page.
+// Returns field => message errors; an empty array means the password was changed.
+// Required fields and the password rules are checked first, so a typo in the password
+// never uses up one of the wrong-code tries.
+function reset_complete(string $email, string $code, string $new, string $confirm): array
+{
+    $errors = [];
+    if ($email === '') {
+        $errors['email'] = 'Work email is required.';
+    } elseif (!valid_company_email($email)) {
+        $errors['email'] = 'Please use your @' . cfg('company_domain') . ' email.';
+    }
+    if ($code === '') {
+        $errors['code'] = '6-digit reset code is required.';
+    } elseif (!preg_match('/^\d{6}$/', $code)) {
+        $errors['code'] = 'Enter the 6 digits from the email.';
+    }
+    if ($new === '') {
+        $errors['new'] = 'New password is required.';
+    } elseif ($problem = password_problem($new, $email)) {
+        $errors['new'] = $problem;
+    }
+    if ($confirm === '') {
+        $errors['confirm'] = 'Confirm new password is required.';
+    } elseif (!isset($errors['new']) && $new !== $confirm) {
+        $errors['confirm'] = 'The passwords do not match.';
+    }
+    if ($errors) {
+        return $errors;
+    }
+
+    $row = reset_check_code($email, $code);
+    if (!$row) {
+        return ['code' => 'That code is not correct or has expired. Check the newest email, or resend the code.'];
+    }
+    $problem = reset_set_password((int) $row['user_id'], $new, $confirm);
+    return $problem === null ? [] : ['form' => $problem];
+}
+
 // Sets the new password for the user whose code was accepted. Returns an error message or null.
 function reset_set_password(int $userId, string $new, string $confirm): ?string
 {
@@ -165,7 +203,7 @@ function reset_set_password(int $userId, string $new, string $confirm): ?string
                           password_changed_at = NOW(), session_version = session_version + 1
          WHERE id = ?'
     )->execute([hash_password($new), $userId]);
-    db()->prepare('UPDATE password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL')->execute([$userId]);
+    cancel_reset_codes($userId);
     clear_failed_attempts((string) $user['email']);
     audit('password_reset_done', $userId, null, $userId);
     return null;

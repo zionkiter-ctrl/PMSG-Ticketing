@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS users (
   email                    VARCHAR(255)  NOT NULL,
   password_hash            VARCHAR(255)  NOT NULL,
   role                     ENUM('employee','agent','it_manager','admin') NOT NULL DEFAULT 'employee',
-  support_group            ENUM('ITG','CCG') NULL,       -- agents: their support team; NULL = both
+  support_group            ENUM('ITG','CCG','TSG','IMS') NULL,   -- agents: their support team; NULL = every team
   department_id            INT UNSIGNED  NULL,           -- employees: ITG / CCG / TSG / IMS (sets their colours)
   is_active               TINYINT(1)    NOT NULL DEFAULT 1,
   must_change_password     TINYINT(1)    NOT NULL DEFAULT 0,
@@ -89,7 +89,7 @@ CREATE TABLE IF NOT EXISTS categories (
   name             VARCHAR(80)  NOT NULL,
   parent_id        INT UNSIGNED NULL,
   request_type      ENUM('access','incident','service') NULL,   -- NULL = original categories (before migration 004)
-  support_group     ENUM('ITG','CCG') NULL,
+  support_group     ENUM('ITG','CCG','TSG','IMS') NULL,
   requires_approval TINYINT(1)   NOT NULL DEFAULT 0,
   description       VARCHAR(255) NULL,
   default_priority ENUM('low','medium','high','critical') NOT NULL DEFAULT 'medium',
@@ -108,7 +108,7 @@ CREATE TABLE IF NOT EXISTS tickets (
   assignee_id        INT UNSIGNED NULL,
   category_id        INT UNSIGNED NOT NULL,
   request_type        ENUM('access','incident','service') NULL,
-  support_group       ENUM('ITG','CCG') NULL,
+  support_group       ENUM('ITG','CCG','TSG','IMS') NULL,
   requires_approval   TINYINT(1)    NOT NULL DEFAULT 0,
   approval_status     ENUM('not_required','pending','approved','rejected') NOT NULL DEFAULT 'not_required',
   approver_id         INT UNSIGNED  NULL,
@@ -234,9 +234,26 @@ CREATE TABLE IF NOT EXISTS email_queue (
   KEY idx_queue_status (status, send_after)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- In-app notifications, the bell (migration 007). One row per person per event.
+CREATE TABLE IF NOT EXISTS notifications (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id     INT UNSIGNED    NOT NULL,
+  ticket_id   INT UNSIGNED    NULL,
+  type        VARCHAR(40)     NOT NULL,
+  message     VARCHAR(255)    NOT NULL,
+  is_read     TINYINT(1)      NOT NULL DEFAULT 0,
+  created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_notifications_user (user_id, is_read, created_at),
+  KEY idx_notifications_ticket (ticket_id),
+  CONSTRAINT fk_notifications_user   FOREIGN KEY (user_id)   REFERENCES users (id)   ON DELETE CASCADE,
+  CONSTRAINT fk_notifications_ticket FOREIGN KEY (ticket_id) REFERENCES tickets (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Starter lists. Admin screens to edit them arrive in Phase 5; until then edit in phpMyAdmin.
 INSERT IGNORE INTO departments (code, name) VALUES
-  ('ITG', 'Information Technology Group'), ('CCG', 'CCG'), ('TSG', 'TSG'), ('IMS', 'IMS');
+  ('ITG', 'Information Technology Group'), ('CCG', 'Cost Control Group'),
+  ('TSG', 'Technical Services Group'), ('IMS', 'Integrated Management System');
 
 INSERT IGNORE INTO categories (id, name, parent_id, default_priority, sort_order) VALUES
   (1,  'Hardware',             NULL, 'medium', 10),
@@ -353,10 +370,47 @@ VALUES
   (430, 'Contract Support', NULL, 'service', 'CCG', 0, 430, NULL),
   (431, 'Contract Support Request', 430, 'service', 'CCG', 0, 431, NULL);
 
+-- TSG and IMS request catalog (migration 007).
+INSERT IGNORE INTO categories
+  (id, name, parent_id, request_type, support_group, requires_approval, sort_order, description)
+VALUES
+  (500, 'Drawings and Plans', NULL, 'service', 'TSG', 0, 500, 'Review, revise or provide project drawings.'),
+  (501, 'Drawing Review', 500, 'service', 'TSG', 0, 501, NULL),
+  (502, 'Drawing Revision Request', 500, 'service', 'TSG', 0, 502, NULL),
+  (503, 'As-built Drawings', 500, 'service', 'TSG', 0, 503, NULL),
+  (510, 'Technical Review', NULL, 'service', 'TSG', 0, 510, 'Design, specification and shop drawing reviews.'),
+  (511, 'Design Review', 510, 'service', 'TSG', 0, 511, NULL),
+  (512, 'Specification Review', 510, 'service', 'TSG', 0, 512, NULL),
+  (513, 'Shop Drawing Review', 510, 'service', 'TSG', 0, 513, NULL),
+  (520, 'Site Technical Support', NULL, 'service', 'TSG', 0, 520, 'Technical help for a project site.'),
+  (521, 'Site Inspection Request', 520, 'service', 'TSG', 0, 521, NULL),
+  (522, 'Technical Query from Site', 520, 'service', 'TSG', 0, 522, NULL),
+  (530, 'Materials and Testing', NULL, 'service', 'TSG', 0, 530, 'Material submittals and test results.'),
+  (531, 'Material Approval Request', 530, 'service', 'TSG', 0, 531, NULL),
+  (532, 'Test Result Review', 530, 'service', 'TSG', 0, 532, NULL),
+  (540, 'Technical Documents', NULL, 'service', 'TSG', 0, 540, 'Method statements and technical reports.'),
+  (541, 'Method Statement Review', 540, 'service', 'TSG', 0, 541, NULL),
+  (542, 'Technical Report Request', 540, 'service', 'TSG', 0, 542, NULL),
+  (600, 'Document Control', NULL, 'service', 'IMS', 0, 600, 'Procedures, forms and controlled documents.'),
+  (601, 'New or Revised Procedure or Form', 600, 'service', 'IMS', 1, 601, NULL),
+  (602, 'Controlled Document Request', 600, 'service', 'IMS', 0, 602, NULL),
+  (603, 'Obsolete Document Removal', 600, 'service', 'IMS', 0, 603, NULL),
+  (610, 'Audits', NULL, 'service', 'IMS', 0, 610, 'Internal audits and audit findings.'),
+  (611, 'Internal Audit Request', 610, 'service', 'IMS', 0, 611, NULL),
+  (612, 'Audit Finding Follow-up', 610, 'service', 'IMS', 0, 612, NULL),
+  (620, 'Corrective Action', NULL, 'service', 'IMS', 0, 620, 'Actions to fix the cause of a problem.'),
+  (621, 'Corrective Action Request', 620, 'service', 'IMS', 0, 621, NULL),
+  (630, 'Training and Records', NULL, 'service', 'IMS', 0, 630, 'Training, certification and competency records.'),
+  (631, 'Training Record Update', 630, 'service', 'IMS', 0, 631, NULL),
+  (632, 'Certification or Competency Record', 630, 'service', 'IMS', 0, 632, NULL),
+  (650, 'Non-conformance Report', NULL, 'incident', 'IMS', 0, 650, 'Work, a product or a process that does not meet requirements.'),
+  (651, 'Incident or Near-miss Report', NULL, 'incident', 'IMS', 0, 651, 'An accident, injury or a near miss on site or in the office.'),
+  (652, 'Safety Concern', NULL, 'incident', 'IMS', 0, 652, 'An unsafe condition or practice.'),
+  (653, 'Environmental Concern', NULL, 'incident', 'IMS', 0, 653, 'A spill, waste, noise or other environmental issue.');
 
 INSERT IGNORE INTO schema_migrations (version) VALUES
   ('001_initial'), ('002_auth_hardening'), ('003_core_ticketing'), ('004_request_types_approval'), ('005_user_departments'),
-  ('006_password_reset');
+  ('006_password_reset'), ('007_four_teams');
 
 -- The first admin account is created by opening setup.php in the browser
 -- (it hashes the password properly). No passwords are stored in this file.

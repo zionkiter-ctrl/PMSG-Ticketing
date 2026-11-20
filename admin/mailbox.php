@@ -35,7 +35,7 @@ $nav = 'mailbox';
 require __DIR__ . '/../includes/header.php';
 ?>
 <div class="page-head">
-  <div>
+  <div class="page-head-text">
     <h1>Test mailbox</h1>
     <p class="sub">Email is in test mode, so nothing is really sent. Every email the system would send
       (for example "Forgot password?" codes) appears here instead. Only admins can see this page.
@@ -76,8 +76,10 @@ require __DIR__ . '/../includes/header.php';
       <thead><tr><th scope="col">Subject</th><th scope="col">To</th><th scope="col">Saved</th></tr></thead>
       <tbody>
       <?php foreach ($rows as $m): ?>
-        <tr<?= $open && $open['id'] === $m['id'] ? ' aria-current="true" class="is-current"' : '' ?>>
-          <td data-label="Subject"><a class="ticket-link" href="<?= e(url_with('admin/mailbox.php', ['id' => $m['id']])) ?>"><?= e($m['subject']) ?></a></td>
+        <?php $href = url_with('admin/mailbox.php', ['id' => $m['id']]); ?>
+        <tr class="row-link<?= $open && $open['id'] === $m['id'] ? ' is-current" aria-current="true' : '' ?>" data-href="<?= e($href) ?>">
+          <td data-label="Subject"><a class="mail-link" href="<?= e($href) ?>"><?= e($m['subject']) ?></a>
+            <span class="small muted">Open to read</span></td>
           <td data-label="To" class="small"><?= e($m['to']) ?></td>
           <td data-label="Saved" class="small"><?= time_tag($m['saved']) ?></td>
         </tr>

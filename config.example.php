@@ -60,7 +60,7 @@ return [
 
     // ---- Time ----
     // PHP and MySQL both use this zone, so stored times and "2 hours ago" agree.
-    'timezone'              => 'Asia/Singapore',
+    'timezone'              => 'Asia/Manila',     // Philippines
 
     // ---- Tickets ----
     'ticket_prefix'         => 'PMSG',   // references look like PMSG-2026-000123
@@ -78,4 +78,18 @@ return [
     'storage_path'          => dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'ticketing-storage',
     'upload_max_mb'         => 10,   // per file
     'upload_max_files'      => 5,    // per ticket or reply
+
+    // ---- Office hours (used for due times from Phase 4; Philippines, Asia/Manila) ----
+    'office_days'           => [1, 2, 3, 4, 5],   // 1 = Monday ... 7 = Sunday
+    'office_start'          => '08:00',
+    'office_end'            => '17:00',
+
+    // ---- How long data is kept (Philippine Data Privacy Act: no longer than needed) ----
+    // Change the numbers here only. The clean-up job that applies them arrives with the Phase 4 scheduled tasks.
+    'retention' => [
+        'tickets_years'      => 3,    // tickets, replies and timeline: years after closing
+        'attachments_years'  => 1,    // uploaded files: years after the ticket closes
+        'audit_years'        => 2,    // audit log
+        'technical_days'     => 30,   // sent emails, reset codes, failed sign-ins, read notifications
+    ],
 ];

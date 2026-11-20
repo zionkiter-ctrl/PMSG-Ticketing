@@ -39,7 +39,10 @@
 :root[data-dept="CCG"] { --brand: #0b6e68; --brand-hover: #08524e; --brand-soft: #e0f4f2; --focus: #0b6e68; }
 :root[data-dept="TSG"] { --brand: #6d4bc3; --brand-hover: #5738a3; --brand-soft: #efeafb; --focus: #6d4bc3; }
 :root[data-dept="IMS"] { --brand: #b4520a; --brand-hover: #8f4108; --brand-soft: #fff0e2; --focus: #b4520a; }
+/* IT Manager/Admin: dark navy of the sign-in panel, so it never looks like one of the four teams. */
+:root[data-dept="ADM"] { --brand: #12304a; --brand-hover: #0b2034; --brand-soft: #e6edf3; --focus: #1769aa; }
 @media (prefers-color-scheme: dark) {
+  :root[data-dept="ADM"] { --brand: #9fb7cc; --brand-hover: #bccddc; --brand-soft: #1b2a38; --focus: #9fb7cc; }
   :root[data-dept="ITG"] { --brand: #7db9e8; --brand-hover: #a3cdef; --brand-soft: #16304a; --focus: #7db9e8; }
   :root[data-dept="CCG"] { --brand: #5fcfc4; --brand-hover: #8adcd4; --brand-soft: #10332f; --focus: #5fcfc4; }
   :root[data-dept="TSG"] { --brand: #b9a3f1; --brand-hover: #cfc0f5; --brand-soft: #2a2146; --focus: #b9a3f1; }
@@ -221,6 +224,11 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   font: 15px/1.6 var(--font); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
 }
 tr.is-current td { background: var(--brand-soft); }
+.page-head-text { flex: 1 1 420px; }
+.mail-link { display: block; color: var(--brand); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+tr.row-link { cursor: pointer; }
+tr.row-link:hover td { background: var(--surface-2); }
+tr.row-link.is-current:hover td { background: var(--brand-soft); }
 .test-mode-hint { padding: 8px 10px; color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); border-radius: 6px; }
 
 /* ---------- Panels, stats, tiles ---------- */
@@ -452,15 +460,34 @@ body.auth {
   color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none;
 }
 .back-link:hover { color: var(--text); }
-/* Password reset: the code box, "Send a new code", the IT fallback line */
-.login-form input.code-input {
-  min-height: 58px; text-align: center; font: 700 28px/1 Consolas, "SFMono-Regular", Menlo, monospace;
-  letter-spacing: .45em; padding-left: .45em;   /* balances the spacing after the last digit */
+/* Password reset (Figma: forgot password / send code / create new password screens) */
+.req { color: var(--error); }
+.field-error { margin: 6px 0 0; color: var(--error); font-size: 12.5px; font-weight: 600; }
+.login-form input.is-invalid { border-color: var(--error); background: var(--error-bg); }
+.login-form input.is-invalid:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--error) 18%, transparent); }
+.reset-grid { grid-template-columns: 1fr 1fr; gap: 16px 18px; align-items: start; }
+.reset-grid .span-2 { grid-column: 1 / -1; }
+.reset-grid .meter { margin-top: 6px; }
+.for-email { margin: 0; color: var(--muted); font-size: 13.5px; }
+.login-form input.code-input { font: 700 18px/1 Consolas, "SFMono-Regular", Menlo, monospace; letter-spacing: .2em; }
+.login-form input.code-input::placeholder { font-weight: 400; opacity: .45; }
+.login-submit-key { justify-content: space-between; }
+.login-alt { margin: 18px 0 0; color: var(--muted); font-size: 13px; }
+.login-panel-center { align-items: center; text-align: center; }
+.login-panel-center .login-lead { max-width: 380px; margin-bottom: 20px; }
+.login-panel-center .login-submit, .login-panel-center .notice, .login-panel-center .test-mode-hint { width: 100%; text-align: left; }
+.login-panel-center .test-mode-hint { margin: 0 0 16px; }
+.sent-icon {
+  display: inline-grid; place-items: center; width: 68px; height: 68px; margin-bottom: 18px; border-radius: 50%;
+  color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent);
 }
-.login-form input.code-input::placeholder { letter-spacing: .45em; opacity: .35; }
-.resend-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 18px; line-height: 1.4; }
-.resend-row form { display: flex; margin: 0; }
+.sent-title { margin: 0 0 10px; font-family: "Manrope", var(--font); font-size: 34px; font-weight: 700; letter-spacing: -.035em; }
+.resend-form { display: flex; align-items: center; gap: 6px; margin: 16px 0 10px; }
+.resend-form-left { margin: 16px 0 0; }
+.resend-form .hint { margin: 0; }
 .link-plain { padding: 0; background: none; border: 0; cursor: pointer; font-family: inherit; line-height: inherit; }
+.resend-link { color: var(--text); font-size: 13.5px; font-weight: 700; }
+.resend-link:hover { color: var(--login-accent); text-decoration: underline; }
 .recovery-help {
   display: flex; align-items: flex-start; gap: 10px; margin: 24px 0 0; padding: 14px 16px;
   color: var(--muted); font-size: 13px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
@@ -477,6 +504,9 @@ body.auth {
   .login-tagline { margin-top: 16px; }
   .login-note { display: none; }
   .login-panel { padding: 34px 28px 30px; }
+}
+@media (max-width: 560px) {
+  .reset-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 420px) {
   .login-shell { padding: 16px; }

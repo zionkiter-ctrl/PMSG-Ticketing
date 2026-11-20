@@ -1,5 +1,58 @@
 # Changelog
 
+## Four support teams, one IT Manager/Admin role (2026-11-20)
+
+**Upgrade:** back up the database first (phpMyAdmin → `ticketing` → Export → Quick → SQL → Go), then paste
+`database/migrations/007_four_teams.sql` into phpMyAdmin → SQL → Go (safe to run again). Then, in Users, set the team
+of each TSG and IMS agent. Copy the new `office_*` and `retention` settings from `config.example.php` (done on this PC).
+
+### Added
+- **TSG – Technical Services Group** and **IMS – Integrated Management System** are support teams, like ITG and CCG:
+  agents can belong to them, tickets are routed to them, and each sees only its own tickets.
+- Request catalog for TSG (service: drawings, technical review, site support, materials and testing, technical
+  documents) and IMS (service: document control, audits, corrective action, training records; incident:
+  non-conformance, incident or near miss, safety and environmental concerns). "New or revised procedure or form"
+  needs approval. These are a draft until the TSG and IMS heads confirm them.
+- New ticket form adapts per team: teams with one request type (CCG, TSG) skip that question; IMS offers Service
+  or Incident; ITG keeps Access, Incident and Service.
+- `notifications` table, ready for the Phase 3 bell.
+- Settings: `office_days`, `office_start`, `office_end` (Mon–Fri 8:00–17:00, used by Phase 4 due times) and
+  `retention` (tickets 3 years, attachments 1 year, audit log 2 years, technical data 30 days; the clean-up job
+  comes with the Phase 4 scheduled tasks).
+
+### Changed
+- **IT Manager and Admin are one role, "IT Manager/Admin"** (`admin`): approves requests, sees every team, manages
+  users. Existing IT Manager accounts become IT Manager/Admin. Dark navy colour theme for this role.
+- Full department names: Cost Control Group, Technical Services Group, Integrated Management System.
+- Replies by admins are labelled "IT Manager/Admin", by agents "Support team" (was "IT support").
+
+## Fixes after review (2026-11-20)
+
+### Fixed
+- **Change password from the menu crashed** (error page). The shared page header overwrote the page's signed-in
+  user on sign-in style pages; it now uses its own variable.
+- **A reset in progress was lost** when someone signed in or out in the same browser. The "Create a new password"
+  form now asks for the work email when it isn't known, and "Already have a code?" on the Forgot password page
+  goes straight to it.
+- Test mailbox: subjects look like links and the whole row opens the email.
+- **Finishing a reset while someone else (e.g. the admin) was signed in on the same browser** sent you to that
+  person's dashboard and did not change the password. The reset now completes, signs that browser out, and shows the
+  sign-in page. The reset pages warn when someone is signed in.
+- Emailed reset codes stop working when the password is changed another way (admin reset, Change password).
+- The "too many codes this hour" message is now a clear box at the top, and says no code was sent.
+- **"Your session expired" when saving the new password** after signing in or out in another tab. Signing in
+  starts a new session, which invalidated the security token of a reset form that was already open. The reset pages
+  now use their own token in a separate cookie (`pmsg_session_reset`: HttpOnly, SameSite=Strict, compared with the
+  form, plus an Origin check), so they keep CSRF protection without depending on the sign-in session.
+
+### Changed
+- Password reset pages follow the Figma screens: **Forgot your password?** → **Check your email** (Enter reset
+  code / Resend code) → **Create a new password** (code, new password and confirm on one page, with an error under
+  each field). Mistakes in the new password no longer use up wrong-code tries.
+- Time zone `Asia/Manila` (Philippines; same clock as before).
+- Team label "ITG – Information Technology Group" (was "IT Support Group").
+- Browser tab icon (`assets/img/favicon.svg`).
+
 ## Self-service password reset by emailed code (2026-11-20)
 
 **Upgrade:** paste `database/migrations/006_password_reset.sql` into phpMyAdmin → SQL → Go (safe to run again).

@@ -149,7 +149,7 @@ require __DIR__ . '/../includes/header.php';
 <?php endif; ?>
 
 <?php if ($forRequester && $ticket['status'] === 'pending_approval'): ?>
-  <div class="notice notice-warn" role="status">This request is waiting for IT Manager approval. Once approved it goes to
+  <div class="notice notice-warn" role="status">This request is waiting for IT Manager/Admin approval. Once approved it goes to
     <?= e(support_group_label($ticket['support_group'], true)) ?> support. You can add details below, or cancel it if you no longer need it.</div>
 <?php elseif ($ticket['status'] === 'rejected'): ?>
   <div class="notice notice-error" role="status"><strong>Not approved</strong><?= $ticket['approver_name'] ? ' by ' . e($ticket['approver_name']) : '' ?>.
@@ -180,13 +180,13 @@ require __DIR__ . '/../includes/header.php';
           <?php if ($row['event'] === 'created') continue; ?>
           <li class="event"><?= event_text($row, $forRequester) ?> <span class="muted">· <?= time_tag($row['created_at']) ?></span></li>
         <?php else: $internal = (int) $row['is_internal'] === 1; $byStaff = in_array($row['author_role'], STAFF_ROLES, true);
-                    $byManager = $row['author_role'] === 'it_manager'; ?>
+                    $byManager = in_array($row['author_role'], APPROVER_ROLES, true); ?>
           <li class="comment<?= $internal ? ' comment-internal' : '' ?><?= $byStaff && !$internal ? ' comment-staff' : '' ?>">
             <div class="comment-head">
               <span class="avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($row['author_name'], 0, 1))) ?></span>
               <span><strong><?= e($row['author_name']) ?></strong>
-                <?php if ($byStaff): ?><span class="badge badge-admin">IT support</span><?php endif; ?>
-                <?php if ($byManager): ?><span class="badge badge-admin">IT Manager</span><?php endif; ?>
+                <?php if ($byManager): ?><span class="badge badge-admin">IT Manager/Admin</span>
+                <?php elseif ($byStaff): ?><span class="badge badge-admin">Support team</span><?php endif; ?>
                 <?php if ($internal): ?><span class="badge badge-warn">Internal note</span><?php endif; ?>
                 <span class="muted small">· <?= time_tag($row['created_at']) ?></span></span>
             </div>
@@ -204,7 +204,7 @@ require __DIR__ . '/../includes/header.php';
         <h2 class="no-top">Reply</h2>
         <label for="body" class="visually-hidden">Your message</label>
         <textarea id="body" name="body" rows="5" maxlength="<?= TEXT_MAX ?>" required
-                  placeholder="<?= $staff ? 'Write to the requester, or add an internal note…' : ($ticket['status'] === 'pending_approval' ? 'Add details for the IT Manager…' : 'Write your reply to IT support…') ?>"><?= e($replyBody) ?></textarea>
+                  placeholder="<?= $staff ? 'Write to the requester, or add an internal note…' : ($ticket['status'] === 'pending_approval' ? 'Add details for the IT Manager/Admin…' : 'Write your reply to IT support…') ?>"><?= e($replyBody) ?></textarea>
         <?php if ($staff): ?>
           <label class="check">
             <input type="checkbox" name="internal" value="1" <?= $replyInternal ? 'checked' : '' ?>>
@@ -254,7 +254,7 @@ require __DIR__ . '/../includes/header.php';
         </form>
       </section>
     <?php elseif ($ticket['status'] === 'pending_approval' && is_approver($me) && $forRequester): ?>
-      <div class="notice notice-info" role="status">This is your own request, so another IT Manager has to approve it.</div>
+      <div class="notice notice-info" role="status">This is your own request, so another IT Manager/Admin has to approve it.</div>
     <?php endif; ?>
 
     <section class="panel" aria-labelledby="details-h">

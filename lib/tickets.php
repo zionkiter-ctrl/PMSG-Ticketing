@@ -13,9 +13,11 @@ const ACTIVE_STATUSES   = ['new', 'open', 'in_progress', 'waiting'];
 const FINAL_STATUSES    = ['closed', 'cancelled', 'rejected'];
 const TICKET_PRIORITIES = ['critical', 'high', 'medium', 'low'];   // most urgent first
 const STAFF_ROLES       = ['agent', 'admin'];
-const APPROVER_ROLES    = ['it_manager', 'admin'];   // admin can stand in so requests never get stuck
+// IT Manager and Admin are one role since migration 007 ("IT Manager/Admin"); 'it_manager' is kept only so
+// an old account can never slip past the checks.
+const APPROVER_ROLES    = ['admin', 'it_manager'];
 
-// Request types and the support teams that receive them (migration 004).
+// Request types and the support teams that receive them (migrations 004 and 007).
 const REQUEST_TYPES = [
     'access'   => 'Access Request',
     'incident' => 'Incident Request',
@@ -23,21 +25,27 @@ const REQUEST_TYPES = [
 ];
 const REQUEST_TYPE_HELP = [
     'access'   => 'Get access to equipment, software, systems or accounts.',
-    'incident' => 'Report something that is broken, down or not working.',
-    'service'  => 'Ask for an IT service, setup or installation.',
+    'incident' => 'Report something that is broken, unsafe or not as it should be.',
+    'service'  => 'Ask the team for a service, a review or a document.',
 ];
 const SUPPORT_GROUPS = [
-    'ITG' => 'ITG – IT Support Group',
+    'ITG' => 'ITG – Information Technology Group',
     'CCG' => 'CCG – Cost Control Group',
+    'TSG' => 'TSG – Technical Services Group',
+    'IMS' => 'IMS – Integrated Management System',
 ];
 const SUPPORT_GROUP_HELP = [
     'ITG' => 'Hardware, software, network, Microsoft, security and other IT services.',
     'CCG' => 'Unit rates, vendor lists, terms of reference and contract support.',
+    'TSG' => 'Drawings, technical and design reviews, site technical support, materials and testing.',
+    'IMS' => 'Document control, audits, corrective actions, safety, environment and training records.',
 ];
-// Which request types each team takes. CCG only takes its own service requests.
+// Which request types each team takes. A team with one type skips the "Request type" question.
 const GROUP_REQUEST_TYPES = [
     'ITG' => ['access', 'incident', 'service'],
     'CCG' => ['service'],
+    'TSG' => ['service'],
+    'IMS' => ['service', 'incident'],
 ];
 
 // Where IT staff may move a ticket from each status (PLAN.md §3).
@@ -100,7 +108,7 @@ function category_display(?string $name, ?string $parentName): string
 function role_label(string $role): string
 {
     return match ($role) {
-        'it_manager' => 'IT Manager',
+        'admin', 'it_manager' => 'IT Manager/Admin',
         default      => ucfirst($role),
     };
 }
@@ -122,7 +130,7 @@ function approval_label(string $status): string
 {
     return match ($status) {
         'not_required' => 'Not required',
-        'pending'      => 'Waiting for IT Manager',
+        'pending'      => 'Waiting for IT Manager/Admin',
         'approved'     => 'Approved',
         'rejected'     => 'Not approved',
         default        => ucfirst($status),
@@ -372,11 +380,11 @@ function resolve_request(array $form, array $catalog): array
 {
     $group = $form['support_group'];
     if (!isset(GROUP_REQUEST_TYPES[$group])) {
-        return [null, 'Choose the team that should handle your request: ITG or CCG.'];
+        return [null, 'Choose the team that should handle your request: ' . implode(', ', array_keys(SUPPORT_GROUPS)) . '.'];
     }
     $type = $form['request_type'];
     if (!in_array($type, GROUP_REQUEST_TYPES[$group], true)) {
-        return [null, 'Choose a request type: Access, Incident or Service request.'];
+        return [null, 'Choose a request type: ' . implode(' or ', array_map(fn($t) => REQUEST_TYPES[$t], GROUP_REQUEST_TYPES[$group])) . '.'];
     }
     $category = null;
     foreach ($catalog[$group][$type] ?? [] as $c) {
@@ -551,7 +559,7 @@ function decide_approval(array $actor, array $ticket, bool $approve, string $com
 {
     if (!can_approve_ticket($actor, $ticket)) {
         return is_requester($actor, $ticket)
-            ? 'You cannot approve your own request. Another IT Manager has to decide.'
+            ? 'You cannot approve your own request. Another IT Manager/Admin has to decide.'
             : 'This request is no longer waiting for approval.';
     }
     if (!$approve && mb_strlen($comment) < 5) {

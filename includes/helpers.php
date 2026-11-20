@@ -151,6 +151,55 @@ function csrf_check(): void
     }
 }
 
+// ---------- CSRF for the password-reset pages (signed-out forms) ----------
+// The normal token lives in the session, and signing in or out starts a new session, which breaks any reset
+// form already open in another tab. These pages instead use a token kept in its own cookie (HttpOnly,
+// SameSite=Strict, so other sites can never send it) and compared with the copy in the form ("double submit").
+
+function reset_csrf_cookie(): string
+{
+    return (string) cfg('session_name') . '_reset';
+}
+
+function reset_csrf_token(): string
+{
+    static $token = null;
+    if ($token !== null) {
+        return $token;
+    }
+    $sent = (string) ($_COOKIE[reset_csrf_cookie()] ?? '');
+    $token = preg_match('/^[a-f0-9]{64}$/', $sent) ? $sent : bin2hex(random_bytes(32));
+    if ($token !== $sent) {
+        $p = session_get_cookie_params();
+        setcookie(reset_csrf_cookie(), $token, [
+            'expires'  => 0,             // until the browser closes
+            'path'     => $p['path'],
+            'secure'   => $p['secure'],
+            'httponly' => true,
+            'samesite' => 'Strict',
+        ]);
+    }
+    return $token;
+}
+
+function reset_csrf_field(): string
+{
+    return '<input type="hidden" name="csrf" value="' . e(reset_csrf_token()) . '">';
+}
+
+function reset_csrf_check(): void
+{
+    $cookie = (string) ($_COOKIE[reset_csrf_cookie()] ?? '');
+    $sent   = (string) ($_POST['csrf'] ?? '');
+    $origin = (string) ($_SERVER['HTTP_ORIGIN'] ?? '');
+    $sameOrigin = $origin === '' || $origin === 'null'
+        || parse_url($origin, PHP_URL_HOST) === parse_url('http://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST);
+    if ($cookie === '' || !hash_equals($cookie, $sent) || !$sameOrigin) {
+        http_response_code(400);
+        exit('Your session expired. Go back, refresh the page and try again.');
+    }
+}
+
 // ---------- One-time messages ----------
 
 function flash_set(string $type, string $message): void
@@ -355,11 +404,11 @@ function home_for(array $user): string
     };
 }
 
-// The 4 departments with their own colour theme (assets/style.css, [data-dept]).
-const DEPARTMENT_THEMES = ['ITG', 'CCG', 'TSG', 'IMS'];
+// Colour themes (assets/style.css, [data-dept]): the 4 departments / support teams, and ADM for IT Manager/Admin.
+const DEPARTMENT_THEMES = ['ITG', 'CCG', 'TSG', 'IMS', 'ADM'];
 
-// Employees see their department's colours, agents their team's (ITG blue, CCG teal),
-// IT Managers and admins the default theme.
+// Employees see their department's colours, agents their team's (ITG blue, CCG teal, TSG purple, IMS orange),
+// IT Manager/Admin dark navy.
 function theme_code(?array $user): ?string
 {
     if (!$user) {
@@ -368,6 +417,7 @@ function theme_code(?array $user): ?string
     $code = match ($user['role']) {
         'employee' => $user['department_code'] ?? null,
         'agent'    => $user['support_group'] ?? null,
+        'admin', 'it_manager' => 'ADM',
         default    => null,
     };
     return in_array($code, DEPARTMENT_THEMES, true) ? $code : null;
@@ -377,6 +427,13 @@ function theme_code(?array $user): ?string
 function department_label(?string $code, string $name): string
 {
     return ($code === null || $code === $name) ? $name : "{$code} – {$name}";
+}
+
+// Any "Forgot password?" code already emailed stops working once the password changes another way
+// (admin reset, Change password).
+function cancel_reset_codes(int $userId): void
+{
+    db()->prepare('UPDATE password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL')->execute([$userId]);
 }
 
 // ---------- Email test mode ----------
