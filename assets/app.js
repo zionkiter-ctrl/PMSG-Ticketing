@@ -292,15 +292,66 @@
     render();
   }
 
-  // ---- Mobile menu ----
-  var toggle = $('.menu-toggle'), nav = $('#main-nav');
-  if (toggle && nav) {
-    toggle.addEventListener('click', function () {
-      var open = toggle.getAttribute('aria-expanded') === 'true';
-      toggle.setAttribute('aria-expanded', open ? 'false' : 'true');
-      nav.classList.toggle('open', !open);
+  // ---- App shell (sidebar + top bar). Without JavaScript the menu button opens the sidebar
+  // through #app-sidebar:target and the profile menu is a plain <details>. ----
+  var sidebar = $('#app-sidebar'), opener = $('[data-sidebar-open]');
+  if (sidebar && opener) {
+    var setDrawer = function (open) {
+      document.body.classList.toggle('nav-open', open);
+      opener.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) { var first = $('.nav-item', sidebar); if (first) first.focus(); } else { opener.focus(); }
+    };
+    opener.addEventListener('click', function (ev) { ev.preventDefault(); setDrawer(true); });
+    $$('[data-sidebar-close]').forEach(function (el) {
+      el.addEventListener('click', function (ev) { ev.preventDefault(); setDrawer(false); });
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && document.body.classList.contains('nav-open')) setDrawer(false);
+    });
+
+    // Collapse to icons (desktop). Remembered for a year in a preference cookie the server reads (header.php).
+    var collapseBtn = $('[data-sidebar-collapse]');
+    if (collapseBtn) {
+      var syncCollapse = function () {
+        var on = document.body.classList.contains('sidebar-collapsed');
+        collapseBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        collapseBtn.setAttribute('aria-label', on ? 'Expand menu' : 'Collapse menu');
+        collapseBtn.title = collapseBtn.getAttribute('aria-label');
+      };
+      collapseBtn.addEventListener('click', function () {
+        var on = document.body.classList.toggle('sidebar-collapsed');
+        var path = (document.querySelector('link[rel=stylesheet]').getAttribute('href') || '/').replace(/assets\/.*$/, '');
+        document.cookie = 'pmsg_sidebar=' + (on ? 'collapsed' : 'open') + '; path=' + path + '; max-age=31536000; SameSite=Lax';
+        syncCollapse();
+      });
+      syncCollapse();
+    }
+
+    // Fold / unfold menu sections; remembered per browser tab.
+    $$('[data-nav-group]', sidebar).forEach(function (group) {
+      var btn = $('.nav-group-title', group);
+      if (!btn) return;
+      var key = 'pmsg-nav-' + group.getAttribute('data-nav-group');
+      var set = function (closed) {
+        group.classList.toggle('is-closed', closed);
+        btn.setAttribute('aria-expanded', closed ? 'false' : 'true');
+      };
+      try { if (sessionStorage.getItem(key) === 'closed' && !$('[aria-current="page"]', group)) set(true); } catch (e) {}
+      btn.addEventListener('click', function () {
+        var closed = !group.classList.contains('is-closed');
+        set(closed);
+        try { sessionStorage.setItem(key, closed ? 'closed' : 'open'); } catch (e) {}
+      });
     });
   }
+
+  // ---- Drop-down menus (<details data-dropdown>): close on outside click or Escape ----
+  $$('details[data-dropdown]').forEach(function (dd) {
+    document.addEventListener('click', function (ev) { if (dd.open && !dd.contains(ev.target)) dd.open = false; });
+    dd.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && dd.open) { dd.open = false; $('summary', dd).focus(); }
+    });
+  });
 
   // ---- Warn before the inactivity sign-out ----
   var idleMin = parseInt(document.body.getAttribute('data-idle-minutes') || '0', 10);

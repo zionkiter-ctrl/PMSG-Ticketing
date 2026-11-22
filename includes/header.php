@@ -1,9 +1,19 @@
 <?php
 // Shared top of every page.
 // Set $page_title before including. Set $bare = true for sign-in style pages (no menu).
-// Set $nav to the menu key of the current page ('home', 'users', ...) to highlight it.
+// Set $nav to the menu key of the current page ('home', 'mine', 'queue-all', ...) to highlight it.
 // Sign-in pages may set $body_class / $main_class for their own layout, and read the flash
 // message themselves (flash_get()) to show it inside their form.
+//
+// Signed-in pages use the Figma "shell" (Design/figma-export/src/shell.tsx): a left sidebar with the
+// menu for the person's role, grouped in sections with icons and counts, and a top bar with the
+// breadcrumb, the team chip, search and the profile menu. Works without JavaScript (app.js only adds
+// conveniences: folding sections, closing menus on outside click, remembering a collapsed sidebar).
+//
+// This file runs in the page's own scope, so every variable it creates starts with $nav... (or is one of
+// the documented ones above) and can never overwrite the page's $counts, $team, $mine, ...
+require_once __DIR__ . '/icons.php';
+
 $page_title = $page_title ?? cfg('app_name');
 $bare       = $bare ?? false;
 $nav        = $nav ?? '';
@@ -12,17 +22,81 @@ $flash      = flash_get();
 $body_class = $body_class ?? ($bare ? 'bare' : 'app');
 $main_class = $main_class ?? ($bare ? 'card narrow' : 'page');
 $theme      = theme_code($viewer);   // department / team colours, see [data-dept] in style.css
+$shell      = !$bare && $viewer;     // footer.php closes the .app-main wrapper when this is true
 
-$menu = [
-    'home'  => ['label' => 'Home',         'path' => 'dashboard.php',     'roles' => ['employee', 'agent', 'it_manager', 'admin']],
-    'approvals' => ['label' => 'Approvals', 'path' => 'tickets/approvals.php', 'roles' => ['it_manager', 'admin']],
-    'queue' => ['label' => 'Queue',        'path' => 'tickets/queue.php', 'roles' => ['agent', 'admin']],
-    'new'   => ['label' => 'New ticket',   'path' => 'tickets/new.php',   'roles' => ['employee', 'agent', 'it_manager', 'admin']],
-    'mine'  => ['label' => 'My tickets',   'path' => 'tickets/mine.php',  'roles' => ['employee', 'agent', 'it_manager', 'admin']],
-    'users' => ['label' => 'Users',        'path' => 'admin/users.php',   'roles' => ['admin']],
-];
-if (mail_test_mode()) {   // only while email is not really being sent
-    $menu['mailbox'] = ['label' => 'Test mailbox', 'path' => 'admin/mailbox.php', 'roles' => ['admin']];
+if ($shell) {
+    require_once __DIR__ . '/../lib/tickets.php';
+    // "Collapse menu" is remembered in a plain preference cookie set by app.js (no personal data).
+    if (($_COOKIE['pmsg_sidebar'] ?? '') === 'collapsed') {
+        $body_class .= ' sidebar-collapsed';
+    }
+    $navRole    = in_array($viewer['role'], ['admin', 'it_manager'], true) ? 'admin' : $viewer['role'];
+    $navIsStaff = is_staff($viewer);
+    $navCounts  = dashboard_counts($viewer);
+    $navPending = is_approver($viewer) ? approval_counts($viewer)['pending'] : 0;
+    $navMyCounts = my_ticket_counts($viewer);
+
+    // [section title ('' = none) => [key => [label, path, icon, badge]]]
+    $navMine = ['mine' => ['My Tickets', 'tickets/mine.php', 'ticket-check', $navMyCounts['waiting']],
+                'new'  => ['Create New Ticket', 'tickets/new.php', 'file-plus', 0]];
+    $navAccount = ['password' => ['Change Password', 'change_password.php', 'key', 0]];
+    $navMenu = match ($navRole) {
+        'admin' => [
+            'Overview' => ['home' => ['Dashboard', 'dashboard.php', 'dashboard', 0]],
+            'Ticket Management' => [
+                'queue-all'        => ['All Tickets', 'tickets/queue.php?view=all', 'ticket', 0],
+                'queue-unassigned' => ['Unassigned Tickets', 'tickets/queue.php?view=unassigned', 'inbox', $navCounts['unassigned']],
+                'approvals'        => ['Ticket Approvals', 'tickets/approvals.php', 'clipboard-check', $navPending],
+                'queue-mine'       => ['Assigned to Me', 'tickets/queue.php?view=mine', 'user-check', 0],
+            ],
+            'Users & Organization' => ['users' => ['User Management', 'admin/users.php', 'users', 0]],
+            'System Administration' => mail_test_mode()
+                ? ['mailbox' => ['Test Mailbox', 'admin/mailbox.php', 'mail', 0]] : [],
+            'My Requests' => $navMine,
+            'Account' => $navAccount,
+        ],
+        'agent' => [
+            '' => ['home' => ['Dashboard', 'dashboard.php', 'dashboard', 0]],
+            'Ticket Management' => [
+                'queue-mine'       => ['My Assigned Tickets', 'tickets/queue.php?view=mine', 'user-check', $navCounts['mine']],
+                'queue-unassigned' => ['Available Tickets', 'tickets/queue.php?view=unassigned', 'inbox', $navCounts['unassigned']],
+                'queue-all'        => ['All Team Tickets', 'tickets/queue.php?view=all', 'layers', 0],
+            ],
+            'My Requests' => $navMine,
+            'Account' => $navAccount,
+        ],
+        default => [
+            '' => ['home' => ['Dashboard', 'dashboard.php', 'dashboard', 0]] + $navMine,
+            'Account' => $navAccount,
+        ],
+    };
+    $navMenu = array_filter($navMenu);   // drop empty sections
+
+    $navPortal = match ($navRole) {
+        'admin' => ['IT Manager/Admin Console', 'Full administration'],
+        'agent' => ['Support Workspace', 'Assigned work' . (!empty($viewer['support_group']) ? ' · ' . $viewer['support_group'] : ' · all teams')],
+        default => ['Employee Portal', 'Self-service'],
+    };
+    $navTeam = match ($navRole) {
+        'employee' => $viewer['department_code'] ?? null,
+        'agent'    => $viewer['support_group'] ?? null,
+        default    => null,
+    };
+    $navTeamColour = ['ITG' => 'Blue', 'CCG' => 'Teal', 'TSG' => 'Purple', 'IMS' => 'Orange'][$navTeam] ?? null;
+    $navTeamName = $navTeam !== null ? (SUPPORT_GROUPS[$navTeam] ?? $navTeam) : null;
+
+    $navActive = $nav === 'queue' ? 'queue-all' : $nav;   // ticket pages opened from the queue
+    $navCrumb = $page_title;
+    foreach ($navMenu as $navItems) {
+        if (isset($navItems[$navActive])) {
+            $navCrumb = $navItems[$navActive][0];
+        }
+    }
+    // Search: staff search the queue (all their tickets), everyone else their own tickets.
+    $navSearchAction = $navIsStaff ? 'tickets/queue.php' : 'tickets/mine.php';
+    $navSearchKeep   = $navIsStaff ? ['view' => 'all', 'status' => 'any'] : ['show' => 'all'];
+    $navRoleLabel = role_label($viewer['role']);
+    $navInitial = mb_strtoupper(mb_substr($viewer['full_name'], 0, 1));
 }
 ?><!doctype html>
 <html lang="en"<?= $theme ? ' data-dept="' . e($theme) . '"' : '' ?>>
@@ -39,28 +113,85 @@ if (mail_test_mode()) {   // only while email is not really being sent
 <body class="<?= e($body_class) ?>"<?php if ($viewer): ?>
       data-idle-minutes="<?= (int) cfg('session_idle_minutes') ?>" data-keepalive="<?= e(url('keepalive.php')) ?>"<?php endif; ?>>
 <a class="skip-link" href="#main">Skip to content</a>
-<?php if (!$bare && $viewer): ?>
-<header class="topbar">
-  <a class="brand" href="<?= e(url('dashboard.php')) ?>">
-    <span class="logo" aria-hidden="true">P</span><span><?= e(cfg('app_name')) ?></span>
-  </a>
-  <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="main-nav">Menu</button>
-  <nav id="main-nav" aria-label="Main">
-    <?php foreach ($menu as $key => $item): if (!in_array($viewer['role'], $item['roles'], true)) continue; ?>
-      <a href="<?= e(url($item['path'])) ?>" <?= $nav === $key ? 'aria-current="page"' : '' ?>><?= e($item['label']) ?></a>
+<?php if ($shell): ?>
+<aside class="sidebar" id="app-sidebar" aria-label="Main navigation">
+  <div class="sidebar-brand">
+    <a class="brand-link" href="<?= e(url('dashboard.php')) ?>">
+      <span class="brand-mark" aria-hidden="true">P</span>
+      <span class="brand-text"><b>PMSG</b><span>TICKETING SYSTEM</span></span>
+    </a>
+    <button type="button" class="sidebar-collapse" data-sidebar-collapse aria-label="Collapse menu" aria-pressed="false"
+            title="Collapse menu"><?= icon('panel-left', 18) ?></button>
+    <a class="sidebar-close" href="#main" aria-label="Close menu" data-sidebar-close><?= icon('x', 18) ?></a>
+  </div>
+
+  <div class="sidebar-role">
+    <?php if ($navTeam !== null && $navTeamColour !== null): ?>
+      <span class="unit-badge" title="<?= e((string) $navTeamName) ?>"><i aria-hidden="true"></i><?= e($navTeam . ' · ' . $navTeamColour) ?></span>
+    <?php endif; ?>
+    <span class="portal-name"><?= e($navPortal[0]) ?></span>
+    <small><?= e($navPortal[1]) ?></small>
+  </div>
+
+  <nav class="sidebar-nav">
+    <?php foreach ($navMenu as $navSection => $navItems): $navSid = 'nav-' . substr(md5((string) $navSection), 0, 6); ?>
+      <div class="nav-group" data-nav-group="<?= e($navSid) ?>">
+        <?php if ($navSection !== ''): ?>
+          <button type="button" class="nav-group-title" aria-expanded="true" aria-controls="<?= e($navSid) ?>">
+            <span><?= e((string) $navSection) ?></span><?= icon('chevron-down', 13) ?></button>
+        <?php endif; ?>
+        <ul class="nav-items" id="<?= e($navSid) ?>">
+          <?php foreach ($navItems as $navKey => [$navLabel, $navPath, $navIcon, $navBadge]): ?>
+            <li><a class="nav-item" href="<?= e(url($navPath)) ?>" title="<?= e($navLabel) ?>"
+                   <?= $navActive === $navKey ? 'aria-current="page"' : '' ?>>
+              <?= icon($navIcon, 18) ?><span class="nav-label"><?= e($navLabel) ?></span>
+              <?php if ($navBadge > 0): ?><span class="nav-badge"><?= (int) $navBadge ?><span class="visually-hidden"> waiting</span></span><?php endif; ?>
+            </a></li>
+          <?php endforeach; ?>
+        </ul>
+      </div>
     <?php endforeach; ?>
-    <div class="who">
-      <span class="avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($viewer['full_name'], 0, 1))) ?></span>
-      <span class="who-text"><strong><?= e($viewer['full_name']) ?></strong><span class="muted small"><?= e((in_array($viewer['role'], ['admin', 'it_manager'], true) ? 'IT Manager/Admin' : ucfirst($viewer['role']))
-        . (($viewer['role'] === 'agent' && !empty($viewer['support_group'])) ? ' · ' . $viewer['support_group'] : '')
-        . (($viewer['role'] === 'employee' && !empty($viewer['department_code'])) ? ' · ' . $viewer['department_code'] : '')) ?></span></span>
-      <a class="btn btn-quiet" href="<?= e(url('change_password.php')) ?>">Change password</a>
-      <form method="post" action="<?= e(url('logout.php')) ?>" class="inline">
+  </nav>
+
+  <form method="post" action="<?= e(url('logout.php')) ?>" class="sidebar-logout">
+    <?= csrf_field() ?>
+    <button type="submit" class="nav-item nav-item-logout" title="Logout"><?= icon('log-out', 18) ?><span class="nav-label">Logout</span></button>
+  </form>
+</aside>
+<a class="drawer-overlay" href="#main" aria-label="Close menu" data-sidebar-close tabindex="-1"></a>
+
+<div class="app-main">
+<header class="topbar">
+  <a class="icon-btn topbar-menu" href="#app-sidebar" aria-label="Open menu" aria-controls="app-sidebar" aria-expanded="false"
+     data-sidebar-open><?= icon('menu', 20) ?></a>
+  <?php if ($navTeam !== null): ?>
+    <span class="unit-chip" title="<?= e((string) $navTeamName) ?>"><i aria-hidden="true"></i><?= e($navTeam) ?></span>
+  <?php endif; ?>
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <span><?= e($navPortal[0]) ?></span><?= icon('chevron-right', 13) ?><b aria-current="page"><?= e($navCrumb) ?></b>
+  </nav>
+  <form class="gsearch" method="get" action="<?= e(url($navSearchAction)) ?>" role="search">
+    <?php foreach ($navSearchKeep as $navK => $navV): ?><input type="hidden" name="<?= e($navK) ?>" value="<?= e($navV) ?>"><?php endforeach; ?>
+    <?= icon('search', 16) ?>
+    <label for="gsearch-q" class="visually-hidden">Search tickets</label>
+    <input id="gsearch-q" type="search" name="q" maxlength="100"
+           placeholder="<?= $navIsStaff ? 'Search tickets by subject, reference or person…' : 'Search my tickets…' ?>">
+  </form>
+  <details class="profile-menu" data-dropdown>
+    <summary aria-label="Account menu for <?= e($viewer['full_name']) ?>">
+      <span class="avatar" aria-hidden="true"><?= e($navInitial) ?></span>
+      <span class="profile-text"><strong><?= e($viewer['full_name']) ?></strong><small><?= e($navRoleLabel . ($navTeam ? ' · ' . $navTeam : '')) ?></small></span>
+      <?= icon('chevron-down', 14) ?>
+    </summary>
+    <div class="profile-panel">
+      <p class="profile-email"><?= e($viewer['email']) ?></p>
+      <a href="<?= e(url('change_password.php')) ?>"><?= icon('key', 15) ?> Change password</a>
+      <form method="post" action="<?= e(url('logout.php')) ?>">
         <?= csrf_field() ?>
-        <button type="submit" class="btn btn-quiet">Sign out</button>
+        <button type="submit"><?= icon('log-out', 15) ?> Sign out</button>
       </form>
     </div>
-  </nav>
+  </details>
 </header>
 <?php endif; ?>
 <main id="main" class="<?= e($main_class) ?>" tabindex="-1">

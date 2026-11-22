@@ -9,7 +9,8 @@ Figma sign-in and password-reset screens, departments with colour themes, self-s
 code, four support teams (ITG, CCG, TSG, IMS) and one IT Manager/Admin role. Phase 3 started (Composer, PHPMailer,
 email queue, Test mailbox). Git is in use (save points `f9975bb`, `7d04c4e`).
 
-**Next:** Step C (restyle the app layout to the Figma design), then Phase 3 notifications. See §6 and §8.
+**Next:** Phase 3 notifications (bell, notifications page and pop-ups as in Figma). Step C (Figma app
+layout) is done. See §6 and §8.
 
 **Design source:** the Figma Make export in `Design/` (`figma-export/src` and `screens/`). Before each step, compare
 with the matching Figma screens and list the differences for approval.
@@ -171,7 +172,7 @@ Each phase ends with its **exit criteria** met, a manual test pass, and a short 
 - Decided in Phase 2: due times use calendar minutes from `sla_targets` in config.php (Phase 4 adds business
   hours and the SLA pause); staff close tickets manually from Resolved until `cron/auto_close.php` exists.
 
-### Step C — Figma layout (before Phase 3, ≈ 3–4 days)
+### Step C — Figma layout ✅ (2026-11-23)
 - Restyle the signed-in app to the Figma shell: left sidebar with icons per role, DM Sans / Manrope,
   card style, page headers; restyle the Change password page. No database changes.
 - **Exit:** every existing page uses the new layout, at desktop and phone width, light and dark, no console errors.

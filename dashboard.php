@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/includes/bootstrap.php';
 $me = require_login();
-require __DIR__ . '/lib/tickets.php';
+require_once __DIR__ . '/lib/tickets.php';
 
 $intro = [
     'employee' => 'Send a request or report a problem to ITG, CCG, TSG or IMS, then follow it here until it is resolved.',
@@ -28,45 +28,37 @@ require __DIR__ . '/includes/header.php';
     <h1><?= e($greeting) ?>, <?= e($firstName) ?></h1>
     <p class="sub"><?= e($intro[$me['role']] ?? '') ?></p>
   </div>
-  <a class="btn" href="<?= e(url('tickets/new.php')) ?>">New ticket</a>
+  <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> New ticket</a>
 </div>
 
-<?php if ($me['role'] === 'it_manager'): ?>
-  <div class="stats">
-    <a class="stat stat-link<?= $approvals['pending'] > 0 ? ' stat-alert' : '' ?>" href="<?= e(url('tickets/approvals.php')) ?>">
-      <span class="stat-num"><?= $approvals['pending'] ?></span><span class="stat-label">Waiting for approval</span></a>
-    <a class="stat stat-link" href="<?= e(url_with('tickets/approvals.php', ['show' => 'all'])) ?>">
-      <span class="stat-num"><?= $approvals['decided_today'] ?></span><span class="stat-label">Decided by you today</span></a>
-    <a class="stat stat-link" href="<?= e(url_with('tickets/mine.php', ['show' => 'active'])) ?>">
-      <span class="stat-num"><?= $mine['in_hand'] + $mine['waiting'] ?></span><span class="stat-label">My active tickets</span></a>
-  </div>
-<?php elseif ($staff): ?>
-  <div class="stats">
-    <?php if ($approvals !== null): ?>
-      <a class="stat stat-link<?= $approvals['pending'] > 0 ? ' stat-alert' : '' ?>" href="<?= e(url('tickets/approvals.php')) ?>">
-        <span class="stat-num"><?= $approvals['pending'] ?></span><span class="stat-label">Waiting for approval</span></a>
-    <?php endif; ?>
-    <a class="stat stat-link" href="<?= e(url_with('tickets/queue.php', ['view' => 'unassigned'])) ?>">
-      <span class="stat-num"><?= $counts['unassigned'] ?></span><span class="stat-label">Unassigned</span></a>
-    <a class="stat stat-link" href="<?= e(url_with('tickets/queue.php', ['view' => 'mine'])) ?>">
-      <span class="stat-num"><?= $counts['mine'] ?></span><span class="stat-label">Assigned to me</span></a>
-    <a class="stat stat-link" href="<?= e(url_with('tickets/queue.php', ['view' => 'all'])) ?>">
-      <span class="stat-num"><?= $counts['active'] ?></span><span class="stat-label">Active tickets</span></a>
-    <a class="stat stat-link<?= $counts['overdue'] > 0 ? ' stat-alert' : '' ?>" href="<?= e(url_with('tickets/queue.php', ['view' => 'all'])) ?>">
-      <span class="stat-num"><?= $counts['overdue'] ?></span><span class="stat-label">Overdue</span></a>
-  </div>
+<?php
+// One stat card as in Figma: icon, number, label. $tone: '' (team colour), ok, warn, bad. Alert = highlighted.
+$stat = static function (string $href, int $num, string $label, string $ico, string $tone = '', bool $alert = false): string {
+    return '<a class="stat stat-link' . ($alert ? ' stat-alert' : '') . '" href="' . e($href) . '">'
+         . '<span class="stat-icon' . ($tone ? ' stat-icon-' . $tone : '') . '">' . icon($ico, 20) . '</span>'
+         . '<span class="stat-text"><span class="stat-num">' . $num . '</span><span class="stat-label">' . e($label) . '</span></span></a>';
+};
+?>
+<div class="stats">
+<?php if ($staff): ?>
+  <?php if ($approvals !== null): ?>
+    <?= $stat(url('tickets/approvals.php'), $approvals['pending'], 'Waiting for approval', 'clipboard-check', 'warn', $approvals['pending'] > 0) ?>
+  <?php endif; ?>
+  <?= $stat(url_with('tickets/queue.php', ['view' => 'unassigned']), $counts['unassigned'], 'Unassigned', 'inbox') ?>
+  <?= $stat(url_with('tickets/queue.php', ['view' => 'mine']), $counts['mine'], 'Assigned to me', 'user-check') ?>
+  <?= $stat(url_with('tickets/queue.php', ['view' => 'all']), $counts['active'], 'Active tickets', 'activity', 'ok') ?>
+  <?= $stat(url_with('tickets/queue.php', ['view' => 'all']), $counts['overdue'], 'Overdue', 'alert-triangle', 'bad', $counts['overdue'] > 0) ?>
+<?php elseif ($approvals !== null): /* a former IT Manager account not yet converted by migration 007 */ ?>
+  <?= $stat(url('tickets/approvals.php'), $approvals['pending'], 'Waiting for approval', 'clipboard-check', 'warn', $approvals['pending'] > 0) ?>
+  <?= $stat(url_with('tickets/approvals.php', ['show' => 'all']), $approvals['decided_today'], 'Decided by you today', 'check-circle', 'ok') ?>
+  <?= $stat(url_with('tickets/mine.php', ['show' => 'active']), $mine['in_hand'] + $mine['waiting'], 'My active tickets', 'ticket') ?>
 <?php else: ?>
-  <div class="stats">
-    <a class="stat stat-link" href="<?= e(url_with('tickets/mine.php', ['show' => 'active'])) ?>">
-      <span class="stat-num"><?= $counts['in_hand'] ?></span><span class="stat-label">With the support teams</span></a>
-    <a class="stat stat-link<?= $counts['waiting'] > 0 ? ' stat-alert' : '' ?>" href="<?= e(url_with('tickets/mine.php', ['show' => 'waiting'])) ?>">
-      <span class="stat-num"><?= $counts['waiting'] ?></span><span class="stat-label">Waiting on you</span></a>
-    <a class="stat stat-link" href="<?= e(url_with('tickets/mine.php', ['show' => 'resolved'])) ?>">
-      <span class="stat-num"><?= $counts['resolved'] ?></span><span class="stat-label">Resolved</span></a>
-    <a class="stat stat-link" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>">
-      <span class="stat-num"><?= $counts['total'] ?></span><span class="stat-label">All my tickets</span></a>
-  </div>
+  <?= $stat(url_with('tickets/mine.php', ['show' => 'active']), $counts['in_hand'], 'With the support teams', 'activity') ?>
+  <?= $stat(url_with('tickets/mine.php', ['show' => 'waiting']), $counts['waiting'], 'Waiting on you', 'clock', 'warn', $counts['waiting'] > 0) ?>
+  <?= $stat(url_with('tickets/mine.php', ['show' => 'resolved']), $counts['resolved'], 'Resolved', 'check-circle', 'ok') ?>
+  <?= $stat(url_with('tickets/mine.php', ['show' => 'all']), $counts['total'], 'All my tickets', 'ticket') ?>
 <?php endif; ?>
+</div>
 
 <div class="tiles">
   <?php if ($approvals !== null): ?>

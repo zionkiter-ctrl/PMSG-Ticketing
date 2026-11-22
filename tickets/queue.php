@@ -19,7 +19,7 @@ $view = isset(QUEUE_VIEWS[$view]) ? $view : 'unassigned';
 $status = (string) ($_GET['status'] ?? 'active');
 $status = ($status === 'active' || $status === 'any' || in_array($status, $me['role'] === 'admin' ? TICKET_STATUSES : WORK_STATUSES, true))
         ? $status : 'active';
-$myGroup = user_group($me);   // null = this person sees both teams
+$myGroup = user_group($me);   // null = this person sees every team
 $team = (string) ($_GET['team'] ?? '');
 $team = ($myGroup === null && isset(SUPPORT_GROUPS[$team])) ? $team : '';
 $priority = (string) ($_GET['priority'] ?? '');
@@ -88,7 +88,7 @@ $categories = category_groups();
 $statusOptions = $me['role'] === 'admin' ? TICKET_STATUSES : WORK_STATUSES;
 
 $page_title = 'Ticket queue';
-$nav = 'queue';
+$nav = 'queue-' . $view;   // highlights "Unassigned" / "Assigned to me" / "All tickets" in the sidebar
 require __DIR__ . '/../includes/header.php';
 ?>
 <div class="page-head">
@@ -107,7 +107,7 @@ require __DIR__ . '/../includes/header.php';
   <div>
     <label for="f-team">Team</label>
     <select id="f-team" name="team">
-      <option value="">Both teams</option>
+      <option value="">All teams</option>
       <?php foreach (SUPPORT_GROUPS as $g => $label): ?>
         <option value="<?= e($g) ?>" <?= $team === $g ? 'selected' : '' ?>><?= e($label) ?></option>
       <?php endforeach; ?>

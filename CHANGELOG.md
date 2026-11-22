@@ -1,5 +1,37 @@
 # Changelog
 
+## Step C: Figma app layout (2026-11-23)
+
+No database changes.
+
+### Changed
+- **Every signed-in page uses the Figma shell** (`includes/header.php`, `Design/figma-export/src/shell.tsx`):
+  - Dark **left sidebar** in the team's shade (navy for ITG and IT Manager/Admin, dark teal CCG, dark purple TSG,
+    dark brown IMS) with the "P · PMSG Ticketing System" mark, a role box (team badge such as "TSG · Purple",
+    portal name and scope) and the menu for the person's role, grouped in Figma's sections with icons:
+    - Employee Portal: Dashboard, My Tickets, Create New Ticket; Account.
+    - Support Workspace: Dashboard; Ticket Management (My Assigned Tickets, Available Tickets, All Team Tickets);
+      My Requests; Account.
+    - IT Manager/Admin Console: Overview; Ticket Management (All Tickets, Unassigned Tickets, Ticket Approvals,
+      Assigned to Me); Users & Organization; System Administration (Test Mailbox, test mode only); My Requests; Account.
+  - Red count badges: Unassigned / Available tickets, Ticket Approvals, My Tickets waiting on you.
+  - Sections fold; the sidebar collapses to icons on desktop (expands on hover, remembered); on tablets and
+    phones it is a slide-in drawer (works without JavaScript).
+  - **Top bar**: team chip, breadcrumb ("Support Workspace › Available Tickets"), search (staff: the queue;
+    employees: their own tickets) and a profile menu (email, Change password, Sign out).
+- DM Sans for text and Manrope for headings on every page; Figma colours, radii and stat cards with icons.
+- Change password is a normal page inside the app ("Change Password" in the menu); the first sign-in with a
+  temporary password keeps the sign-in look ("Choose your password").
+- Queue Team filter says "All teams".
+
+### Fixed
+- Dark mode: the highlighted menu item uses dark text on the light team colours (contrast 5.8–10.1).
+- Dashboard "New ticket" button stays beside the heading.
+
+### Not in this step (Figma screens for later phases)
+- Notification bell and page (Phase 3); Knowledge Base, Messages, Profile, Help, SLA, reports and admin
+  settings pages (Phases 4, 5 and 7). They are left out of the menu until they exist.
+
 ## Polish before the Figma restyle (2026-11-20)
 
 ### Changed

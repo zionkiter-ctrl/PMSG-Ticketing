@@ -42,57 +42,80 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// First sign-in with a temporary password: the sign-in look (split panel), since the menu is not usable yet.
+// Otherwise a normal page inside the app, highlighted as "Change Password" in the sidebar.
 $page_title = 'Change password';
-$bare = true;
+$nav = 'password';
+if ($forced) {
+    $bare = true;
+    $body_class = 'auth';
+    $main_class = 'login-shell';
+}
 require __DIR__ . '/includes/header.php';
-?>
-<div class="auth-brand">
-  <span class="logo" aria-hidden="true">P</span>
-  <span><?= e(cfg('app_name')) ?></span>
-</div>
-<h1>Change your password</h1>
-<p class="sub">
-  <?= $forced
-      ? 'You are using a temporary password. Choose your own before continuing.'
-      : 'Enter your current password, then choose a new one.' ?>
-</p>
 
+$eye = icon('eye', 17, 'when-hidden') . icon('eye-off', 17, 'when-shown');
+ob_start();   // the form is the same in both layouts
+?>
 <?php if ($error): ?>
   <div class="notice notice-error" role="alert"><?= e($error) ?></div>
 <?php endif; ?>
-
-<form method="post" action="<?= e(url('change_password.php')) ?>" data-busy-form>
+<form method="post" action="<?= e(url('change_password.php')) ?>" class="login-form" data-busy-form>
   <?= csrf_field() ?>
-  <label for="current"><?= $forced ? 'Temporary password' : 'Current password' ?></label>
-  <div class="password-field">
-    <input id="current" name="current" type="password" autocomplete="current-password" maxlength="128" required autofocus>
-    <button type="button" class="reveal" data-reveal="current" aria-controls="current" aria-pressed="false">Show</button>
+  <div class="field">
+    <label for="current"><?= $forced ? 'Temporary password' : 'Current password' ?></label>
+    <div class="password-field">
+      <input id="current" name="current" type="password" autocomplete="current-password" maxlength="128" required autofocus>
+      <button type="button" class="reveal reveal-icon" data-reveal="current" aria-controls="current"
+              aria-pressed="false" aria-label="Show password"><?= $eye ?></button>
+    </div>
   </div>
-
-  <label for="new">New password</label>
-  <div class="password-field">
-    <input id="new" name="new" type="password" autocomplete="new-password" maxlength="128" required
-           minlength="<?= (int) cfg('min_password_len') ?>" aria-describedby="new-hint" data-strength>
-    <button type="button" class="reveal" data-reveal="new" aria-controls="new" aria-pressed="false">Show</button>
+  <div class="field">
+    <label for="new">New password</label>
+    <div class="password-field">
+      <input id="new" name="new" type="password" autocomplete="new-password" maxlength="128" required
+             minlength="<?= (int) cfg('min_password_len') ?>" aria-describedby="new-hint" data-strength>
+      <button type="button" class="reveal reveal-icon" data-reveal="new" aria-controls="new"
+              aria-pressed="false" aria-label="Show password"><?= $eye ?></button>
+    </div>
+    <div class="meter" aria-hidden="true"><span id="meter-bar"></span></div>
+    <p class="hint" id="new-hint">At least <?= (int) cfg('min_password_len') ?> characters. A short phrase of unrelated
+      words is strong and easy to remember, e.g. <em>blue-kettle-river-42</em>.</p>
   </div>
-  <div class="meter" aria-hidden="true"><span id="meter-bar"></span></div>
-  <p class="hint" id="new-hint">
-    At least <?= (int) cfg('min_password_len') ?> characters. A short phrase of unrelated words is
-    strong and easy to remember, e.g. <em>blue-kettle-river-42</em>.
-  </p>
-
-  <label for="confirm">Confirm new password</label>
-  <input id="confirm" name="confirm" type="password" autocomplete="new-password" maxlength="128" required data-match="new">
-  <p class="hint" id="match-hint" hidden>The passwords do not match yet.</p>
-
-  <button type="submit" class="btn btn-block" data-busy-label="Saving…">Save password</button>
+  <div class="field">
+    <label for="confirm">Confirm new password</label>
+    <input id="confirm" name="confirm" type="password" autocomplete="new-password" maxlength="128" required data-match="new">
+    <p class="hint" id="match-hint" hidden>The passwords do not match yet.</p>
+  </div>
+  <button type="submit" class="login-submit" data-busy-label="Saving…"><span>Save password</span><?= icon('arrow-right', 17) ?></button>
 </form>
-<?php if ($forced): ?>
-  <form method="post" action="<?= e(url('logout.php')) ?>" class="center">
-    <?= csrf_field() ?>
-    <button type="submit" class="link-button">Sign out instead</button>
-  </form>
+<?php
+$form = (string) ob_get_clean();
+if ($forced): ?>
+<div class="login-booklet">
+  <?php require __DIR__ . '/includes/auth_brand.php'; ?>
+  <section class="login-panel" aria-labelledby="pw-title">
+    <div class="login-heading">
+      <p class="login-eyebrow">First sign-in</p>
+      <h1 id="pw-title">Choose your password</h1>
+      <p class="login-lead">You are using a temporary password. Choose your own before continuing.</p>
+    </div>
+    <?= $form ?>
+    <form method="post" action="<?= e(url('logout.php')) ?>" class="center">
+      <?= csrf_field() ?>
+      <button type="submit" class="link-button">Sign out instead</button>
+    </form>
+  </section>
+</div>
 <?php else: ?>
+<div class="page-head">
+  <div>
+    <h1>Change password</h1>
+    <p class="sub">Enter your current password, then choose a new one. You stay signed in here; any other devices are signed out.</p>
+  </div>
+</div>
+<section class="panel form-narrow account-panel">
+  <?= $form ?>
   <p class="hint center"><a href="<?= e(url(home_for($me))) ?>">Cancel</a></p>
+</section>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

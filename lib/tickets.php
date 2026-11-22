@@ -251,7 +251,7 @@ function find_ticket(string $ref): ?array
     return $st->fetch() ?: null;
 }
 
-// People who can work tickets of a support team: agents of that team, agents who work both teams, and admins.
+// People who can work tickets of a support team: agents of that team, agents who work every team, and admins.
 // $group null = everyone in support (for tickets from before support teams existed).
 function staff_members(?string $group = null): array
 {
