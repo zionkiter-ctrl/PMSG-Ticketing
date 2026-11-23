@@ -22,7 +22,8 @@ $approvals = is_approver($me) ? approval_counts($me) : null;
 $isEmployee = !$staff && $approvals === null;
 $emp     = $isEmployee ? employee_dashboard_counts($me) : [];
 $recent  = $isEmployee ? recent_own_tickets($me, 5) : [];
-$waiting = $isEmployee && $emp['waiting'] > 0 ? own_waiting_tickets($me) : [];
+$attentionTotal = $isEmployee ? $emp['waiting'] + $emp['resolved'] : 0;   // waiting for a reply or a look at the fix
+$attention = $attentionTotal > 0 ? own_attention_tickets($me, 5) : [];
 $noTickets = $isEmployee && $emp['total'] === 0;   // brand-new employee: friendly start instead of zeros
 
 $page_title = 'Home';
@@ -61,35 +62,6 @@ $stat = static function (string $href, int $num, string $label, string $ico, str
 };
 $plural = static fn (int $n, string $word): string => $n . ' ' . $word . ($n === 1 ? '' : 's');
 ?>
-<?php if ($waiting):
-    // "Waiting on you": which team needs an answer, with a direct link when it is one ticket.
-    $wTeams = array_values(array_unique(array_filter(array_column($waiting, 'support_group'))));
-    $wWho = match (count($wTeams)) {
-        0 => 'A support team is',
-        1 => $wTeams[0] . ' is',
-        default => implode(', ', array_slice($wTeams, 0, -1)) . ' and ' . end($wTeams) . ' are',
-    };
-    $wCount = $emp['waiting'];
-?>
-  <div class="attention" role="status">
-    <span class="attention-icon"><?= icon('clock', 20) ?></span>
-    <p class="attention-text">
-      <?php if ($wCount === 1): $w = $waiting[0]; ?>
-        <strong><?= e($wWho) ?> waiting for your answer</strong>
-        <span>on <span class="ref"><?= e($w['reference']) ?></span> · <?= e($w['subject']) ?></span>
-      <?php else: ?>
-        <strong><?= e($wWho) ?> waiting for your answer on <?= (int) $wCount ?> tickets</strong>
-        <span>Reply so they can carry on.</span>
-      <?php endif; ?>
-    </p>
-    <?php if ($wCount === 1): ?>
-      <a class="btn attention-btn" href="<?= e(ticket_url($waiting[0]['reference'])) ?>">Answer now<?= icon('arrow-right', 15) ?></a>
-    <?php else: ?>
-      <a class="btn attention-btn" href="<?= e(url_with('tickets/mine.php', ['show' => 'waiting'])) ?>">Show them<?= icon('arrow-right', 15) ?></a>
-    <?php endif; ?>
-  </div>
-<?php endif; ?>
-
 <?php if ($noTickets): ?>
   <section class="panel dash-empty" aria-labelledby="empty-title">
     <span class="dash-empty-icon"><?= icon('ticket', 28) ?></span>
@@ -119,12 +91,43 @@ $plural = static fn (int $n, string $word): string => $n . ' ' . $word . ($n ===
             $emp['pending_approval'] > 0 ? $emp['pending_approval'] . ' waiting for approval' : 'Not started yet') ?>
   <?= $stat(url_with('tickets/mine.php', ['show' => 'active']), $emp['in_progress'], 'In progress', 'activity', 'progress', false,
             'Being worked on') ?>
-  <?= $stat(url_with('tickets/mine.php', ['show' => 'waiting']), $emp['waiting'], 'Waiting on you', 'clock', 'warn', $emp['waiting'] > 0,
-            'Needs your reply') ?>
+  <?= $stat(url_with('tickets/mine.php', ['show' => 'closed']), $emp['rejected'], 'Rejected', 'x-circle', 'bad', false,
+            'Not approved') ?>
   <?= $stat(url_with('tickets/mine.php', ['show' => 'resolved']), $emp['resolved'] + $emp['closed'], 'Resolved', 'check-circle', 'ok', false,
             $emp['closed'] . ' closed') ?>
 <?php endif; ?>
 </div>
+
+<?php if ($attention): ?>
+<section class="attention-panel" aria-labelledby="attention-title">
+  <div class="attention-head">
+    <span class="attention-icon"><?= icon('alert-circle', 20) ?></span>
+    <div>
+      <h2 id="attention-title">Needs your attention</h2>
+      <p>These requests are waiting for your reply or completion confirmation.</p>
+    </div>
+  </div>
+  <ul class="attention-list">
+    <?php foreach ($attention as $t): ?>
+      <li>
+        <div class="attention-item">
+          <strong class="attention-subject"><?= e($t['subject']) ?></strong>
+          <span class="attention-meta"><span class="ref"><?= e($t['reference']) ?></span> ·
+            <?= $t['status'] === 'waiting'
+                ? e('Reply to ' . ($t['support_group'] ?? 'the support team'))
+                : 'Review the resolution' ?></span>
+        </div>
+        <a class="btn attention-btn" href="<?= e(ticket_url($t['reference'])) ?>">Review request<?= icon('arrow-right', 15) ?><span
+           class="visually-hidden"> <?= e($t['reference']) ?></span></a>
+      </li>
+    <?php endforeach; ?>
+  </ul>
+  <?php if ($attentionTotal > count($attention)): ?>
+    <p class="attention-more"><a class="panel-link" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>">
+      <?= (int) ($attentionTotal - count($attention)) ?> more in My Tickets<?= icon('chevron-right', 15) ?></a></p>
+  <?php endif; ?>
+</section>
+<?php endif; ?>
 
 <?php if ($isEmployee): ?>
 <div class="dash-grid">
@@ -161,6 +164,7 @@ $plural = static fn (int $n, string $word): string => $n . ' ' . $word . ($n ===
         'progress' => ['In progress', $emp['in_progress']],
         'waiting'  => ['Waiting on you', $emp['waiting']],
         'resolved' => ['Resolved', $emp['resolved']],
+        'rejected' => ['Rejected', $emp['rejected']],
         'closed'   => ['Closed / cancelled', $emp['closed'] + $emp['cancelled']],
     ];
     ?>

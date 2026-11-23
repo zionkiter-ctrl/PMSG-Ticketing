@@ -1,5 +1,16 @@
 # Changelog
 
+## Employee dashboard: Rejected card and "Needs your attention" (2026-11-23)
+
+No database changes.
+
+### Changed
+- The "Waiting on you" card is replaced by **Rejected** (requests not approved), linking to My Tickets → Closed.
+- The "Waiting on you" bar at the top is replaced by a **Needs your attention** panel below the cards: each ticket
+  waiting for the employee's reply ("Reply to TSG") or resolved ("Review the resolution") with a "Review request"
+  button; replies first, up to 5, then "N more in My Tickets".
+- Status chart: separate red "Rejected" slice (`--chart-rejected`, light and dark).
+
 ## Phone search and dashboard heading (2026-11-23)
 
 No database changes.

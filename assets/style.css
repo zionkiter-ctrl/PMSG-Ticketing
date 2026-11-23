@@ -24,7 +24,7 @@
   --toggle-track: #ececec; --toggle-border: #d4d8dd; --toggle-inset: rgba(0, 0, 0, .12);
   --toggle-knob: #2b2b2b;  --toggle-icon: #2b2b2b;
   /* Status ring chart: five clearly different hues (graphics contrast >= 3:1 on the card in both modes) */
-  --chart-open: #2563eb; --chart-progress: #9333ea; --chart-waiting: #d97706; --chart-resolved: #16a34a; --chart-closed: #64748b;
+  --chart-open: #2563eb; --chart-progress: #9333ea; --chart-waiting: #d97706; --chart-resolved: #16a34a; --chart-closed: #64748b; --chart-rejected: #dc2626;
   --radius: 14px; --radius-sm: 9px;
   --font: "DM Sans", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
   --heading: "Manrope", "DM Sans", "Segoe UI", system-ui, sans-serif;
@@ -47,7 +47,7 @@
     --team-tsg: #b9a3f1; --team-tsg-bg: #2a2146;  --team-ims: #f4a25e; --team-ims-bg: #3a2412;
     --focus: #8aa3ff;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .25);
-    --shadow-pop: 0 16px 40px rgba(0, 0, 0, .5); --shadow-hover: 0 8px 20px rgba(0, 0, 0, .35); --on-error: #2a0d0b; --toggle-track: #0b0e14; --toggle-border: #3a4356; --toggle-inset: rgba(0, 0, 0, .5); --toggle-knob: #f4f4f4; --toggle-icon: #ffffff; --chart-open: #60a5fa; --chart-progress: #c084fc; --chart-waiting: #fbbf24; --chart-resolved: #4ade80; --chart-closed: #94a3b8;
+    --shadow-pop: 0 16px 40px rgba(0, 0, 0, .5); --shadow-hover: 0 8px 20px rgba(0, 0, 0, .35); --on-error: #2a0d0b; --toggle-track: #0b0e14; --toggle-border: #3a4356; --toggle-inset: rgba(0, 0, 0, .5); --toggle-knob: #f4f4f4; --toggle-icon: #ffffff; --chart-open: #60a5fa; --chart-progress: #c084fc; --chart-waiting: #fbbf24; --chart-resolved: #4ade80; --chart-closed: #94a3b8; --chart-rejected: #f87171;
   }
 }
 :root[data-theme="dark"] {
@@ -63,7 +63,7 @@
   --team-tsg: #b9a3f1; --team-tsg-bg: #2a2146;  --team-ims: #f4a25e; --team-ims-bg: #3a2412;
   --focus: #8aa3ff;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .25);
-  --shadow-pop: 0 16px 40px rgba(0, 0, 0, .5); --shadow-hover: 0 8px 20px rgba(0, 0, 0, .35); --on-error: #2a0d0b; --toggle-track: #0b0e14; --toggle-border: #3a4356; --toggle-inset: rgba(0, 0, 0, .5); --toggle-knob: #f4f4f4; --toggle-icon: #ffffff; --chart-open: #60a5fa; --chart-progress: #c084fc; --chart-waiting: #fbbf24; --chart-resolved: #4ade80; --chart-closed: #94a3b8;
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, .5); --shadow-hover: 0 8px 20px rgba(0, 0, 0, .35); --on-error: #2a0d0b; --toggle-track: #0b0e14; --toggle-border: #3a4356; --toggle-inset: rgba(0, 0, 0, .5); --toggle-knob: #f4f4f4; --toggle-icon: #ffffff; --chart-open: #60a5fa; --chart-progress: #c084fc; --chart-waiting: #fbbf24; --chart-resolved: #4ade80; --chart-closed: #94a3b8; --chart-rejected: #f87171;
 }
 
 /* Theme choice (profile menu, theme.php): no attribute = follow the device; data-theme="light" / "dark" = forced.
@@ -626,17 +626,34 @@ tbody tr.row-overdue td:first-child { box-shadow: inset 4px 0 0 var(--error); }
 .dash-head .btn { display: inline-flex; align-items: center; gap: 8px; }
 
 /* ---------- Employee dashboard, phase 2 ---------- */
-/* "Waiting on you" notice */
-.attention {
-  display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 20px; padding: 14px 16px;
-  background: var(--warn-bg); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); border-radius: var(--radius);
+/* "Needs your attention": tickets waiting for the person's reply or a look at the resolution */
+.attention-panel {
+  margin: 0 0 24px; padding: 22px 24px 10px; border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn-bg) 60%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--warn) 28%, transparent);
 }
-.attention-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%;
-  color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
-.attention-text { flex: 1 1 260px; display: grid; gap: 2px; margin: 0; min-width: 0; }
-.attention-text strong { color: var(--text); }
-.attention-text > span { color: var(--muted); font-size: 13.5px; overflow-wrap: anywhere; }
-.attention-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.attention-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 8px; }
+.attention-icon {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px;
+  color: var(--warn); background: var(--surface); box-shadow: var(--shadow);
+}
+.attention-head h2 { margin: 2px 0 4px; font-size: 18px; }
+.attention-head p { margin: 0; color: var(--muted); }
+.attention-list { margin: 0 0 0 60px; padding: 0; list-style: none; }
+.attention-list li {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0;
+}
+.attention-list li + li { border-top: 1px solid color-mix(in srgb, var(--warn) 18%, transparent); }
+.attention-item { display: grid; gap: 2px; min-width: 0; }
+.attention-subject { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.attention-meta { color: var(--muted); font-size: 13.5px; }
+.attention-meta .ref { font-size: 12.5px; }
+.attention-panel .attention-btn {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 8px 16px;
+  color: var(--brand); background: var(--surface); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+}
+.attention-panel .attention-btn:hover { color: var(--brand-hover); background: var(--surface); border-color: var(--brand); }
+.attention-more { margin: 0 0 8px 60px; }
 
 /* Recent tickets (left) and ring chart + help (right). Flex-wrap so it adapts to the space the page really has,
    also while the sidebar pushes it over. */
@@ -654,6 +671,7 @@ tbody tr.row-overdue td:first-child { box-shadow: inset 4px 0 0 var(--error); }
 .ring-waiting  { stroke: var(--chart-waiting); }
 .ring-resolved { stroke: var(--chart-resolved); }
 .ring-closed   { stroke: var(--chart-closed); }
+.ring-rejected { stroke: var(--chart-rejected); }
 .ring-total { fill: var(--text); font: 800 26px var(--heading); }
 .ring-caption { fill: var(--muted); font: 600 9.5px var(--font); }
 .ring-legend { flex: 1 1 150px; display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
@@ -664,6 +682,7 @@ tbody tr.row-overdue td:first-child { box-shadow: inset 4px 0 0 var(--error); }
 .ring-key-waiting  { background: var(--chart-waiting); }
 .ring-key-resolved { background: var(--chart-resolved); }
 .ring-key-closed   { background: var(--chart-closed); }
+.ring-key-rejected { background: var(--chart-rejected); }
 .ring-label { flex: 1; color: var(--muted); }
 .ring-count { font-weight: 700; color: var(--text); }
 
@@ -684,7 +703,10 @@ tbody tr.row-overdue td:first-child { box-shadow: inset 4px 0 0 var(--error); }
 /* Phones: Total across the top, then two cards per row */
 @media (max-width: 820px) {
   .stats-5 .stat:first-child { grid-column: 1 / -1; }
-  .attention-btn { width: 100%; justify-content: center; }
+  .attention-panel { padding: 18px 16px 6px; }
+  .attention-list, .attention-more { margin-left: 0; }
+  .attention-list li { flex-direction: column; align-items: stretch; gap: 10px; }
+  .attention-panel .attention-btn { justify-content: center; }
 }
 
 /* Team badges: the ticket's own team colour */

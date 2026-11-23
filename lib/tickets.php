@@ -980,8 +980,8 @@ function dashboard_counts(array $user): array
 }
 
 // Employee dashboard cards, one query over the person's own tickets.
-// Open = not started yet (incl. waiting for approval); Resolved card = resolved + closed.
-// Cancelled and "not approved" tickets only count in the total (and in 'closed_all' for the status chart).
+// Open = not started yet (incl. waiting for approval); Resolved card = resolved + closed;
+// Rejected = not approved by the IT Manager/Admin. Cancelled tickets only count in the total and the chart.
 function employee_dashboard_counts(array $user): array
 {
     $st = db()->prepare(
@@ -992,7 +992,8 @@ function employee_dashboard_counts(array $user): array
                 COALESCE(SUM(status = 'waiting'), 0)                             AS waiting,
                 COALESCE(SUM(status = 'resolved'), 0)                            AS resolved,
                 COALESCE(SUM(status = 'closed'), 0)                              AS closed,
-                COALESCE(SUM(status IN ('cancelled','rejected')), 0)             AS cancelled
+                COALESCE(SUM(status = 'cancelled'), 0)                           AS cancelled,
+                COALESCE(SUM(status = 'rejected'), 0)                            AS rejected
          FROM tickets WHERE requester_id = ?"
     );
     $st->execute([(int) $user['id']]);
@@ -1015,14 +1016,15 @@ function recent_own_tickets(array $user, int $limit = 5): array
     return $st->fetchAll();
 }
 
-// The person's own tickets where a support team is waiting for their answer, oldest wait first.
-function own_waiting_tickets(array $user, int $limit = 20): array
+// "Needs your attention": the person's own tickets that wait for them - a reply ('waiting') or a look at the
+// resolution ('resolved'). Replies first, then the longest wait first.
+function own_attention_tickets(array $user, int $limit = 5): array
 {
     $limit = max(1, min(50, $limit));
     $st = db()->prepare(
-        "SELECT reference, subject, support_group, updated_at
-         FROM tickets WHERE requester_id = ? AND status = 'waiting'
-         ORDER BY updated_at ASC, id ASC
+        "SELECT reference, subject, status, support_group, updated_at
+         FROM tickets WHERE requester_id = ? AND status IN ('waiting','resolved')
+         ORDER BY status = 'waiting' DESC, updated_at ASC, id ASC
          LIMIT {$limit}"
     );
     $st->execute([(int) $user['id']]);
