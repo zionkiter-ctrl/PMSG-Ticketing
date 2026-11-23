@@ -3,11 +3,12 @@ require __DIR__ . '/includes/bootstrap.php';
 $me = require_login();
 require_once __DIR__ . '/includes/ticket_ui.php';
 
+// One short line under the greeting, per role.
 $intro = [
-    'employee' => 'Send a request or report a problem to ITG, CCG, TSG or IMS, then follow it here until it is resolved.',
-    'agent'    => 'Pick up tickets from the queue, keep requesters updated and resolve issues.',
-    'it_manager' => 'Approve or decline requests before they go to the support teams.',
-    'admin'    => 'Approve requests, oversee the four support teams, manage people and keep the system configured.',
+    'employee'   => 'Track your tickets and requests in one place.',
+    'agent'      => 'Pick up tickets, keep requesters updated and resolve issues.',
+    'it_manager' => 'Requests waiting for your decision, at a glance.',
+    'admin'      => 'Approvals, the support teams and people, at a glance.',
 ];
 
 $firstName = explode(' ', trim($me['full_name']))[0];
@@ -18,7 +19,8 @@ $staff = is_staff($me);
 $counts = dashboard_counts($me);
 $mine = my_ticket_counts($me);
 $approvals = is_approver($me) ? approval_counts($me) : null;
-// Employee view: five cards and the latest tickets (staff dashboards are unchanged).
+// Employee view: stat cards, quick access, "Needs your attention", recent tickets and the status chart.
+// Staff views: the same card style with their own counts and quick access.
 $isEmployee = !$staff && $approvals === null;
 $emp     = $isEmployee ? employee_dashboard_counts($me) : [];
 $recent  = $isEmployee ? recent_own_tickets($me, 5) : [];
@@ -29,29 +31,18 @@ $draftCount = $isEmployee && drafts_available() ? count_own_drafts($me) : null; 
 
 $page_title = 'Home';
 $nav = 'home';
-if ($isEmployee) {
-    $main_class = 'page dash-page';   // the dashboard grids follow the page width (container queries in style.css)
-}
+$main_class = 'page dash-page';   // the dashboard grids follow the page width (container queries in style.css)
+$staffTeam = $staff ? user_group($me) : null;   // agents of one team: 'ITG' ...; null = every team
 require __DIR__ . '/includes/header.php';
 ?>
-<?php if ($isEmployee): ?>
 <div class="page-head dash-head">
   <div>
     <p class="page-eyebrow"><time datetime="<?= e(date('Y-m-d')) ?>"><?= e(date('l, F j')) ?></time></p>
     <h1><?= e($greeting) ?>, <?= e($firstName) ?></h1>
-    <p class="sub">Track your tickets and requests in one place.</p>
+    <p class="sub"><?= e($intro[$me['role']] ?? '') ?></p>
   </div>
   <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a>
 </div>
-<?php else: ?>
-<div class="page-head">
-  <div>
-    <h1><?= e($greeting) ?>, <?= e($firstName) ?></h1>
-    <p class="sub"><?= e($intro[$me['role']] ?? '') ?></p>
-  </div>
-  <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> New ticket</a>
-</div>
-<?php endif; ?>
 
 <?php
 // One stat card as in Figma: icon, number, label, optional detail line.
@@ -79,19 +70,30 @@ $plural = static fn (int $n, string $word): string => $n . ' ' . $word . ($n ===
     <?php endif; ?>
   </section>
 <?php else: ?>
-<div class="stats<?= $isEmployee ? ' stats-5' . ($draftCount !== null ? ' stats-6' : '') : '' ?>">
+<?php
+$statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals !== null ? 5 : 4) : 3);
+?>
+<div class="stats stats-5 stats-cols-<?= (int) $statCols ?>">
 <?php if ($staff): ?>
   <?php if ($approvals !== null): ?>
-    <?= $stat(url('tickets/approvals.php'), $approvals['pending'], 'Waiting for approval', 'clipboard-check', 'warn', $approvals['pending'] > 0) ?>
+    <?= $stat(url('tickets/approvals.php'), $approvals['pending'], 'Waiting for approval', 'clipboard-check', 'warn', $approvals['pending'] > 0,
+              $approvals['pending'] > 0 ? 'Need your decision' : 'Nothing to decide') ?>
   <?php endif; ?>
-  <?= $stat(url_with('tickets/queue.php', ['view' => 'unassigned']), $counts['unassigned'], 'Unassigned', 'inbox') ?>
-  <?= $stat(url_with('tickets/queue.php', ['view' => 'mine']), $counts['mine'], 'Assigned to me', 'user-check') ?>
-  <?= $stat(url_with('tickets/queue.php', ['view' => 'all']), $counts['active'], 'Active tickets', 'activity', 'ok') ?>
-  <?= $stat(url_with('tickets/queue.php', ['view' => 'all']), $counts['overdue'], 'Overdue', 'alert-triangle', 'bad', $counts['overdue'] > 0) ?>
+  <?= $stat(url_with('tickets/queue.php', ['view' => 'unassigned']), $counts['unassigned'], 'Unassigned', 'inbox', 'info', false,
+            'Waiting to be picked up') ?>
+  <?= $stat(url_with('tickets/queue.php', ['view' => 'mine']), $counts['mine'], 'Assigned to me', 'user-check', '', false,
+            'In your hands') ?>
+  <?= $stat(url_with('tickets/queue.php', ['view' => 'all']), $counts['active'], 'Active tickets', 'activity', 'ok', false,
+            $staffTeam ? 'Across ' . $staffTeam : 'Across all teams') ?>
+  <?= $stat(url_with('tickets/queue.php', ['view' => 'all']), $counts['overdue'], 'Overdue', 'alert-triangle', 'bad', $counts['overdue'] > 0,
+            $counts['overdue'] > 0 ? 'Past the due time' : 'All on time') ?>
 <?php elseif ($approvals !== null): /* a former IT Manager account not yet converted by migration 007 */ ?>
-  <?= $stat(url('tickets/approvals.php'), $approvals['pending'], 'Waiting for approval', 'clipboard-check', 'warn', $approvals['pending'] > 0) ?>
-  <?= $stat(url_with('tickets/approvals.php', ['show' => 'all']), $approvals['decided_today'], 'Decided by you today', 'check-circle', 'ok') ?>
-  <?= $stat(url_with('tickets/mine.php', ['show' => 'active']), $mine['in_hand'] + $mine['waiting'], 'My active tickets', 'ticket') ?>
+  <?= $stat(url('tickets/approvals.php'), $approvals['pending'], 'Waiting for approval', 'clipboard-check', 'warn', $approvals['pending'] > 0,
+            'Need your decision') ?>
+  <?= $stat(url_with('tickets/approvals.php', ['show' => 'all']), $approvals['decided_today'], 'Decided today', 'check-circle', 'ok', false,
+            'By you') ?>
+  <?= $stat(url_with('tickets/mine.php', ['show' => 'active']), $mine['in_hand'] + $mine['waiting'], 'My active tickets', 'ticket', '', false,
+            'Your own requests') ?>
 <?php else: ?>
   <?= $stat(url_with('tickets/mine.php', ['show' => 'all']), $emp['total'], 'Total', 'ticket', '', false,
             $plural($emp['active'], 'active ticket')) ?>
@@ -226,48 +228,37 @@ $plural = static fn (int $n, string $word): string => $n . ' ' . $word . ($n ===
 <?php endif; ?>
 <?php endif; /* $noTickets */ ?>
 
-<?php if (!$isEmployee): ?>
-<div class="tiles">
-  <?php if ($approvals !== null): ?>
-    <a class="tile" href="<?= e(url('tickets/approvals.php')) ?>">
-      <h2>Approvals</h2>
-      <p><?= $approvals['pending'] === 0 ? 'No requests are waiting for approval.'
-             : e($approvals['pending'] . ' request' . ($approvals['pending'] === 1 ? ' is' : 's are') . ' waiting for approval.') ?></p>
-      <span class="tile-link">Review requests →</span>
+<?php if (!$isEmployee):
+    // Staff quick access: [colour class, icon, title, one line, link]
+    $quick = [];
+    if ($approvals !== null) {
+        $quick[] = ['quick-warn', 'clipboard-check', 'Ticket approvals',
+                    $approvals['pending'] > 0 ? $approvals['pending'] . ' waiting for a decision' : 'Nothing waiting', url('tickets/approvals.php')];
+    }
+    if ($staff) {
+        $quick[] = ['quick-help', 'inbox', $me['role'] === 'admin' ? 'Unassigned tickets' : 'Available tickets',
+                    $counts['unassigned'] > 0 ? $counts['unassigned'] . ' to pick up' : 'Nothing to pick up',
+                    url_with('tickets/queue.php', ['view' => 'unassigned'])];
+        $quick[] = ['quick-brand', 'user-check', 'Assigned to me',
+                    $counts['mine'] > 0 ? $counts['mine'] . ' in your hands' : 'Nothing assigned', url_with('tickets/queue.php', ['view' => 'mine'])];
+    }
+    if ($me['role'] === 'admin') {
+        $quick[] = ['quick-mine', 'users', 'User management', 'Accounts, roles and passwords', url('admin/users.php')];
+    } elseif ($staff) {
+        $quick[] = ['quick-ok', 'layers', 'All team tickets', $staffTeam ? 'Everything for ' . $staffTeam : 'Everything for every team',
+                    url_with('tickets/queue.php', ['view' => 'all'])];
+    }
+    $quick[] = ['quick-tinted quick-help', 'book-open', 'Help center', 'Browse FAQs and answers', url('help.php')];
+    $quick[] = ['quick-tinted quick-mine', 'ticket', 'My requests', 'Tickets you raised yourself', url_with('tickets/mine.php', ['show' => 'all'])];
+?>
+<nav class="quick-grid" aria-label="Quick access">
+  <?php foreach ($quick as [$qClass, $qIcon, $qTitle, $qText, $qHref]): ?>
+    <a class="quick-card <?= e($qClass) ?>" href="<?= e($qHref) ?>">
+      <span class="quick-icon"><?= icon($qIcon, 22) ?></span>
+      <span class="quick-text"><strong><?= e($qTitle) ?></strong><span><?= e($qText) ?></span></span>
+      <span class="quick-arrow"><?= icon('arrow-right', 18) ?></span>
     </a>
-  <?php endif; ?>
-  <?php if ($staff): ?>
-    <a class="tile" href="<?= e(url('tickets/queue.php')) ?>">
-      <h2>Ticket queue</h2>
-      <p><?= $counts['unassigned'] === 0 ? 'Nothing is waiting to be picked up.'
-             : e($counts['unassigned'] . ' ticket' . ($counts['unassigned'] === 1 ? ' is' : 's are') . ' waiting to be picked up.') ?></p>
-      <span class="tile-link">Open the queue →</span>
-    </a>
-  <?php endif; ?>
-  <a class="tile" href="<?= e(url('tickets/new.php')) ?>">
-    <h2>New ticket</h2>
-    <p>Raise a request for ITG, CCG, TSG or IMS, or report a problem.</p>
-    <span class="tile-link">Report a problem →</span>
-  </a>
-  <a class="tile" href="<?= e(url('tickets/mine.php')) ?>">
-    <h2>My tickets</h2>
-    <p><?= $mine['waiting'] > 0
-          ? e('A support team is waiting for your answer on ' . $mine['waiting'] . ' ticket' . ($mine['waiting'] === 1 ? '' : 's') . '.')
-          : e($mine['in_hand'] . ' of your tickets ' . ($mine['in_hand'] === 1 ? 'is' : 'are') . ' with the support teams.') ?></p>
-    <span class="tile-link">See my tickets →</span>
-  </a>
-  <?php if ($me['role'] === 'admin'): ?>
-    <a class="tile" href="<?= e(url('admin/users.php')) ?>">
-      <h2>Manage users</h2>
-      <p>Create accounts, set roles, reset passwords and deactivate leavers.</p>
-      <span class="tile-link">Open users →</span>
-    </a>
-  <?php endif; ?>
-  <a class="tile" href="<?= e(url('change_password.php')) ?>">
-    <h2>Account security</h2>
-    <p>Signed in as <strong><?= e($me['email']) ?></strong>. Change your password at any time.</p>
-    <span class="tile-link">Change password →</span>
-  </a>
-</div>
+  <?php endforeach; ?>
+</nav>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

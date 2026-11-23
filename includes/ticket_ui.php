@@ -36,6 +36,19 @@ function routing_badge(array $ticket): string
          . '<span class="small">' . e(request_type_label($ticket['request_type'] ?? null)) . '</span>';
 }
 
+// The small line under a ticket's subject in lists: reference (code font), team badge, request type,
+// and optionally the category on its own line. One look everywhere (My Tickets, queue, approvals).
+function ticket_meta(array $t, bool $withTeam = true, bool $withCategory = false): string
+{
+    $out = '<span class="row-meta"><span class="ref">' . e($t['reference']) . '</span>'
+         . ($withTeam ? team_badge($t['support_group'] ?? null) : '')
+         . '<span>' . e(request_type_label($t['request_type'] ?? null)) . '</span></span>';
+    if ($withCategory) {
+        $out .= '<span class="row-cat">' . e(category_display($t['category_name'] ?? null, $t['parent_category_name'] ?? null)) . '</span>';
+    }
+    return $out;
+}
+
 // The ticket's support team in that team's own colour (ITG blue, CCG teal, TSG purple, IMS orange).
 function team_badge(?string $group): string
 {

@@ -1,5 +1,20 @@
 # Changelog
 
+## UI fixes: lists, phones, staff dashboards, Back buttons (2026-11-23)
+
+No database changes.
+
+### Changed
+- Ticket lists (My Tickets, queue, approvals): one meta line under the subject (`ticket_meta()`): reference in
+  code font, team badge in its own colour, request type; category on its own line in the queue and approvals.
+  "General (before request types)" now reads "General".
+- Phones: ticket lists are compact cards (badges in one row, time on the right); Users page cards are tighter.
+- Queue table headings stay on one line.
+- "Create New Ticket" wording everywhere (My Tickets, all dashboards, the form title).
+- Agent and admin dashboards use the new style: date line, cards with detail lines, quick-access cards
+  instead of the old link tiles.
+- Back buttons on the ticket page, Create New Ticket and Change password (return to the exact list you came from).
+
 ## Quick access cards and Help center (2026-11-23)
 
 No database changes.

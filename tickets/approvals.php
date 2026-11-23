@@ -78,7 +78,7 @@ require __DIR__ . '/../includes/header.php';
   </div>
 <?php else: ?>
   <div class="table-wrap">
-    <table>
+    <table class="ticket-table">
       <thead>
         <tr><th scope="col">Request</th><th scope="col">Requester</th><th scope="col">Team</th>
             <th scope="col">Priority</th><th scope="col">Approval</th><th scope="col">Raised</th></tr>
@@ -86,17 +86,16 @@ require __DIR__ . '/../includes/header.php';
       <tbody>
       <?php foreach ($rows as $t): $own = (int) $t['requester_id'] === (int) $me['id']; ?>
         <tr>
-          <td data-label="Request">
+          <td data-label="Request" class="cell-main">
             <a class="ticket-link" href="<?= e(ticket_url($t['reference'])) ?>"><?= e($t['subject']) ?></a>
-            <span class="ref small muted"><?= e($t['reference']) ?> · <?= e(request_type_label($t['request_type'])) ?> ·
-              <?= e(category_display($t['category_name'], $t['parent_category_name'])) ?></span>
+            <?= ticket_meta($t, false, true) ?>
           </td>
-          <td data-label="Requester" class="small"><?= e($t['requester_name']) ?><?= $own ? ' <span class="muted">(you)</span>' : '' ?></td>
-          <td data-label="Team"><span class="badge badge-admin"><?= e(support_group_label($t['support_group'], true)) ?></span></td>
+          <td data-label="Requester" class="small cell-inline"><?= e($t['requester_name']) ?><?= $own ? ' <span class="muted">(you)</span>' : '' ?></td>
+          <td data-label="Team"><?= team_badge($t['support_group']) ?></td>
           <td data-label="Priority"><?= priority_badge($t['priority']) ?></td>
           <td data-label="Approval"><?= $t['status'] === 'cancelled' && $t['approval_status'] === 'pending'
                 ? status_badge('cancelled') : approval_badge((string) $t['approval_status']) ?></td>
-          <td data-label="Raised" class="small"><?= time_tag($t['created_at']) ?></td>
+          <td data-label="Raised" class="small cell-time"><?= time_tag($t['created_at']) ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>

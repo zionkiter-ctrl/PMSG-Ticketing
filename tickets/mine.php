@@ -63,7 +63,7 @@ require __DIR__ . '/../includes/header.php';
     <h1>My tickets</h1>
     <p class="sub">Everything you have sent to the support teams, newest activity first.</p>
   </div>
-  <a class="btn" href="<?= e(url('tickets/new.php')) ?>">New ticket</a>
+  <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a>
 </div>
 
 <?php if ($counts['waiting'] > 0 && $show !== 'waiting'): ?>
@@ -92,20 +92,20 @@ require __DIR__ . '/../includes/header.php';
     </div>
   <?php else: ?>
     <div class="table-wrap">
-      <table>
+      <table class="ticket-table">
         <thead>
           <tr><th scope="col">Draft</th><th scope="col">Team</th><th scope="col">Last saved</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
         </thead>
         <tbody>
         <?php foreach ($drafts as $d): $dSubject = $d['subject'] !== '' ? $d['subject'] : '(no subject yet)'; ?>
           <tr>
-            <td data-label="Draft">
+            <td data-label="Draft" class="cell-main">
               <a class="ticket-link" href="<?= e(url_with('tickets/new.php', ['draft' => (int) $d['id']])) ?>"><?= e($dSubject) ?></a>
               <span class="ref small muted">Not sent<?= $d['request_type'] ? ' · ' . e(request_type_label($d['request_type'])) : '' ?></span>
             </td>
             <td data-label="Team"><?= $d['support_group'] ? team_badge($d['support_group']) : '<span class="muted small">Not chosen</span>' ?></td>
-            <td data-label="Last saved" class="small"><?= time_tag($d['updated_at']) ?></td>
-            <td data-label="Actions" class="draft-actions">
+            <td data-label="Last saved" class="small cell-time"><?= time_tag($d['updated_at']) ?></td>
+            <td data-label="Actions" class="draft-actions cell-full">
               <a class="btn btn-quiet" href="<?= e(url_with('tickets/new.php', ['draft' => (int) $d['id']])) ?>">Continue<span class="visually-hidden"> <?= e($dSubject) ?></span></a>
               <form method="post" action="<?= e(url('tickets/draft_delete.php')) ?>" class="inline"
                     data-confirm="Delete the draft &quot;<?= e($dSubject) ?>&quot;? This cannot be undone.">
@@ -134,7 +134,7 @@ require __DIR__ . '/../includes/header.php';
   </div>
 <?php else: ?>
   <div class="table-wrap">
-    <table>
+    <table class="ticket-table">
       <thead>
         <tr><th scope="col">Ticket</th><th scope="col">Status</th><th scope="col">Priority</th>
             <th scope="col">Category</th><th scope="col">Last update</th></tr>
@@ -142,15 +142,14 @@ require __DIR__ . '/../includes/header.php';
       <tbody>
       <?php foreach ($rows as $t): ?>
         <tr>
-          <td data-label="Ticket">
+          <td data-label="Ticket" class="cell-main">
             <a class="ticket-link" href="<?= e(ticket_url($t['reference'])) ?>"><?= e($t['subject']) ?></a>
-            <span class="ref small muted"><?= e($t['reference']) ?> · <?= e(support_group_label($t['support_group'], true)) ?>
-              <?= e(request_type_label($t['request_type'])) ?></span>
+            <?= ticket_meta($t) ?>
           </td>
           <td data-label="Status"><?= status_badge($t['status'], true) ?></td>
           <td data-label="Priority"><?= priority_badge($t['priority']) ?></td>
-          <td data-label="Category" class="small"><?= e(category_display($t['category_name'], $t['parent_category_name'])) ?></td>
-          <td data-label="Last update" class="small"><?= time_tag($t['updated_at']) ?></td>
+          <td data-label="Category" class="small cell-hide-sm"><?= e(category_display($t['category_name'], $t['parent_category_name'])) ?></td>
+          <td data-label="Last update" class="small cell-time"><?= time_tag($t['updated_at']) ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>

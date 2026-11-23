@@ -107,6 +107,7 @@ if ($forced): ?>
   </section>
 </div>
 <?php else: ?>
+<?= back_button(home_for($me)) ?>
 <div class="page-head">
   <div>
     <h1>Change password</h1>

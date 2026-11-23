@@ -599,6 +599,12 @@ input[type=file]::file-selector-button {
 .ticket-link { font-weight: 600; text-decoration: none; color: var(--text); }
 .ticket-link:hover { color: var(--brand); text-decoration: underline; }
 td .ref { display: block; margin-top: 2px; }
+/* Line under a ticket subject in lists (ticket_meta()): reference, team badge, request type; category below */
+.row-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 4px; color: var(--muted); font-size: 12.5px; }
+td .row-meta .ref { display: inline; margin: 0; font-size: 12px; }
+.row-meta .badge { padding: 1px 8px; font-size: 11px; }
+.row-cat { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+.ticket-table th { white-space: nowrap; }
 tbody tr.row-overdue td:first-child { box-shadow: inset 4px 0 0 var(--error); }
 .stat-link { text-decoration: none; color: var(--text); }
 .stat-link:hover { border-color: color-mix(in srgb, var(--brand) 45%, var(--border)); color: var(--text);
@@ -633,11 +639,18 @@ tbody tr.row-overdue td:first-child { box-shadow: inset 4px 0 0 var(--error); }
 .stats-5 .stat-label, .stats-5 .stat-detail { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Column count follows the width the page really has (also while the sidebar pushes it): container queries. */
 .dash-page { container: dash / inline-size; }
-.stats-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-@container dash (max-width: 1150px) { .stats-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Dashboards: one row of cards (3-6 depending on the role), then 3 / 2 per row when space is short.
+   An odd number of cards on phones: the first one goes across the top. */
+.stats-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stats-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.stats-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@container dash (max-width: 1150px) {
+  .stats-5, .stats-cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stats-cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @container dash (max-width: 560px) {
-  .stats-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .stats-5:not(.stats-6) .stat:first-child { grid-column: 1 / -1; }   /* five cards: Total across the top */
+  .stats-5, .stats-cols-3, .stats-cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(.stats-cols-3, .stats-cols-5) .stat:first-child { grid-column: 1 / -1; }
 }
 
 /* "← Back" above the title of pages opened from somewhere else (back_button() in helpers.php) */
@@ -755,6 +768,9 @@ tbody tr.row-overdue td:first-child { box-shadow: inset 4px 0 0 var(--error); }
 .quick-ims  { --q: var(--team-ims); --q-bg: var(--team-ims-bg); }
 .quick-help { --q: var(--info);     --q-bg: var(--info-bg); }
 .quick-mine { --q: var(--progress); --q-bg: var(--progress-bg); }
+.quick-brand { --q: var(--brand);   --q-bg: var(--brand-soft); }
+.quick-warn  { --q: var(--warn);    --q-bg: var(--warn-bg); }
+.quick-ok    { --q: var(--ok);      --q-bg: var(--ok-bg); }
 .quick-card {
   display: flex; align-items: center; gap: 16px; min-width: 0; padding: 20px 22px;
   color: var(--text); text-decoration: none; background: var(--surface);
@@ -1150,6 +1166,7 @@ body.auth .login-submit { height: 54px; padding: 0 20px; border-radius: 10px; ma
   tbody tr.row-overdue { border-left: 4px solid var(--error); }
   tbody tr.row-overdue td:first-child { box-shadow: none; }
   .stats { grid-template-columns: repeat(2, 1fr); }
+  :is(.stats-cols-3, .stats-cols-5) .stat:first-child { grid-column: 1 / -1; }
   .list-head { flex-direction: column; align-items: stretch; }
   .search { max-width: none; }
 
@@ -1168,6 +1185,37 @@ body.auth .login-submit { height: 54px; padding: 0 20px; border-radius: 10px; ma
   }
   td.actions { text-align: left; white-space: normal; }
   td.actions form { margin: 4px 6px 4px 0; }
+
+  /* Ticket lists: compact cards - subject and meta, then the badges in one row, time on the right.
+     Requester / assigned / due as short inline "Label: value"; the category column is left out (it is under
+     the subject in the queue, and on the ticket page). */
+  .ticket-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 14px 16px; }
+  .ticket-table td { width: auto; padding: 0; }
+  .ticket-table td[data-label]::before { display: none; }
+  .ticket-table td.cell-main, .ticket-table td.cell-full { flex: 1 1 100%; }
+  .ticket-table td.cell-hide-sm { display: none; }
+  .ticket-table td.cell-time { margin-left: auto; color: var(--muted); }
+  .ticket-table td.cell-inline { color: var(--text); }
+  .ticket-table td.cell-inline[data-label]::before {
+    display: inline; content: attr(data-label) ": "; margin: 0; font-size: 12px; font-weight: 600; color: var(--muted);
+  }
+  .ticket-table td.cell-full.draft-actions { justify-content: flex-start; }
+
+  /* Users: name and status badge on top, role selects side by side, sign-in on one line, buttons in a row */
+  .users-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; padding: 14px 16px; }
+  .users-table tbody tr[hidden], .ticket-table tbody tr[hidden] { display: none; }   /* search filter */
+  .users-table td { padding: 0; }
+  .users-table td[data-label]::before { display: none; }
+  .users-table td[data-label="Person"] { grid-column: 1; grid-row: 1; }
+  .users-table td[data-label="Status"] { grid-column: 2; grid-row: 1; align-self: start; }
+  .users-table td[data-label="Role"], .users-table td[data-label="Last sign-in"], .users-table td.actions { grid-column: 1 / -1; }
+  .users-table td[data-label="Role"] { display: flex; flex-wrap: wrap; gap: 8px; }
+  .users-table td[data-label="Role"] .row-form { flex: 1 1 180px; margin: 0; }   /* side by side when they fit, else stacked */
+  .users-table td[data-label="Role"] select { width: 100%; }
+  .users-table td[data-label="Last sign-in"]::before { display: inline; content: "Last sign-in: "; margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .users-table td.actions { display: flex; gap: 8px; }
+  .users-table td.actions form { flex: 1; margin: 0; }
+  .users-table td.actions .btn { width: 100%; }
 }
 @media (max-width: 420px) {
   .card { padding: 28px 20px; }

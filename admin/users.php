@@ -285,7 +285,7 @@ require __DIR__ . '/../includes/header.php';
          data-filter="#users-table tbody tr">
 </div>
 <div class="table-wrap">
-<table id="users-table">
+<table id="users-table" class="users-table">
   <thead>
     <tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Status</th>
         <th scope="col">Last sign-in</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>

@@ -127,15 +127,8 @@ $page_title = $ref;
 $nav = $forRequester ? 'mine' : ($asApprover ? 'approvals' : ($staff ? 'queue' : 'mine'));
 require __DIR__ . '/../includes/header.php';
 ?>
-<p class="crumbs">
-  <?php if ($asApprover): ?>
-    <a href="<?= e(url('tickets/approvals.php')) ?>">← Approvals</a>
-  <?php elseif ($staff && !$forRequester): ?>
-    <a href="<?= e(url('tickets/queue.php')) ?>">← Ticket queue</a>
-  <?php else: ?>
-    <a href="<?= e(url('tickets/mine.php')) ?>">← My tickets</a>
-  <?php endif; ?>
-</p>
+<?php /* Back to the list you came from; if the page was opened directly, to the list that fits your role. */ ?>
+<?= back_button($asApprover ? 'tickets/approvals.php' : (($staff && !$forRequester) ? 'tickets/queue.php' : 'tickets/mine.php')) ?>
 
 <div class="page-head">
   <div>

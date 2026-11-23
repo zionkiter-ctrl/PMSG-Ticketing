@@ -182,7 +182,7 @@ require __DIR__ . '/../includes/header.php';
   </div>
 <?php else: ?>
   <div class="table-wrap">
-    <table>
+    <table class="ticket-table">
       <thead>
         <tr><th scope="col">Ticket</th><th scope="col">Requester</th><th scope="col">Status</th><th scope="col">Priority</th>
             <th scope="col">Assigned to</th><th scope="col">Resolve by</th><th scope="col">Last update</th></tr>
@@ -190,19 +190,18 @@ require __DIR__ . '/../includes/header.php';
       <tbody>
       <?php foreach ($rows as $t): ?>
         <tr<?= is_overdue($t) ? ' class="row-overdue"' : '' ?>>
-          <td data-label="Ticket">
+          <td data-label="Ticket" class="cell-main">
             <a class="ticket-link" href="<?= e(ticket_url($t['reference'])) ?>"><?= e($t['subject']) ?></a>
-            <span class="ref small muted"><?= e($t['reference']) ?> · <?= e(support_group_label($t['support_group'], true)) ?>
-              <?= e(request_type_label($t['request_type'])) ?> · <?= e(category_display($t['category_name'], $t['parent_category_name'])) ?></span>
+            <?= ticket_meta($t, true, true) ?>
           </td>
-          <td data-label="Requester" class="small"><?= e($t['requester_name']) ?></td>
+          <td data-label="Requester" class="small cell-inline"><?= e($t['requester_name']) ?></td>
           <td data-label="Status"><?= status_badge($t['status']) ?></td>
           <td data-label="Priority"><?= priority_badge($t['priority']) ?></td>
-          <td data-label="Assigned to" class="small">
+          <td data-label="Assigned to" class="small cell-inline">
             <?= $t['assignee_name'] ? e($t['assignee_name']) . ((int) $t['assignee_id'] === (int) $me['id'] ? ' <span class="muted">(you)</span>' : '')
                                     : '<span class="muted">Nobody</span>' ?></td>
-          <td data-label="Resolve by" class="small"><?= due_tag($t) ?></td>
-          <td data-label="Last update" class="small"><?= time_tag($t['updated_at']) ?></td>
+          <td data-label="Resolve by" class="small cell-inline"><?= due_tag($t) ?></td>
+          <td data-label="Last update" class="small cell-time"><?= time_tag($t['updated_at']) ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>

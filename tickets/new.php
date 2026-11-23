@@ -160,13 +160,14 @@ $askType = $group !== '' && count(GROUP_REQUEST_TYPES[$group]) > 1;   // teams w
 $categoryLabel = $type === 'incident' ? 'Incident category'
                : (($group !== '' && !$askType) ? 'Request category' : 'Category');
 
-$page_title = 'New ticket';
+$page_title = 'Create New Ticket';
 $nav = 'new';
 require __DIR__ . '/../includes/header.php';
 ?>
+<?= back_button('dashboard.php') ?>
 <div class="page-head">
   <div>
-    <h1>New ticket</h1>
+    <h1>Create New Ticket</h1>
     <p class="sub">Choose the team and the kind of request, then tell us the details. Requests that need approval go to the IT Manager/Admin first.</p>
   </div>
 </div>

@@ -115,7 +115,7 @@ function role_label(string $role): string
 
 function request_type_label(?string $type): string
 {
-    return $type === null ? 'General (before request types)' : (REQUEST_TYPES[$type] ?? ucfirst($type));
+    return $type === null ? 'General' : (REQUEST_TYPES[$type] ?? ucfirst($type));   // null: raised before request types existed
 }
 
 function support_group_label(?string $group, bool $short = false): string
