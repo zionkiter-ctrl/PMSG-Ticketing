@@ -42,7 +42,8 @@ if ($shell) {
     // [section title ('' = none) => [key => [label, path, icon, badge]]]
     $navMine = ['mine' => ['My Tickets', 'tickets/mine.php', 'ticket-check', $navMyCounts['waiting']],
                 'new'  => ['Create New Ticket', 'tickets/new.php', 'file-plus', 0]];
-    $navAccount = ['password' => ['Change Password', 'change_password.php', 'key', 0]];
+    $navAccount = ['help'     => ['FAQs', 'help.php', 'book-open', 0],   // help.php: answers to common questions
+                   'password' => ['Change Password', 'change_password.php', 'key', 0]];
     $navMenu = match ($navRole) {
         'admin' => [
             'Overview' => ['home' => ['Dashboard', 'dashboard.php', 'dashboard', 0]],

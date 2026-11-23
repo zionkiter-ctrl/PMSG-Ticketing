@@ -1,5 +1,18 @@
 # Changelog
 
+## FAQs in the sidebar, "Needs your attention" for everyone (2026-11-23)
+
+No database changes.
+
+### Added
+- **FAQs** in the sidebar (Account section, every role); the Help center page and dashboard card are now called FAQs.
+- Staff dashboards: **Needs your attention** below the quick-access cards - tickets assigned to you where the
+  requester replied, and overdue tickets that are yours or unassigned (`staff_attention_tickets()`).
+
+### Changed
+- The attention panel is always shown on dashboards; with nothing to do it says "You're all caught up".
+  Shared template `includes/attention_panel.php` for employees and staff.
+
 ## UI fixes: lists, phones, staff dashboards, Back buttons (2026-11-23)
 
 No database changes.

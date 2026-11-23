@@ -35,7 +35,7 @@ Size: **S** = small (an hour or two, low risk) · **M** = medium (a few hours, t
 | 2 | Ticket page – header (staff too) | The next step is not obvious. | One clear call to action per state ("Reply to TSG", "Confirm the fix", "Pick up"). Combine with E2/E3. | S | Open |
 | 3 | Queue filters | For admins the **Apply** button wraps onto its own row; nothing changes until it is pressed; on phones the 6 filters fill a whole screen. | Filters apply as you change them (Apply kept without JavaScript); on phones fold them behind "Filters (2)". | M | Open |
 | 4 | Messages after an action | Success messages appear above the page title and push the page down. | Show them as pop-ups (planned in Phase 3) or under the heading. | M | Phase 3 |
-| 5 | Agent dashboard | Five quick-access cards leave an empty slot; staff have no "needs attention" view. | A staff "Needs attention" panel: overdue tickets and requesters who replied. | M | Open |
+| 5 | Agent dashboard | Five quick-access cards leave an empty slot; staff have no "needs attention" view. | A staff "Needs attention" panel: overdue tickets and requesters who replied. | M | Done (see CHANGELOG "FAQs in the sidebar") |
 | 6 | Very wide screens (1920 px+) | Dashboards and tables stretch edge to edge; rows are hard to scan. | Cap the content width at about 1,320 px, centred. | S | Open |
 | 7 | Small text | Detail lines and some labels are 12 px (contrast passes, but small to read). | 13 px minimum for anything people need to read. | S | Open |
 | 8 | Dark mode – "Needs your attention" | The amber panel turns heavy and brown in dark mode. | Softer dark tint with an amber left accent. | S | Open |

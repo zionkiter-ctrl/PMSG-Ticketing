@@ -725,6 +725,14 @@ tbody tr.row-overdue td:first-child { box-shadow: inset 4px 0 0 var(--error); }
 }
 .attention-panel .attention-btn:hover { color: var(--brand-hover); background: var(--surface); border-color: var(--brand); }
 .attention-more { margin: 0 0 8px 60px; }
+/* Nothing needs attention: a calm green "You're all caught up" panel (same place, much smaller) */
+.attention-panel.is-clear {
+  padding: 18px 24px; background: color-mix(in srgb, var(--ok-bg) 55%, var(--surface));
+  border-color: color-mix(in srgb, var(--ok) 25%, transparent);
+}
+.attention-panel.is-clear .attention-head { align-items: center; margin: 0; }
+.attention-panel.is-clear .attention-icon { color: var(--ok); }
+.attention-panel.is-clear h2 { margin: 0 0 2px; font-size: 16px; }
 
 /* Recent tickets (left) and ring chart + help (right). Flex-wrap so it adapts to the space the page really has,
    also while the sidebar pushes it over. */

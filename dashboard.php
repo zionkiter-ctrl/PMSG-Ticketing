@@ -24,8 +24,27 @@ $approvals = is_approver($me) ? approval_counts($me) : null;
 $isEmployee = !$staff && $approvals === null;
 $emp     = $isEmployee ? employee_dashboard_counts($me) : [];
 $recent  = $isEmployee ? recent_own_tickets($me, 5) : [];
-$attentionTotal = $isEmployee ? $emp['waiting'] + $emp['resolved'] : 0;   // waiting for a reply or a look at the fix
-$attention = $attentionTotal > 0 ? own_attention_tickets($me, 5) : [];
+// "Needs your attention" (always shown, with "You're all caught up" when empty). Rows: [subject, reference, what to do].
+$attentionRows = [];
+if ($isEmployee) {
+    // Tickets waiting for the employee's reply or a look at the resolution.
+    $attentionTotal = $emp['waiting'] + $emp['resolved'];
+    foreach ($attentionTotal > 0 ? own_attention_tickets($me, 5) : [] as $t) {
+        $attentionRows[] = [$t['subject'], $t['reference'],
+            $t['status'] === 'waiting' ? 'Reply to ' . ($t['support_group'] ?? 'the support team') : 'Review the resolution'];
+    }
+} elseif ($staff) {
+    // Tickets assigned to them where the requester replied, and overdue tickets (theirs or nobody's).
+    $staffAttention = staff_attention_tickets($me);
+    $attentionTotal = count($staffAttention);
+    foreach (array_slice($staffAttention, 0, 5) as $t) {
+        $attentionRows[] = [$t['subject'], $t['reference'],
+            ($t['reason'] === 'replied' ? $t['requester_name'] . ' replied' : 'Overdue, was due ' . time_ago($t['due_resolution_at']))
+            . ($t['assignee_id'] === null ? ' · Unassigned' : '')];
+    }
+} else {
+    $attentionTotal = 0;
+}
 $noTickets = $isEmployee && $emp['total'] === 0;   // brand-new employee: friendly start instead of zeros
 $draftCount = $isEmployee && drafts_available() ? count_own_drafts($me) : null;   // null until migration 008 has run
 
@@ -113,7 +132,7 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
 </div>
 
 <?php if ($isEmployee):
-    // Quick access: a card per support team (opens Create New Ticket with that team chosen), Help center, My requests.
+    // Quick access: a card per support team (opens Create New Ticket with that team chosen), FAQs, My requests.
     $quickTeams = [
         'ITG' => ['IT Support', 'Devices, systems, access'],
         'CCG' => ['Cost Control Group', 'Rates, vendors, documents'],
@@ -131,7 +150,7 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
   <?php endforeach; ?>
   <a class="quick-card quick-tinted quick-help" href="<?= e(url('help.php')) ?>">
     <span class="quick-icon"><?= icon('book-open', 22) ?></span>
-    <span class="quick-text"><strong>Help center</strong><span>Browse FAQs and answers</span></span>
+    <span class="quick-text"><strong>FAQs</strong><span>Answers to common questions</span></span>
     <span class="quick-arrow"><?= icon('arrow-right', 18) ?></span>
   </a>
   <a class="quick-card quick-tinted quick-mine" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>">
@@ -142,36 +161,7 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
 </nav>
 <?php endif; ?>
 
-<?php if ($attention): ?>
-<section class="attention-panel" aria-labelledby="attention-title">
-  <div class="attention-head">
-    <span class="attention-icon"><?= icon('alert-circle', 20) ?></span>
-    <div>
-      <h2 id="attention-title">Needs your attention</h2>
-      <p>These requests are waiting for your reply or completion confirmation.</p>
-    </div>
-  </div>
-  <ul class="attention-list">
-    <?php foreach ($attention as $t): ?>
-      <li>
-        <div class="attention-item">
-          <strong class="attention-subject"><?= e($t['subject']) ?></strong>
-          <span class="attention-meta"><span class="ref"><?= e($t['reference']) ?></span> ·
-            <?= $t['status'] === 'waiting'
-                ? e('Reply to ' . ($t['support_group'] ?? 'the support team'))
-                : 'Review the resolution' ?></span>
-        </div>
-        <a class="btn attention-btn" href="<?= e(ticket_url($t['reference'])) ?>">Review request<?= icon('arrow-right', 15) ?><span
-           class="visually-hidden"> <?= e($t['reference']) ?></span></a>
-      </li>
-    <?php endforeach; ?>
-  </ul>
-  <?php if ($attentionTotal > count($attention)): ?>
-    <p class="attention-more"><a class="panel-link" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>">
-      <?= (int) ($attentionTotal - count($attention)) ?> more in My Tickets<?= icon('chevron-right', 15) ?></a></p>
-  <?php endif; ?>
-</section>
-<?php endif; ?>
+<?php if ($isEmployee) { require __DIR__ . '/includes/attention_panel.php'; } ?>
 
 <?php if ($isEmployee): ?>
 <div class="dash-grid">
@@ -248,7 +238,7 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
         $quick[] = ['quick-ok', 'layers', 'All team tickets', $staffTeam ? 'Everything for ' . $staffTeam : 'Everything for every team',
                     url_with('tickets/queue.php', ['view' => 'all'])];
     }
-    $quick[] = ['quick-tinted quick-help', 'book-open', 'Help center', 'Browse FAQs and answers', url('help.php')];
+    $quick[] = ['quick-tinted quick-help', 'book-open', 'FAQs', 'Answers to common questions', url('help.php')];
     $quick[] = ['quick-tinted quick-mine', 'ticket', 'My requests', 'Tickets you raised yourself', url_with('tickets/mine.php', ['show' => 'all'])];
 ?>
 <nav class="quick-grid" aria-label="Quick access">
@@ -260,5 +250,6 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
     </a>
   <?php endforeach; ?>
 </nav>
+<?php if ($staff) { require __DIR__ . '/includes/attention_panel.php'; } ?>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

@@ -941,6 +941,38 @@ function staff_scope(array $user): array
     return [$where, $params];
 }
 
+// Staff "Needs your attention": active tickets in the person's scope where
+//  - 'replied': the ticket is assigned to them and the requester wrote the last (public) message, or
+//  - 'overdue': the due time has passed and it is assigned to them or to nobody.
+// Replies first, then the most overdue. Returns up to 50 rows, each with 'reason'.
+function staff_attention_tickets(array $user): array
+{
+    [$scope, $params] = staff_scope($user);
+    $where = implode(' AND ', array_merge(["t.status IN ('new','open','in_progress')"], $scope));
+    $me = (int) $user['id'];
+    $st = db()->prepare(
+        "SELECT t.reference, t.subject, t.status, t.support_group, t.due_resolution_at, t.assignee_id,
+                u.full_name AS requester_name,
+                (t.assignee_id = ? AND lc.author_id = t.requester_id) AS replied
+         FROM tickets t
+         JOIN users u ON u.id = t.requester_id
+         LEFT JOIN ticket_comments lc ON lc.id = (SELECT MAX(c.id) FROM ticket_comments c
+                                                  WHERE c.ticket_id = t.id AND c.is_internal = 0)
+         WHERE {$where}
+           AND ((t.assignee_id = ? AND lc.author_id = t.requester_id)
+                OR (t.due_resolution_at IS NOT NULL AND t.due_resolution_at < NOW()
+                    AND (t.assignee_id = ? OR t.assignee_id IS NULL)))
+         ORDER BY replied DESC, t.due_resolution_at ASC, t.id ASC
+         LIMIT 50"
+    );
+    $st->execute(array_merge([$me], $params, [$me, $me]));
+    $rows = $st->fetchAll();
+    foreach ($rows as &$r) {
+        $r['reason'] = (int) $r['replied'] === 1 ? 'replied' : 'overdue';
+    }
+    return $rows;
+}
+
 function approval_counts(array $user): array
 {
     $st = db()->prepare(

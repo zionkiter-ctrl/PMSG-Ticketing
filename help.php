@@ -1,5 +1,5 @@
 <?php
-// Help center: plain answers to common questions (every signed-in role). Text only, no database.
+// FAQs (sidebar "FAQs"): plain answers to common questions (every signed-in role). Text only, no database.
 // The full Knowledge Base (searchable articles) is planned for Phase 7.
 require __DIR__ . '/includes/bootstrap.php';
 $me = require_login();
@@ -41,14 +41,14 @@ $statuses = [
     'rejected'         => 'Not approved. The reason is on the ticket.',
 ];
 
-$page_title = 'Help center';
+$page_title = 'FAQs';
 $nav = 'help';
 require __DIR__ . '/includes/header.php';
 ?>
 <?= back_button('dashboard.php') ?>
 <div class="page-head">
   <div>
-    <h1>Help center</h1>
+    <h1>FAQs</h1>
     <p class="sub">Answers to common questions about raising and following tickets.</p>
   </div>
   <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a>
