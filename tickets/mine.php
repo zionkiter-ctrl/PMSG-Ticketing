@@ -68,7 +68,7 @@ require __DIR__ . '/../includes/header.php';
 
 <?php if ($counts['waiting'] > 0 && $show !== 'waiting'): ?>
   <div class="notice notice-warn" role="status">
-    A support team is waiting for your answer on<?= (int) $counts['waiting'] ?> ticket<?= $counts['waiting'] === 1 ? '' : 's' ?>.
+    A support team is waiting for your answer on <?= (int) $counts['waiting'] ?> ticket<?= $counts['waiting'] === 1 ? '' : 's' ?>.
     <a href="<?= e(url_with('tickets/mine.php', ['show' => 'waiting'])) ?>">Show them</a>
   </div>
 <?php endif; ?>
