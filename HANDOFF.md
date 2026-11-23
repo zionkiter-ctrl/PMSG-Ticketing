@@ -34,10 +34,11 @@ The user said: **add features now, polish the UI later** from UI-REVIEW.md. Cand
    refresh the idle timer); Task Scheduler for `cron/send_email.php` (each action sends at most 5 queued emails).
 2. ~~**"Yes, it's fixed"** on resolved tickets (UI-REVIEW E2)~~ — **done** (see CHANGELOG). The CSAT star rating
    from Figma waits for Phase 4.
-3. ~~Phase 4~~ — **done except Reports** (migration **009**, run by the user 2026-11-23): rating, auto-close +
-   clean-up, office-hours SLA, Impact × Urgency, Location, Justification, Escalated / Reopened, Service Levels page.
-   Next in Phase 4: **Reports** (status/category/agent/team, first response and resolution times, SLA compliance %,
-   average rating, CSV export). Windows Task Scheduler for `cron\run.php` is not set up yet.
+3. ~~Phase 4~~ — **done** (migration **009**, run by the user 2026-11-23): rating, auto-close + clean-up,
+   office-hours SLA, Impact × Urgency, Location, Justification, Escalated / Reopened, Service Levels page, and
+   **Reports** (`admin/reports.php`, CSV). Windows Task Scheduler for `cron\run.php` is not set up yet.
+4. Candidates next: Phase 5 (admin screens, audit log viewer, 2FA, backups), UI-REVIEW polish, live bell count,
+   employee sidebar gaps vs Figma: **My Profile** page and **Messages** (not in PLAN; ask), Knowledge Base (Phase 7).
 
 ## 3. How the user wants to work (important)
 

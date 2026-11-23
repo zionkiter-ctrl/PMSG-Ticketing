@@ -680,7 +680,7 @@ function write_status(array $ticket, string $to, int $actorId, ?int $assigneeId)
     $values = [$to, $assigneeId];
     if ($to === 'resolved') {
         $set .= ', resolved_at = NOW()';
-    } elseif ($from === 'resolved') {
+    } elseif ($from === 'resolved' && $to !== 'closed') {   // reopened: no longer resolved. Closing keeps the time.
         $set .= ', resolved_at = NULL';
     }
     if (in_array($to, FINAL_STATUSES, true)) {

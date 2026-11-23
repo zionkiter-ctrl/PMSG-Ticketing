@@ -214,12 +214,13 @@ Each phase ends with its **exit criteria** met, a manual test pass, and a short 
   - *Kept as built for now:* agents claim tickets or the admin assigns them. Figma's auto-assignment with
     30-minute acceptance is revisited after the teams have used the system.
 - ✅ Satisfaction rating when the requester confirms the fix (columns `csat_*` on `tickets`, not a separate table).
-- Reports: tickets by status/category/agent/team, average first response and resolution time,
+- ✅ Reports (2026-11-24, `admin/reports.php`): tickets by status/category/agent/team, average first response and resolution time,
   SLA compliance %, CSV export.
 - ✅ Data clean-up job (technical data and old drafts). Tickets, attachments and audit entries are only counted
   until the retention periods are confirmed (§8).
-- **Still to do:** Reports (below).
 - **Exit:** report numbers match a manual count on test data; SLA pauses while *Waiting on requester*.
+- **Result:** ✅ 39/39 Phase 4 checks and 15/15 report numbers equal to an independent SQL count (throwaway copy).
+  Not in this phase: root cause / solution on resolve (Figma "Resolution reports"), Excel/PDF export.
 
 ### Phase 5 — Administration & security hardening II (≈ 1.5 weeks)
 - Admin screens: categories, departments, SLA targets, settings, **audit log viewer** with filters.

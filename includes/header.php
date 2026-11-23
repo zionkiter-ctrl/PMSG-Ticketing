@@ -53,6 +53,7 @@ if ($shell) {
                 'approvals'        => ['Ticket Approvals', 'tickets/approvals.php', 'clipboard-check', $navPending],
                 'queue-mine'       => ['Assigned to Me', 'tickets/queue.php?view=mine', 'user-check', 0],
             ],
+            'Reports & Analytics' => ['reports' => ['Reports', 'admin/reports.php', 'bar-chart', 0]],
             'Users & Organization' => ['users' => ['User Management', 'admin/users.php', 'users', 0]],
             'System Administration' => (phase4_ready() ? ['service' => ['Service Levels', 'admin/service_levels.php', 'clock', 0]] : [])
                 + (mail_test_mode() ? ['mailbox' => ['Test Mailbox', 'admin/mailbox.php', 'mail', 0]] : []),

@@ -103,6 +103,18 @@
     other.addEventListener('input', check);
   });
 
+  // ---- Reports: the From / To dates only matter for "Custom dates" (without JavaScript they stay visible) ----
+  var periodSelect = $('[data-period-select]');
+  if (periodSelect) {
+    var showDates = function () {
+      $$('[data-custom-dates]').forEach(function (el) { el.hidden = periodSelect.value !== 'custom'; });
+      var hint = $('[data-report-filters] .hint');
+      if (hint) hint.hidden = true;
+    };
+    periodSelect.addEventListener('change', showDates);
+    showDates();
+  }
+
   // ---- Pop-up messages: show the close button (CSS fades normal messages out by itself) ----
   $$('[data-toast-close]').forEach(function (btn) {
     btn.hidden = false;

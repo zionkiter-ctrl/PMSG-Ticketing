@@ -1,5 +1,26 @@
 # Changelog
 
+## Reports (Phase 4 complete) (2026-11-24)
+
+No database changes.
+
+### Added
+- **Reports** (`admin/reports.php`, sidebar "Reports & Analytics", IT Manager/Admin only) for a period (7 / 30 / 90 days,
+  12 months, all time, custom dates; default 30 days):
+  - **Overview**: tickets raised, resolution rate, SLA compliance %, average first reply and resolution (office
+    hours), average rating; "Raised vs resolved" and "Tickets by team" charts; tables by team, category, priority,
+    status.
+  - **Agents**, **Departments** (requester's department) and **Ratings** (spread of stars, latest comments).
+  - **CSV download** for every table and for all tickets in the period (UTF-8 for Excel, formula-safe cells,
+    written to the audit log as `report_exported`).
+  - Charts are inline SVG (no library; colours `--rep-a` / `--rep-b`, checked for colour-blind safety in light and
+    dark), each with a table of the same numbers. Definitions under "How these numbers are counted".
+- `lib/reports.php` (numbers), `includes/report_ui.php` (charts and tables).
+
+### Fixed
+- Closing a resolved ticket erased its "Resolved" time. Closing now keeps it; reports take the time of tickets closed
+  earlier from their timeline.
+
 ## Phase 4: rating, auto-close + clean-up, office-hours SLA, workflow items (2026-11-23)
 
 **Upgrade:** back up, then run `database/migrations/009_phase4.sql` (adds columns and two statuses to `tickets`,
