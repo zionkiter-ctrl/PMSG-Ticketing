@@ -1,5 +1,23 @@
 # Changelog
 
+## Employee dashboard, phase 2 (2026-11-23)
+
+No database changes. Staff and admin dashboards are unchanged.
+
+### Added
+- "Ticket status overview": ring chart (server-drawn SVG, no library) of Open / In progress / Waiting on you /
+  Resolved / Closed or cancelled with a legend and counts; `--chart-*` colour tokens (light and dark, ≥ 3:1).
+- "Waiting on you" notice at the top: one ticket → team, reference and "Answer now"; several → teams, count and
+  "Show them" (My Tickets → Waiting).
+- "Need help?" card linking to Create New Ticket.
+- Brand-new employee: "You have no tickets yet" with "Create your first ticket" instead of zeros, list and chart.
+
+### Changed
+- The New ticket / My tickets / Account security cards are removed from the employee dashboard.
+- Recent tickets and the chart sit side by side and wrap when space is short (also when the sidebar pushes the
+  page); recent-ticket rows adapt to the panel width. Phones: Total across the top, then two cards per row.
+- Sidebar rail: text fades out before the rail narrows (no clipped words while closing).
+
 ## Sidebar icon rail (2026-11-23)
 
 No database changes.

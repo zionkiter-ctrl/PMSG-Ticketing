@@ -1015,6 +1015,20 @@ function recent_own_tickets(array $user, int $limit = 5): array
     return $st->fetchAll();
 }
 
+// The person's own tickets where a support team is waiting for their answer, oldest wait first.
+function own_waiting_tickets(array $user, int $limit = 20): array
+{
+    $limit = max(1, min(50, $limit));
+    $st = db()->prepare(
+        "SELECT reference, subject, support_group, updated_at
+         FROM tickets WHERE requester_id = ? AND status = 'waiting'
+         ORDER BY updated_at ASC, id ASC
+         LIMIT {$limit}"
+    );
+    $st->execute([(int) $user['id']]);
+    return $st->fetchAll();
+}
+
 // Requester's own counts, used by staff dashboards too (staff can raise tickets).
 function my_ticket_counts(array $user): array
 {

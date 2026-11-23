@@ -20,8 +20,10 @@ $mine = my_ticket_counts($me);
 $approvals = is_approver($me) ? approval_counts($me) : null;
 // Employee view: five cards and the latest tickets (staff dashboards are unchanged).
 $isEmployee = !$staff && $approvals === null;
-$emp    = $isEmployee ? employee_dashboard_counts($me) : [];
-$recent = $isEmployee ? recent_own_tickets($me, 5) : [];
+$emp     = $isEmployee ? employee_dashboard_counts($me) : [];
+$recent  = $isEmployee ? recent_own_tickets($me, 5) : [];
+$waiting = $isEmployee && $emp['waiting'] > 0 ? own_waiting_tickets($me) : [];
+$noTickets = $isEmployee && $emp['total'] === 0;   // brand-new employee: friendly start instead of zeros
 
 $page_title = 'Home';
 $nav = 'home';
@@ -48,6 +50,44 @@ $stat = static function (string $href, int $num, string $label, string $ico, str
 };
 $plural = static fn (int $n, string $word): string => $n . ' ' . $word . ($n === 1 ? '' : 's');
 ?>
+<?php if ($waiting):
+    // "Waiting on you": which team needs an answer, with a direct link when it is one ticket.
+    $wTeams = array_values(array_unique(array_filter(array_column($waiting, 'support_group'))));
+    $wWho = match (count($wTeams)) {
+        0 => 'A support team is',
+        1 => $wTeams[0] . ' is',
+        default => implode(', ', array_slice($wTeams, 0, -1)) . ' and ' . end($wTeams) . ' are',
+    };
+    $wCount = $emp['waiting'];
+?>
+  <div class="attention" role="status">
+    <span class="attention-icon"><?= icon('clock', 20) ?></span>
+    <p class="attention-text">
+      <?php if ($wCount === 1): $w = $waiting[0]; ?>
+        <strong><?= e($wWho) ?> waiting for your answer</strong>
+        <span>on <span class="ref"><?= e($w['reference']) ?></span> · <?= e($w['subject']) ?></span>
+      <?php else: ?>
+        <strong><?= e($wWho) ?> waiting for your answer on <?= (int) $wCount ?> tickets</strong>
+        <span>Reply so they can carry on.</span>
+      <?php endif; ?>
+    </p>
+    <?php if ($wCount === 1): ?>
+      <a class="btn attention-btn" href="<?= e(ticket_url($waiting[0]['reference'])) ?>">Answer now<?= icon('arrow-right', 15) ?></a>
+    <?php else: ?>
+      <a class="btn attention-btn" href="<?= e(url_with('tickets/mine.php', ['show' => 'waiting'])) ?>">Show them<?= icon('arrow-right', 15) ?></a>
+    <?php endif; ?>
+  </div>
+<?php endif; ?>
+
+<?php if ($noTickets): ?>
+  <section class="panel dash-empty" aria-labelledby="empty-title">
+    <span class="dash-empty-icon"><?= icon('ticket', 28) ?></span>
+    <h2 id="empty-title">You have no tickets yet</h2>
+    <p>When something is broken or you need a service from ITG, CCG, TSG or IMS, create a ticket.
+       You can follow every update here.</p>
+    <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create your first ticket</a>
+  </section>
+<?php else: ?>
 <div class="stats<?= $isEmployee ? ' stats-5' : '' ?>">
 <?php if ($staff): ?>
   <?php if ($approvals !== null): ?>
@@ -76,6 +116,7 @@ $plural = static fn (int $n, string $word): string => $n . ' ' . $word . ($n ===
 </div>
 
 <?php if ($isEmployee): ?>
+<div class="dash-grid">
 <section class="panel recent-panel" aria-labelledby="recent-title">
   <div class="panel-head">
     <h2 id="recent-title">My recent tickets</h2>
@@ -99,8 +140,44 @@ $plural = static fn (int $n, string $word): string => $n . ' ' . $word . ($n ===
     </ul>
   <?php endif; ?>
 </section>
-<?php endif; ?>
 
+<div class="dash-side">
+  <section class="panel ring-panel" aria-labelledby="ring-title">
+    <div class="panel-head"><h2 id="ring-title">Ticket status overview</h2></div>
+    <?php
+    $ringSlices = [
+        'open'     => ['Open', $emp['open']],
+        'progress' => ['In progress', $emp['in_progress']],
+        'waiting'  => ['Waiting on you', $emp['waiting']],
+        'resolved' => ['Resolved', $emp['resolved']],
+        'closed'   => ['Closed / cancelled', $emp['closed'] + $emp['cancelled']],
+    ];
+    ?>
+    <div class="ring-body">
+      <?= status_ring($ringSlices) ?>
+      <ul class="ring-legend">
+        <?php foreach ($ringSlices as $rKey => [$rLabel, $rCount]): ?>
+          <li><span class="ring-key ring-key-<?= e($rKey) ?>" aria-hidden="true"></span>
+              <span class="ring-label"><?= e($rLabel) ?></span><span class="ring-count"><?= (int) $rCount ?></span></li>
+        <?php endforeach; ?>
+      </ul>
+    </div>
+  </section>
+
+  <section class="panel help-card" aria-labelledby="help-title">
+    <span class="help-icon"><?= icon('info', 20) ?></span>
+    <div>
+      <h2 id="help-title">Need help?</h2>
+      <p>Tell a support team what you need and follow the answer here.</p>
+      <a class="panel-link" href="<?= e(url('tickets/new.php')) ?>">Create New Ticket<?= icon('chevron-right', 15) ?></a>
+    </div>
+  </section>
+</div>
+</div>
+<?php endif; ?>
+<?php endif; /* $noTickets */ ?>
+
+<?php if (!$isEmployee): ?>
 <div class="tiles">
   <?php if ($approvals !== null): ?>
     <a class="tile" href="<?= e(url('tickets/approvals.php')) ?>">
@@ -143,4 +220,5 @@ $plural = static fn (int $n, string $word): string => $n . ' ' . $word . ($n ===
     <span class="tile-link">Change password →</span>
   </a>
 </div>
+<?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

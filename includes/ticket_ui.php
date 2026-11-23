@@ -46,6 +46,37 @@ function team_badge(?string $group): string
          . e($group) . '</span>';
 }
 
+// Ring chart of the person's tickets by status (employee dashboard). Plain SVG drawn here: no library, no script.
+// It scales with its box (viewBox), so it redraws at any width. Colours come from the --chart-* tokens via classes.
+// $slices: [key => [label, count]] in drawing order, starting at 12 o'clock.
+function status_ring(array $slices): string
+{
+    $total = array_sum(array_column($slices, 1));
+    $nonEmpty = count(array_filter($slices, static fn(array $s): bool => $s[1] > 0));
+    $gap = $nonEmpty > 1 ? 1.2 : 0.0;   // a thin gap between slices (out of 100)
+    $parts = [];
+    $said = [];
+    $start = 0.0;
+    foreach ($slices as $key => [$label, $count]) {
+        if ($count > 0) {
+            $len = $count / max(1, $total) * 100;
+            $draw = max(0.01, $len - $gap);
+            $parts[] = '<circle class="ring-slice ring-' . e($key) . '" cx="60" cy="60" r="48" pathLength="100"'
+                     . ' stroke-dasharray="' . round($draw, 3) . ' ' . round(100 - $draw, 3) . '"'
+                     . ' stroke-dashoffset="' . round(-$start - $gap / 2, 3) . '"/>';
+            $start += $len;
+        }
+        $said[] = $count . ' ' . strtolower($label);
+    }
+    $alt = 'Your tickets by status: ' . implode(', ', $said) . '.';
+    return '<svg class="status-ring" viewBox="0 0 120 120" role="img" aria-label="' . e($alt) . '">'
+         . '<circle class="ring-track" cx="60" cy="60" r="48"/>'
+         . '<g transform="rotate(-90 60 60)">' . implode('', $parts) . '</g>'
+         . '<text class="ring-total" x="60" y="55" text-anchor="middle" dominant-baseline="central">' . (int) $total . '</text>'
+         . '<text class="ring-caption" x="60" y="79" text-anchor="middle">' . ($total === 1 ? 'ticket' : 'tickets') . '</text>'
+         . '</svg>';
+}
+
 function approval_badge(string $status): string
 {
     $class = match ($status) {
