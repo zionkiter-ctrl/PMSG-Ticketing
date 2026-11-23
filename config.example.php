@@ -101,8 +101,18 @@ return [
     ],
     'auto_close_days'       => 7,    // Resolved tickets with no answer close by themselves after this many days
     'drafts_keep_days'      => 30,   // saved drafts are deleted after this many days without a change
-    // Suggestions for the "Location" box on new tickets (people can still type their own). Fill in real sites.
-    'locations'             => ['Head office', 'Project site', 'Remote / work from home'],
+    // Suggestions for the "Location" box on new tickets (people can still type their own).
+    // DEMO list - replace with the company's real offices and sites.
+    'locations' => [
+        'Makati Head Office',
+        'Ortigas Corporate Center Office',
+        'BGC Project Site',
+        'Cavite Construction Site',
+        'Cebu Regional Office',
+        'Davao Field Office',
+        'Warehouse / Equipment Yard',
+        'Remote / Work from home',
+    ],
 
     // ---- How long data is kept (Philippine Data Privacy Act: no longer than needed) ----
     // Change the numbers here only. The clean-up job that applies them arrives with the Phase 4 scheduled tasks.

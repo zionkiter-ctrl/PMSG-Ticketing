@@ -24,19 +24,30 @@ Read this first, then PLAN.md (§6 phases, §8 open items), RULES.md, the top of
 Live database (`ticketing`, XAMPP MariaDB) has migrations **001–009** applied (008 and 009 run by the user on 2026-11-23).
 Working tree clean after this handoff commit.
 
+## 1b. Setup on this PC (done 2026-11-24)
+
+- `config.php` (never committed) has `'app_url' => 'http://localhost/ticketing'` (link in emails) and a **demo**
+  `'locations'` list (8 made-up offices/sites, marked DEMO; replace with real ones). Both are in `config.example.php`.
+- Windows scheduled task **"PMSG cron"**: every 5 minutes, no end date, `C:\xampp\php\php-win.exe` (no console
+  window) `C:\xampp\htdocs\ticketing\cron\run.php`, start in the app folder; may run on battery and keeps running
+  when switching to battery; catches up after sleep; no overlapping runs; 10-minute limit; runs as the signed-in
+  user (only while signed in). First run 2026-11-24 01:06: Last Run Result 0, clean-up marker written
+  (`ticketing-storage\last_cleanup.txt`), sent 2 "Overdue" notices (PMSG-2026-000030).
+  Turn off: `Disable-ScheduledTask -TaskName 'PMSG cron'` (back on: `Enable-ScheduledTask`).
+  Remove: `Unregister-ScheduledTask -TaskName 'PMSG cron' -Confirm:$false`.
+
 ## 2. What is next (the user decides — ask first)
 
 The user said: **add features now, polish the UI later** from UI-REVIEW.md. Candidate features, none started:
 
 1. ~~**Phase 3 – notifications**~~ — **done** (a)–(f): `lib/notifications.php` (who/what, email text, read/mark),
    `includes/notification_ui.php`, bell in `header.php`, `notifications.php`, pop-ups (flash → toast), dashboard
-   panel. Set `'app_url'` in config.php for the email link. Open: live bell count without reload (must not
-   refresh the idle timer); Task Scheduler for `cron/send_email.php` (each action sends at most 5 queued emails).
+   panel. Open: live bell count without reload (must not refresh the idle timer).
 2. ~~**"Yes, it's fixed"** on resolved tickets (UI-REVIEW E2)~~ — **done** (see CHANGELOG). The CSAT star rating
    from Figma waits for Phase 4.
 3. ~~Phase 4~~ — **done** (migration **009**, run by the user 2026-11-23): rating, auto-close + clean-up,
    office-hours SLA, Impact × Urgency, Location, Justification, Escalated / Reopened, Service Levels page, and
-   **Reports** (`admin/reports.php`, CSV). Windows Task Scheduler for `cron\run.php` is not set up yet.
+   **Reports** (`admin/reports.php`, CSV).
 4. Candidates next: Phase 5 (admin screens, audit log viewer, 2FA, backups), UI-REVIEW polish, live bell count,
    employee sidebar gaps vs Figma: **My Profile** page and **Messages** (not in PLAN; ask), Knowledge Base (Phase 7).
 
@@ -112,4 +123,4 @@ Elements with a CSS `display` rule ignore `[hidden]` — add `[hidden] { display
 
 TSG/IMS heads: confirm categories · IT head: confirm retention · SMTP details for real email ·
 final integration with **Oscar** · before go-live: delete `setup.php`, deactivate QA accounts, HTTPS, dedicated
-DB user, scheduled backups, Task Scheduler for `cron/send_email.php`.
+DB user, scheduled backups, the same scheduled task on the server (see "Setup on this PC").

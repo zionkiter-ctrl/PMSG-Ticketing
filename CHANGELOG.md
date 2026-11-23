@@ -1,5 +1,16 @@
 # Changelog
 
+## Setup: email link, demo locations, scheduled task (2026-11-24)
+
+No database changes.
+
+### Changed
+- `config.example.php`: a demo `'locations'` list (8 made-up offices and sites, marked DEMO). `config.php` on this PC
+  (not committed) has `'app_url'` and the same demo list.
+- This PC: Windows scheduled task **"PMSG cron"** runs `cronun.php` with `php-win.exe` every 5 minutes (email
+  queue, due-soon / overdue notices, auto-close, daily clean-up). Details and how to turn it off: HANDOFF.md
+  "Setup on this PC".
+
 ## Reports (Phase 4 complete) (2026-11-24)
 
 No database changes.
