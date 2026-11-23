@@ -121,6 +121,8 @@ The project plan and phases are in [PLAN.md](PLAN.md).
 
 ## 6. Database & migrations
 - Never edit a migration that has already run. Add `database/migrations/NNN_short_name.sql` with the next number.
+- XAMPP serves the working folder live, so code that needs a new migration stays hidden until it has run
+  (check `schema_migrations`, like `drafts_available()` and `phase4_ready()`).
 - Each migration ends with `INSERT IGNORE INTO schema_migrations (version) VALUES ('NNN_short_name');`
 - Update `database/schema.sql` in the same change so fresh installs match.
 - InnoDB, `utf8mb4_unicode_ci`, `INT UNSIGNED` IDs, foreign keys on new tables, an index for every column used in `WHERE`/`ORDER BY` on large tables.

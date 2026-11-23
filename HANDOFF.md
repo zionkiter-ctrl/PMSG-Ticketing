@@ -21,7 +21,7 @@ Read this first, then PLAN.md (§6 phases, §8 open items), RULES.md, the top of
 | "Needs your attention" for staff too, always shown ("You're all caught up") | `5179416` |
 | UI/UX review list saved for later | `18997b1` (UI-REVIEW.md) |
 
-Live database (`ticketing`, XAMPP MariaDB) has migrations **001–008** applied (008 run by the user on 2026-11-23).
+Live database (`ticketing`, XAMPP MariaDB) has migrations **001–009** applied (008 and 009 run by the user on 2026-11-23).
 Working tree clean after this handoff commit.
 
 ## 2. What is next (the user decides — ask first)
@@ -34,9 +34,15 @@ The user said: **add features now, polish the UI later** from UI-REVIEW.md. Cand
    refresh the idle timer); Task Scheduler for `cron/send_email.php` (each action sends at most 5 queued emails).
 2. ~~**"Yes, it's fixed"** on resolved tickets (UI-REVIEW E2)~~ — **done** (see CHANGELOG). The CSAT star rating
    from Figma waits for Phase 4.
-3. Phase 4: business-hours SLA, reports, requester feedback, the clean-up job (also: delete drafts > 30 days).
+3. ~~Phase 4~~ — **done except Reports** (migration **009**, run by the user 2026-11-23): rating, auto-close +
+   clean-up, office-hours SLA, Impact × Urgency, Location, Justification, Escalated / Reopened, Service Levels page.
+   Next in Phase 4: **Reports** (status/category/agent/team, first response and resolution times, SLA compliance %,
+   average rating, CSV export). Windows Task Scheduler for `cron\run.php` is not set up yet.
 
 ## 3. How the user wants to work (important)
+
+- *Exception:* when the user says "build all of it and report" (as for Phase 3 b–f and Phase 4), build the batch
+  without per-part OKs, then give one report (Figma table, DB change, tests, what to test). DB rules still apply.
 
 - **One step at a time.** Before each step: compare with Figma (or the user's screenshot), say exactly what you
   will do, list questions with a recommendation, **stop and wait for OK**. The user often sends screenshots as the

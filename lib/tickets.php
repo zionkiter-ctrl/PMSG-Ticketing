@@ -7,10 +7,32 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/uploads.php';
 require_once __DIR__ . '/notifications.php';
+require_once __DIR__ . '/sla.php';
 
-const TICKET_STATUSES   = ['pending_approval', 'new', 'open', 'in_progress', 'waiting', 'resolved', 'closed', 'cancelled', 'rejected'];
-const WORK_STATUSES     = ['new', 'open', 'in_progress', 'waiting', 'resolved', 'closed', 'cancelled'];  // what support teams handle
-const ACTIVE_STATUSES   = ['new', 'open', 'in_progress', 'waiting'];
+const TICKET_STATUSES   = ['pending_approval', 'new', 'open', 'in_progress', 'waiting', 'escalated', 'reopened', 'resolved', 'closed', 'cancelled', 'rejected'];
+const WORK_STATUSES     = ['new', 'open', 'in_progress', 'waiting', 'escalated', 'reopened', 'resolved', 'closed', 'cancelled'];  // what support teams handle
+const ACTIVE_STATUSES   = ['new', 'open', 'in_progress', 'waiting', 'escalated', 'reopened'];   // escalated/reopened: migration 009
+const ESCALATE_FROM     = ['new', 'open', 'in_progress', 'waiting', 'reopened'];
+// Impact x Urgency (Phase 4): the person answers two plain questions; the priority comes from priority_matrix.
+const LEVELS = ['low', 'medium', 'high'];
+const IMPACT_CHOICES = [
+    'low'    => ['Just me', 'Only my own work is affected.'],
+    'medium' => ['My team or several people', 'A group of people or one project is affected.'],
+    'high'   => ['The whole office, a site or a key system', 'Many people or a business-critical system.'],
+];
+const URGENCY_CHOICES = [
+    'low'    => ['It can wait', 'A request or a question; no deadline at risk.'],
+    'medium' => ['It slows me down', 'I can still work, with a workaround.'],
+    'high'   => ['I cannot work', 'Work has stopped or a deadline is at risk now.'],
+];
+const ESCALATION_LEVELS = [
+    'sme'     => 'Level 2 – Subject matter expert',
+    'manager' => 'Level 3 – IT Manager/Admin',
+    'vendor'  => 'Vendor / external support',
+];
+const LOCATION_MAX = 120;
+const JUSTIFICATION_MAX = 2000;
+const CSAT_LABELS = [1 => 'Very poor', 2 => 'Poor', 3 => 'Okay', 4 => 'Good', 5 => 'Excellent'];
 const FINAL_STATUSES    = ['closed', 'cancelled', 'rejected'];
 const TICKET_PRIORITIES = ['critical', 'high', 'medium', 'low'];   // most urgent first
 const STAFF_ROLES       = ['agent', 'admin'];
@@ -58,6 +80,8 @@ const STAFF_TRANSITIONS = [
     'open'        => ['in_progress', 'waiting', 'resolved'],
     'in_progress' => ['open', 'waiting', 'resolved'],
     'waiting'     => ['in_progress', 'resolved'],
+    'escalated'   => ['in_progress', 'waiting', 'resolved'],   // set by escalate_ticket(), not the status list
+    'reopened'    => ['in_progress', 'waiting', 'resolved'],   // set when the requester reopens (Phase 4)
     'resolved'    => ['in_progress', 'closed'],
     'closed'      => [],
     'cancelled'   => [],
@@ -78,6 +102,8 @@ function status_label(string $status, bool $forRequester = false): string
         'open'        => 'Open',
         'in_progress' => 'In progress',
         'waiting'     => $forRequester ? 'Waiting on you' : 'Waiting on requester',
+        'escalated'   => 'Escalated',
+        'reopened'    => 'Reopened',
         'resolved'    => 'Resolved',
         'closed'      => 'Closed',
         'cancelled'   => 'Cancelled',
@@ -441,11 +467,27 @@ function clean_line(string $text): string
 }
 
 // Returns an error message for the new-ticket form, or null if it is valid.
-function new_ticket_problem(array $form): ?string
+// $needsApproval: the chosen category needs IT Manager/Admin approval (then a justification is required, Phase 4).
+function new_ticket_problem(array $form, bool $needsApproval = false): ?string
 {
     $len = mb_strlen($form['subject']);
     if ($len < 5 || $len > SUBJECT_MAX) {
         return 'Give the ticket a short subject between 5 and ' . SUBJECT_MAX . ' characters, e.g. "Printer on 2nd floor is jammed".';
+    }
+    if (phase4_ready()) {
+        if (!in_array($form['impact'] ?? '', LEVELS, true)) {
+            return 'Choose how many people are affected.';
+        }
+        if (!in_array($form['urgency'] ?? '', LEVELS, true)) {
+            return 'Choose how much this stops your work.';
+        }
+        if (mb_strlen((string) ($form['location'] ?? '')) > LOCATION_MAX) {
+            return 'Keep the location under ' . LOCATION_MAX . ' characters, e.g. "Head office, 3rd floor".';
+        }
+        $just = mb_strlen((string) ($form['justification'] ?? ''));
+        if ($needsApproval && ($just < 10 || $just > JUSTIFICATION_MAX)) {
+            return 'This request needs approval: explain why you need it (10 to ' . JUSTIFICATION_MAX . ' characters).';
+        }
     }
     if (!in_array($form['priority'], TICKET_PRIORITIES, true)) {
         return 'Choose how urgent this is.';
@@ -473,9 +515,23 @@ function comment_problem(string $body): ?string
 
 // ---------- Writes ----------
 
+// [first reply, resolve] in minutes. Before Phase 4: calendar minutes ('sla_targets'). With Phase 4 (migration 009):
+// OFFICE minutes ('sla_office_targets'), where one "day" is one office day (08:00-17:00 = 540 minutes), so the
+// same promises ("High: 1 day") still mean what they say.
+const SLA_OFFICE_DEFAULTS = [
+    'critical' => ['response' => 30,  'resolution' => 240],    // 30 min / 4 office hours
+    'high'     => ['response' => 120, 'resolution' => 540],    // 2 h / 1 office day
+    'medium'   => ['response' => 240, 'resolution' => 1620],   // 4 h / 3 office days
+    'low'      => ['response' => 540, 'resolution' => 2700],   // 1 office day / 5 office days
+];
+
 function sla_minutes(string $priority): array
 {
-    $t = cfg('sla_targets')[$priority] ?? ['response' => 240, 'resolution' => 4320];
+    if (phase4_ready()) {
+        $t = (cfg('sla_office_targets') ?? [])[$priority] ?? SLA_OFFICE_DEFAULTS[$priority] ?? SLA_OFFICE_DEFAULTS['medium'];
+    } else {
+        $t = cfg('sla_targets')[$priority] ?? ['response' => 240, 'resolution' => 4320];
+    }
     return [(int) $t['response'], (int) $t['resolution']];
 }
 
@@ -519,21 +575,33 @@ function create_ticket(array $user, array $form, array $leaf, array $files): str
     $reference = '';
     ticket_transaction(function (array &$moved) use ($user, $form, $leaf, $files, &$reference): ?string {
         $needsApproval = (int) $leaf['requires_approval'] === 1;
+        $p4 = phase4_ready();
+        $dueValues = [];
         if ($needsApproval) {
             $status = 'pending_approval';
             $due = 'NULL, NULL';
+        } elseif ($p4) {
+            $status = 'new';
+            $due = '?, ?';
+            $dueValues = office_due_times(sla_time(new DateTimeImmutable()), $form['priority']);
         } else {
             [$respond, $resolve] = sla_minutes($form['priority']);
             $status = 'new';
             $due = "NOW() + INTERVAL {$respond} MINUTE, NOW() + INTERVAL {$resolve} MINUTE";
         }
+        $extraCols = $p4 ? ', impact, urgency, location, justification' : '';
+        $extraMarks = $p4 ? ', ?, ?, ?, ?' : '';
+        $extra = $p4 ? [$form['impact'] ?? null, $form['urgency'] ?? null,
+                        ($form['location'] ?? '') !== '' ? $form['location'] : null,
+                        $needsApproval && ($form['justification'] ?? '') !== '' ? $form['justification'] : null] : [];
         db()->prepare(
             "INSERT INTO tickets (requester_id, category_id, request_type, support_group, requires_approval, approval_status,
-                                  department_id, subject, description, priority, status, due_response_at, due_resolution_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, {$due})"
-        )->execute([(int) $user['id'], (int) $leaf['id'], $leaf['request_type'], $leaf['support_group'],
+                                  department_id, subject, description, priority, status{$extraCols}, due_response_at, due_resolution_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?{$extraMarks}, {$due})"
+        )->execute(array_merge([(int) $user['id'], (int) $leaf['id'], $leaf['request_type'], $leaf['support_group'],
                     $needsApproval ? 1 : 0, $needsApproval ? 'pending' : 'not_required',
-                    $form['department_id'] ?: null, $form['subject'], $form['description'], $form['priority'], $status]);
+                    $form['department_id'] ?: null, $form['subject'], $form['description'], $form['priority'], $status],
+                    $extra, $dueValues));
         $id = (int) db()->lastInsertId();
 
         db()->prepare("UPDATE tickets SET reference = CONCAT(?, '-', YEAR(created_at), '-', LPAD(id, 6, '0')) WHERE id = ?")
@@ -574,15 +642,21 @@ function decide_approval(array $actor, array $ticket, bool $approve, string $com
     }
     [$respond, $resolve] = sla_minutes((string) $ticket['priority']);
     return ticket_transaction(function (array &$moved) use ($actor, $ticket, $approve, $comment, $respond, $resolve): ?string {
-        $set = $approve
-            ? "status = 'new', approval_status = 'approved',
-               due_response_at = NOW() + INTERVAL {$respond} MINUTE, due_resolution_at = NOW() + INTERVAL {$resolve} MINUTE"
-            : "status = 'rejected', approval_status = 'rejected', closed_at = NOW()";
+        $dueValues = [];
+        if ($approve && phase4_ready()) {   // the office-hours clock starts now
+            $set = "status = 'new', approval_status = 'approved', due_response_at = ?, due_resolution_at = ?";
+            $dueValues = office_due_times(sla_time(new DateTimeImmutable()), (string) $ticket['priority']);
+        } else {
+            $set = $approve
+                ? "status = 'new', approval_status = 'approved',
+                   due_response_at = NOW() + INTERVAL {$respond} MINUTE, due_resolution_at = NOW() + INTERVAL {$resolve} MINUTE"
+                : "status = 'rejected', approval_status = 'rejected', closed_at = NOW()";
+        }
         $st = db()->prepare(
             "UPDATE tickets SET {$set}, approver_id = ?, approval_decided_at = NOW(), approval_comment = ?
              WHERE id = ? AND status = 'pending_approval' AND approval_status = 'pending'"
         );
-        $st->execute([(int) $actor['id'], $comment !== '' ? $comment : null, (int) $ticket['id']]);
+        $st->execute(array_merge($dueValues, [(int) $actor['id'], $comment !== '' ? $comment : null, (int) $ticket['id']]));
         if ($st->rowCount() !== 1) {
             return TICKET_CONFLICT;
         }
@@ -603,6 +677,7 @@ function write_status(array $ticket, string $to, int $actorId, ?int $assigneeId)
 {
     $from = (string) $ticket['status'];
     $set = 'status = ?, assignee_id = ?';
+    $values = [$to, $assigneeId];
     if ($to === 'resolved') {
         $set .= ', resolved_at = NOW()';
     } elseif ($from === 'resolved') {
@@ -611,8 +686,27 @@ function write_status(array $ticket, string $to, int $actorId, ?int $assigneeId)
     if (in_array($to, FINAL_STATUSES, true)) {
         $set .= ', closed_at = NOW()';
     }
+    // Office-hours SLA (Phase 4): the clock stops while waiting on the requester; when the ticket moves on,
+    // the due times move later by the office time it waited.
+    if (phase4_ready()) {
+        if ($to === 'waiting' && $from !== 'waiting') {
+            $set .= ', sla_paused_at = NOW()';
+        } elseif ($from === 'waiting' && !empty($ticket['sla_paused_at'])) {
+            $paused = office_minutes_between(new DateTimeImmutable((string) $ticket['sla_paused_at']), new DateTimeImmutable());
+            $set .= ', sla_paused_at = NULL, sla_paused_minutes = sla_paused_minutes + ?, sla_warned_at = NULL, sla_breached_at = NULL';
+            $values[] = $paused;
+            if ($ticket['due_resolution_at']) {
+                $set .= ', due_resolution_at = ?';
+                $values[] = sla_time(add_office_minutes(new DateTimeImmutable((string) $ticket['due_resolution_at']), $paused));
+            }
+            if ($ticket['due_response_at'] && !$ticket['first_response_at']) {
+                $set .= ', due_response_at = ?';
+                $values[] = sla_time(add_office_minutes(new DateTimeImmutable((string) $ticket['due_response_at']), $paused));
+            }
+        }
+    }
     $st = db()->prepare("UPDATE tickets SET {$set} WHERE id = ? AND status = ?");
-    $st->execute([$to, $assigneeId, (int) $ticket['id'], $from]);
+    $st->execute(array_merge($values, [(int) $ticket['id'], $from]));
     if ($st->rowCount() !== 1) {
         return false;
     }
@@ -709,13 +803,23 @@ function change_priority(array $actor, array $ticket, string $priority): ?string
     }
     [$respond, $resolve] = sla_minutes($priority);
     return ticket_transaction(function () use ($actor, $ticket, $priority, $respond, $resolve): ?string {
-        $st = db()->prepare(
-            "UPDATE tickets SET priority = ?,
-                    due_response_at = created_at + INTERVAL {$respond} MINUTE,
-                    due_resolution_at = created_at + INTERVAL {$resolve} MINUTE
-             WHERE id = ? AND priority = ?"
-        );
-        $st->execute([$priority, (int) $ticket['id'], $ticket['priority']]);
+        if (phase4_ready()) {
+            // Office hours from when the clock started (approval, or raising the ticket), plus time spent waiting.
+            $start = $ticket['approval_status'] === 'approved' && $ticket['approval_decided_at']
+                ? (string) $ticket['approval_decided_at'] : (string) $ticket['created_at'];
+            [$dueResp, $dueRes] = office_due_times($start, $priority, (int) ($ticket['sla_paused_minutes'] ?? 0));
+            $st = db()->prepare('UPDATE tickets SET priority = ?, due_response_at = ?, due_resolution_at = ?,
+                                 sla_warned_at = NULL, sla_breached_at = NULL WHERE id = ? AND priority = ?');
+            $st->execute([$priority, $dueResp, $dueRes, (int) $ticket['id'], $ticket['priority']]);
+        } else {
+            $st = db()->prepare(
+                "UPDATE tickets SET priority = ?,
+                        due_response_at = created_at + INTERVAL {$respond} MINUTE,
+                        due_resolution_at = created_at + INTERVAL {$resolve} MINUTE
+                 WHERE id = ? AND priority = ?"
+            );
+            $st->execute([$priority, (int) $ticket['id'], $ticket['priority']]);
+        }
         if ($st->rowCount() !== 1) {
             return TICKET_CONFLICT;
         }
@@ -816,14 +920,28 @@ function cancel_ticket(array $user, array $ticket): ?string
 }
 
 // The requester confirms the fix ("Yes, it's fixed"): a resolved ticket is closed. Same rule as reopening.
-function confirm_fixed(array $user, array $ticket): ?string
+// Phase 4: with a 1-5 rating and an optional comment (Figma "Confirm resolution").
+function confirm_fixed(array $user, array $ticket, ?int $rating = null, string $comment = ''): ?string
 {
     if (!can_reopen_ticket($user, $ticket)) {
         return 'Only a resolved ticket can be confirmed as fixed.';
     }
+    $p4 = phase4_ready();
+    if ($p4 && ($rating === null || !isset(CSAT_LABELS[$rating]))) {
+        return 'Choose how happy you are with the help (1 to 5 stars).';
+    }
+    if (mb_strlen($comment) > 1000) {
+        return 'Keep your comment under 1000 characters.';
+    }
     $assignee = $ticket['assignee_id'] !== null ? (int) $ticket['assignee_id'] : null;
-    return ticket_transaction(fn(): ?string =>
-        write_status($ticket, 'closed', (int) $user['id'], $assignee) ? null : TICKET_CONFLICT);
+    return ticket_transaction(function () use ($user, $ticket, $assignee, $p4, $rating, $comment): ?string {
+        if ($p4) {   // saved first, so the "fix confirmed" notification can mention the rating
+            db()->prepare("UPDATE tickets SET csat_rating = ?, csat_comment = ?, csat_at = NOW() WHERE id = ? AND status = 'resolved'")
+                ->execute([$rating, $comment !== '' ? $comment : null, (int) $ticket['id']]);
+            add_event((int) $ticket['id'], (int) $user['id'], 'rated', null, (string) $rating);
+        }
+        return write_status($ticket, 'closed', (int) $user['id'], $assignee) ? null : TICKET_CONFLICT;
+    });
 }
 
 // The requester says the fix did not work: their reason is added as a reply and the ticket goes back to IT.
@@ -838,7 +956,8 @@ function reopen_ticket(array $user, array $ticket, string $reason, array $files)
     return ticket_transaction(function (array &$moved) use ($user, $ticket, $reason, $files): ?string {
         insert_comment($user, $ticket, $reason, false, $files, $moved);
         $assignee = $ticket['assignee_id'] !== null ? (int) $ticket['assignee_id'] : null;
-        return write_status($ticket, $assignee ? 'open' : 'new', (int) $user['id'], $assignee) ? null : TICKET_CONFLICT;
+        $to = phase4_ready() ? 'reopened' : ($assignee ? 'open' : 'new');
+        return write_status($ticket, $to, (int) $user['id'], $assignee) ? null : TICKET_CONFLICT;
     });
 }
 
@@ -936,11 +1055,10 @@ function ticket_rows(array $where, array $params, string $orderBy, int $page, in
     return [$st->fetchAll(), $total, $page];
 }
 
+// Past its due time (a ticket waiting on the requester is paused, not overdue, once Phase 4 is on).
 function is_overdue(array $ticket): bool
 {
-    return in_array($ticket['status'], ACTIVE_STATUSES, true)
-        && $ticket['due_resolution_at'] !== null
-        && strtotime($ticket['due_resolution_at']) < time();
+    return sla_state($ticket) === 'overdue';
 }
 
 function sql_in(array $values): string
@@ -972,7 +1090,7 @@ function staff_scope(array $user): array
 function staff_attention_tickets(array $user): array
 {
     [$scope, $params] = staff_scope($user);
-    $where = implode(' AND ', array_merge(["t.status IN ('new','open','in_progress')"], $scope));
+    $where = implode(' AND ', array_merge(["t.status IN ('new','open','in_progress','escalated','reopened')"], $scope));
     $me = (int) $user['id'];
     $st = db()->prepare(
         "SELECT t.reference, t.subject, t.status, t.support_group, t.due_resolution_at, t.assignee_id,
@@ -1018,13 +1136,13 @@ function dashboard_counts(array $user): array
             "SELECT COALESCE(SUM(t.assignee_id IS NULL), 0)                                     AS unassigned,
                     COALESCE(SUM(t.assignee_id = ?), 0)                                         AS mine,
                     COUNT(*)                                                                    AS active,
-                    COALESCE(SUM(t.due_resolution_at IS NOT NULL AND t.due_resolution_at < NOW()), 0) AS overdue
+                    COALESCE(SUM(t.status <> 'waiting' AND t.due_resolution_at IS NOT NULL AND t.due_resolution_at < NOW()), 0) AS overdue
              FROM tickets t WHERE {$where}"
         );
         $st->execute(array_merge([(int) $user['id']], $params));
     } else {
         $st = db()->prepare(
-            "SELECT COALESCE(SUM(status IN ('pending_approval','new','open','in_progress')), 0) AS in_hand,
+            "SELECT COALESCE(SUM(status IN ('pending_approval','new','open','in_progress','escalated','reopened')), 0) AS in_hand,
                     COALESCE(SUM(status = 'waiting'), 0)                    AS waiting,
                     COALESCE(SUM(status = 'resolved'), 0)                   AS resolved,
                     COUNT(*)                                                AS total
@@ -1033,6 +1151,123 @@ function dashboard_counts(array $user): array
         $st->execute([(int) $user['id']]);
     }
     return array_map('intval', $st->fetch() ?: []);
+}
+
+// ---------- Phase 4 (migration 009): switch, priority matrix, escalation, rating ----------
+
+// True once migration 009 has run. Until then every Phase 4 feature stays hidden and due times stay in calendar
+// minutes, so no page breaks between updating the code and running the SQL.
+function phase4_ready(): bool
+{
+    static $ok = null;
+    if ($ok === null) {
+        $st = db()->prepare('SELECT COUNT(*) FROM schema_migrations WHERE version = ?');
+        $st->execute(['009_phase4']);
+        $ok = (int) $st->fetchColumn() > 0;
+    }
+    return $ok;
+}
+
+function level_label(?string $level): string
+{
+    return $level === null || $level === '' ? '—' : ucfirst($level);
+}
+
+// ['high' => ['high' => 'critical', ...], ...] from the priority_matrix table (falls back to the Figma defaults).
+function priority_matrix(): array
+{
+    static $m = null;
+    if ($m === null) {
+        $m = ['high'   => ['high' => 'critical', 'medium' => 'high',   'low' => 'medium'],
+              'medium' => ['high' => 'high',     'medium' => 'medium', 'low' => 'low'],
+              'low'    => ['high' => 'medium',   'medium' => 'low',    'low' => 'low']];
+        if (phase4_ready()) {
+            foreach (db()->query('SELECT impact, urgency, priority FROM priority_matrix')->fetchAll() as $r) {
+                $m[$r['impact']][$r['urgency']] = $r['priority'];
+            }
+        }
+    }
+    return $m;
+}
+
+function priority_from(string $impact, string $urgency): string
+{
+    return priority_matrix()[$impact][$urgency] ?? 'medium';
+}
+
+// IT Manager/Admin: saves the matrix ($values[impact][urgency] = priority). Returns null or a message.
+function save_priority_matrix(array $actor, array $values): ?string
+{
+    $rows = [];
+    foreach (LEVELS as $i) {
+        foreach (LEVELS as $u) {
+            $p = (string) ($values[$i][$u] ?? '');
+            if (!in_array($p, TICKET_PRIORITIES, true)) {
+                return 'Choose a priority in every box of the matrix.';
+            }
+            $rows[] = [$i, $u, $p];
+        }
+    }
+    $st = db()->prepare('INSERT INTO priority_matrix (impact, urgency, priority) VALUES (?, ?, ?)
+                         ON DUPLICATE KEY UPDATE priority = VALUES(priority)');
+    foreach ($rows as $r) {
+        $st->execute($r);
+    }
+    audit('settings_changed', null, 'Priority matrix updated', (int) $actor['id']);
+    return null;
+}
+
+function escalation_level_label(?string $level): string
+{
+    return ESCALATION_LEVELS[$level] ?? '—';
+}
+
+function can_escalate_ticket(array $user, array $ticket): bool
+{
+    return phase4_ready() && can_edit_ticket($user, $ticket) && in_array($ticket['status'], ESCALATE_FROM, true);
+}
+
+// Staff hand a ticket on to a specialist, the IT Manager/Admin or a vendor (Figma "Escalate ticket").
+// The ticket becomes Escalated; the responsible person, admins and the requester are told.
+function escalate_ticket(array $actor, array $ticket, string $level, int $responsibleId, string $reason, string $target): ?string
+{
+    if (!can_escalate_ticket($actor, $ticket)) {
+        return 'This ticket cannot be escalated now.';
+    }
+    if (!isset(ESCALATION_LEVELS[$level])) {
+        return 'Choose an escalation level.';
+    }
+    $responsible = find_staff($responsibleId, $ticket['support_group']);
+    if (!$responsible) {
+        return 'Choose who is responsible from the list.';
+    }
+    $len = mb_strlen($reason);
+    if ($len < 10 || $len > 1000) {
+        return 'Explain why it needs escalating and what was tried (10 to 1000 characters).';
+    }
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d', $target);
+    $today = new DateTimeImmutable('today');
+    if (!$date || $date->format('Y-m-d') !== $target || $date < $today || $date > $today->modify('+1 year')) {
+        return 'Choose a resolution target date from today on.';
+    }
+    return ticket_transaction(function () use ($actor, $ticket, $level, $responsible, $reason, $target): ?string {
+        $actorId = (int) $actor['id'];
+        $assignee = $ticket['assignee_id'] !== null ? (int) $ticket['assignee_id'] : $actorId;
+        if (!write_status($ticket, 'escalated', $actorId, $assignee)) {
+            return TICKET_CONFLICT;
+        }
+        db()->prepare('UPDATE tickets SET escalation_level = ?, escalation_reason = ?, escalated_to = ?, escalated_at = NOW(),
+                       escalation_target = ? WHERE id = ?')
+            ->execute([$level, $reason, (int) $responsible['id'], $target, (int) $ticket['id']]);
+        add_event((int) $ticket['id'], $actorId, 'escalated', ESCALATION_LEVELS[$level], (string) $responsible['full_name']);
+        audit('ticket_escalated', (int) $responsible['id'], "{$ticket['reference']}: {$level} -> {$responsible['full_name']}");
+        if ($ticket['assignee_id'] === null) {
+            add_event((int) $ticket['id'], $actorId, 'assigned', null, $actor['full_name']);
+            notify_assigned($ticket, $actorId, (string) $actor['full_name'], $actorId);
+        }
+        notify_escalated($ticket, $level, $responsible, $actor);
+        return null;
+    });
 }
 
 // ---------- Saved drafts (table ticket_drafts, migration 008) ----------
@@ -1087,6 +1322,10 @@ function draft_to_form(array $draft): array
         'department_id' => (int) ($draft['department_id'] ?? 0),
         'priority'      => (string) $draft['priority'],
         'description'   => (string) $draft['description'],
+        'impact'        => (string) ($draft['impact'] ?? ''),        // Phase 4 columns (migration 009)
+        'urgency'       => (string) ($draft['urgency'] ?? ''),
+        'location'      => (string) ($draft['location'] ?? ''),
+        'justification' => (string) ($draft['justification'] ?? ''),
     ];
 }
 
@@ -1108,21 +1347,28 @@ function save_draft(array $user, array $form, int $draftId): array
         (int) $form['subcategory'] > 0 ? (int) $form['subcategory'] : null,
         $dept, $subject, $description, $priority,
     ];
+    $cols = ['support_group', 'request_type', 'category_id', 'subcategory_id', 'department_id', 'subject', 'description', 'priority'];
+    if (phase4_ready()) {
+        $cols = array_merge($cols, ['impact', 'urgency', 'location', 'justification']);
+        $values[] = in_array($form['impact'] ?? '', LEVELS, true) ? $form['impact'] : null;
+        $values[] = in_array($form['urgency'] ?? '', LEVELS, true) ? $form['urgency'] : null;
+        $values[] = mb_substr((string) ($form['location'] ?? ''), 0, LOCATION_MAX) ?: null;
+        $values[] = mb_substr((string) ($form['justification'] ?? ''), 0, JUSTIFICATION_MAX) ?: null;
+    }
     if ($draftId > 0) {
         if (!find_own_draft($user, $draftId)) {
             return [0, 'That draft no longer exists. Save again to keep a new copy.'];
         }
-        db()->prepare('UPDATE ticket_drafts SET support_group = ?, request_type = ?, category_id = ?, subcategory_id = ?,
-                       department_id = ?, subject = ?, description = ?, priority = ?, updated_at = NOW()
-                       WHERE id = ? AND user_id = ?')
+        $sets = implode(', ', array_map(fn(string $c): string => "{$c} = ?", $cols));
+        db()->prepare("UPDATE ticket_drafts SET {$sets}, updated_at = NOW() WHERE id = ? AND user_id = ?")
             ->execute(array_merge($values, [$draftId, (int) $user['id']]));
         return [$draftId, null];
     }
     if (count_own_drafts($user) >= DRAFTS_MAX) {
         return [0, 'You already have ' . DRAFTS_MAX . ' saved drafts. Send or delete some first.'];
     }
-    db()->prepare('INSERT INTO ticket_drafts (support_group, request_type, category_id, subcategory_id, department_id,
-                   subject, description, priority, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    $marks = implode(', ', array_fill(0, count($cols) + 1, '?'));
+    db()->prepare('INSERT INTO ticket_drafts (' . implode(', ', $cols) . ", user_id) VALUES ({$marks})")
         ->execute(array_merge($values, [(int) $user['id']]));
     return [(int) db()->lastInsertId(), null];
 }
@@ -1141,9 +1387,9 @@ function employee_dashboard_counts(array $user): array
 {
     $st = db()->prepare(
         "SELECT COUNT(*)                                                         AS total,
-                COALESCE(SUM(status IN ('pending_approval','new','open')), 0)    AS open,
+                COALESCE(SUM(status IN ('pending_approval','new','open','reopened')), 0) AS open,
                 COALESCE(SUM(status = 'pending_approval'), 0)                    AS pending_approval,
-                COALESCE(SUM(status = 'in_progress'), 0)                         AS in_progress,
+                COALESCE(SUM(status IN ('in_progress','escalated')), 0)          AS in_progress,
                 COALESCE(SUM(status = 'waiting'), 0)                             AS waiting,
                 COALESCE(SUM(status = 'resolved'), 0)                            AS resolved,
                 COALESCE(SUM(status = 'closed'), 0)                              AS closed,
@@ -1190,7 +1436,7 @@ function own_attention_tickets(array $user, int $limit = 5): array
 function my_ticket_counts(array $user): array
 {
     $st = db()->prepare(
-        "SELECT COALESCE(SUM(status IN ('pending_approval','new','open','in_progress')), 0) AS in_hand,
+        "SELECT COALESCE(SUM(status IN ('pending_approval','new','open','in_progress','escalated','reopened')), 0) AS in_hand,
                 COALESCE(SUM(status = 'waiting'), 0) AS waiting,
                 COALESCE(SUM(status = 'pending_approval'), 0) AS pending_approval
          FROM tickets WHERE requester_id = ?"

@@ -44,6 +44,14 @@ $statuses = [
     'closed'           => 'Finished. Nothing more will happen.',
     'rejected'         => 'Not approved. The reason is on the ticket.',
 ];
+if (phase4_ready()) {   // Phase 4 statuses and the automatic close
+    $statuses = array_slice($statuses, 0, 5, true)
+        + ['escalated' => 'Passed to a specialist, the IT Manager/Admin or a vendor for more help.',
+           'reopened'  => 'You said it is still not fixed; the team is looking at it again.']
+        + array_slice($statuses, 5, null, true);
+    $statuses['resolved'] = 'The team thinks it is fixed. Confirm it (and rate the help), or say it is still a problem. '
+        . 'With no answer it closes by itself after ' . max(1, (int) (cfg('auto_close_days') ?? 7)) . ' days.';
+}
 
 $page_title = 'FAQs';
 $nav = 'help';

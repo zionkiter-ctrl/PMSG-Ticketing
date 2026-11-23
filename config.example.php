@@ -87,6 +87,22 @@ return [
     'office_days'           => [1, 2, 3, 4, 5],   // 1 = Monday ... 7 = Sunday
     'office_start'          => '08:00',
     'office_end'            => '17:00',
+    // Holidays are kept in the database (IT Manager/Admin: Service Levels). Due times count office hours only
+    // and stop while a ticket waits on the requester (after migration 009).
+
+    // ---- Phase 4 ----
+    // Due-time targets in OFFICE minutes once migration 009 has run (one office day = 540 minutes, 08:00-17:00).
+    // Leave out to use these defaults; 'sla_targets' above is then only used before the migration.
+    'sla_office_targets' => [
+        'critical' => ['response' => 30,  'resolution' => 240],    // 30 min / 4 office hours
+        'high'     => ['response' => 120, 'resolution' => 540],    // 2 h / 1 office day
+        'medium'   => ['response' => 240, 'resolution' => 1620],   // 4 h / 3 office days
+        'low'      => ['response' => 540, 'resolution' => 2700],   // 1 office day / 5 office days
+    ],
+    'auto_close_days'       => 7,    // Resolved tickets with no answer close by themselves after this many days
+    'drafts_keep_days'      => 30,   // saved drafts are deleted after this many days without a change
+    // Suggestions for the "Location" box on new tickets (people can still type their own). Fill in real sites.
+    'locations'             => ['Head office', 'Project site', 'Remote / work from home'],
 
     // ---- How long data is kept (Philippine Data Privacy Act: no longer than needed) ----
     // Change the numbers here only. The clean-up job that applies them arrives with the Phase 4 scheduled tasks.

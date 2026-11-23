@@ -36,7 +36,7 @@ if ($team !== '') {
     $params[] = $team;
 }
 if ($status === 'active') {
-    $where[] = "t.status IN ('new','open','in_progress','waiting')";
+    $where[] = 't.status IN (' . sql_in(ACTIVE_STATUSES) . ')';
 } elseif ($status !== 'any') {
     $where[] = 't.status = ?';
     $params[] = $status;
@@ -86,6 +86,9 @@ $keep = ['team' => $team, 'status' => $status === 'active' ? '' : $status, 'prio
 $filtered = $team !== '' || $status !== 'active' || $priority !== '' || $categoryId > 0 || $q !== '';
 $categories = category_groups();
 $statusOptions = $me['role'] === 'admin' ? TICKET_STATUSES : WORK_STATUSES;
+if (!phase4_ready()) {   // Escalated and Reopened exist once migration 009 has run
+    $statusOptions = array_values(array_diff($statusOptions, ['escalated', 'reopened']));
+}
 
 $page_title = 'Ticket queue';
 $nav = 'queue-' . $view;   // highlights "Unassigned" / "Assigned to me" / "All tickets" in the sidebar

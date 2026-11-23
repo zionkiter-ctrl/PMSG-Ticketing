@@ -21,6 +21,8 @@
   --shadow-hover: 0 8px 20px rgba(18, 48, 74, .08);    /* cards lifting on hover */
   --on-error: #ffffff;                                 /* text on a solid --error background */
   /* Pop-up messages (Figma toast): navy card, white text; red for errors */
+  /* Phase 4: Escalated (orange) and Reopened (rose) status badges; rating stars */
+  --escalated: #c2410c; --escalated-bg: #ffedd5; --reopened: #be185d; --reopened-bg: #fce7f3; --star: #d97706;
   --toast-bg: #12304a; --toast-text: #ffffff; --toast-error-bg: #8f2531; --toast-ok-icon: #4ade80; --toast-info-icon: #7dd3fc;
   /* Light/dark switch in the profile menu (light: pale track + dark knob; dark: dark track + light knob) */
   --toggle-track: #ececec; --toggle-border: #d4d8dd; --toggle-inset: rgba(0, 0, 0, .12);
@@ -49,7 +51,7 @@
     --team-tsg: #b9a3f1; --team-tsg-bg: #2a2146;  --team-ims: #f4a25e; --team-ims-bg: #3a2412;
     --focus: #8aa3ff;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .25);
-    --shadow-pop: 0 16px 40px rgba(0, 0, 0, .5); --shadow-hover: 0 8px 20px rgba(0, 0, 0, .35); --on-error: #2a0d0b; --toggle-track: #0b0e14; --toggle-border: #3a4356; --toggle-inset: rgba(0, 0, 0, .5); --toggle-knob: #f4f4f4; --toggle-icon: #ffffff; --chart-open: #60a5fa; --chart-progress: #c084fc; --chart-waiting: #fbbf24; --chart-resolved: #4ade80; --chart-closed: #94a3b8; --chart-rejected: #f87171; --toast-bg: #2b3850; --toast-text: #f1f4f9; --toast-error-bg: #7a2630; --toast-ok-icon: #4ade80; --toast-info-icon: #7dd3fc;
+    --shadow-pop: 0 16px 40px rgba(0, 0, 0, .5); --shadow-hover: 0 8px 20px rgba(0, 0, 0, .35); --on-error: #2a0d0b; --toggle-track: #0b0e14; --toggle-border: #3a4356; --toggle-inset: rgba(0, 0, 0, .5); --toggle-knob: #f4f4f4; --toggle-icon: #ffffff; --chart-open: #60a5fa; --chart-progress: #c084fc; --chart-waiting: #fbbf24; --chart-resolved: #4ade80; --chart-closed: #94a3b8; --chart-rejected: #f87171; --escalated: #fdba74; --escalated-bg: #3b2410; --reopened: #f9a8d4; --reopened-bg: #3a1a2c; --star: #fbbf24; --toast-bg: #2b3850; --toast-text: #f1f4f9; --toast-error-bg: #7a2630; --toast-ok-icon: #4ade80; --toast-info-icon: #7dd3fc;
   }
 }
 :root[data-theme="dark"] {
@@ -65,7 +67,7 @@
   --team-tsg: #b9a3f1; --team-tsg-bg: #2a2146;  --team-ims: #f4a25e; --team-ims-bg: #3a2412;
   --focus: #8aa3ff;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .25);
-  --shadow-pop: 0 16px 40px rgba(0, 0, 0, .5); --shadow-hover: 0 8px 20px rgba(0, 0, 0, .35); --on-error: #2a0d0b; --toggle-track: #0b0e14; --toggle-border: #3a4356; --toggle-inset: rgba(0, 0, 0, .5); --toggle-knob: #f4f4f4; --toggle-icon: #ffffff; --chart-open: #60a5fa; --chart-progress: #c084fc; --chart-waiting: #fbbf24; --chart-resolved: #4ade80; --chart-closed: #94a3b8; --chart-rejected: #f87171; --toast-bg: #2b3850; --toast-text: #f1f4f9; --toast-error-bg: #7a2630; --toast-ok-icon: #4ade80; --toast-info-icon: #7dd3fc;
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, .5); --shadow-hover: 0 8px 20px rgba(0, 0, 0, .35); --on-error: #2a0d0b; --toggle-track: #0b0e14; --toggle-border: #3a4356; --toggle-inset: rgba(0, 0, 0, .5); --toggle-knob: #f4f4f4; --toggle-icon: #ffffff; --chart-open: #60a5fa; --chart-progress: #c084fc; --chart-waiting: #fbbf24; --chart-resolved: #4ade80; --chart-closed: #94a3b8; --chart-rejected: #f87171; --escalated: #fdba74; --escalated-bg: #3b2410; --reopened: #f9a8d4; --reopened-bg: #3a1a2c; --star: #fbbf24; --toast-bg: #2b3850; --toast-text: #f1f4f9; --toast-error-bg: #7a2630; --toast-ok-icon: #4ade80; --toast-info-icon: #7dd3fc;
 }
 
 /* Theme choice (profile menu, theme.php): no attribute = follow the device; data-theme="light" / "dark" = forced.
@@ -1368,4 +1370,74 @@ body.auth .login-submit { height: 54px; padding: 0 20px; border-radius: 10px; ma
   .notes-row .note-item { flex: 1 1 100%; }
   .notes-row .note-open { padding: 14px 16px 8px; }
   .notes-actions { flex: 1 1 100%; padding: 0 16px 12px 60px; }
+}
+
+/* ---------- Phase 4: statuses, rating, escalation, new-ticket questions, service levels ---------- */
+.badge-escalated { background: var(--escalated-bg); color: var(--escalated); }
+.badge-reopened  { background: var(--reopened-bg);  color: var(--reopened); }
+
+/* "Yes, it's fixed" rating: five stars (radio buttons). Reversed order so a star lights up the ones before it. */
+.confirm-box > summary { padding: 2px 0; }
+.confirm-box > summary .inline-heading { font-size: 1.05rem; }
+.confirm-box[open] > summary { margin-bottom: 12px; }
+.stars { margin: 0 0 6px; padding: 0; border: 0; }
+.stars legend { margin-bottom: 6px; font-weight: 600; }
+.stars-row { display: inline-flex; flex-direction: row-reverse; gap: 4px; }
+.stars-row input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.stars-row label {
+  display: grid; place-items: center; width: 44px; height: 44px; margin: 0; cursor: pointer;
+  font-size: 30px; line-height: 1; color: var(--border); border-radius: 8px;
+}
+.stars-row input:checked ~ label, .stars-row label:hover, .stars-row label:hover ~ label { color: var(--star); }
+.stars-row input:focus-visible + label { outline: 3px solid var(--focus); outline-offset: 2px; }
+.csat-stars { color: var(--star); letter-spacing: 1px; }
+.csat-empty { color: var(--border); }
+.csat-text { font-size: 13px; }
+
+/* Escalate (Manage panel) */
+.escalate-box { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+.escalate-box > summary {
+  display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 600; color: var(--escalated);
+}
+.escalate-box > summary::-webkit-details-marker { display: none; }
+.escalate-box[open] > summary { margin-bottom: 8px; }
+
+/* Business justification under the description */
+.justification { margin-top: 12px; padding: 10px 14px; border-left: 3px solid var(--brand); background: var(--surface-2); border-radius: 0 8px 8px 0; }
+.justification strong { font-size: 13px; color: var(--muted); }
+.justification p { margin: 4px 0 0; }
+
+/* New ticket: Impact x Urgency */
+.choice-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 18px; }
+.priority-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 18px; font-weight: 600; }
+.priority-preview .hint { margin: 0; font-weight: 400; }
+
+/* Service levels (admin) */
+.matrix-table { width: 100%; border-collapse: collapse; }
+.matrix-table th, .matrix-table td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+.matrix-table select { min-width: 120px; }
+.sl-grid { gap: 0 20px; align-items: start; }
+.holiday-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 14px; }
+.holiday-add > div { flex: 1 1 160px; }
+.holiday-add label { margin-top: 0; }
+.holiday-list { margin: 0; padding: 0; list-style: none; }
+.holiday-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+.holiday-date { min-width: 130px; font-weight: 600; font-size: 13.5px; }
+.holiday-name { flex: 1; }
+.holiday-list form { margin: 0; }
+
+@media (max-width: 820px) {
+  .choice-grid-3 { grid-template-columns: 1fr; }
+  .matrix-table thead { display: none; }
+  /* Matrix: one impact row per card, one "urgency → priority" line per box */
+  .matrix-table tr { display: grid; grid-template-columns: 1fr; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .matrix-table tbody th { border: 0; }
+  .matrix-table td { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 10px; border: 0; }
+  .matrix-table td::before { content: attr(data-label); font-size: 13px; color: var(--muted); }
+  .matrix-table select { min-width: 0; width: 150px; flex: none; }
+  /* Holidays: date and name on the left, Remove on the right */
+  .holiday-list li { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "date btn" "name btn"; gap: 2px 12px; }
+  .holiday-date { grid-area: date; min-width: 0; }
+  .holiday-name { grid-area: name; }
+  .holiday-list form { grid-area: btn; }
 }

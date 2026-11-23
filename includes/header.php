@@ -54,8 +54,8 @@ if ($shell) {
                 'queue-mine'       => ['Assigned to Me', 'tickets/queue.php?view=mine', 'user-check', 0],
             ],
             'Users & Organization' => ['users' => ['User Management', 'admin/users.php', 'users', 0]],
-            'System Administration' => mail_test_mode()
-                ? ['mailbox' => ['Test Mailbox', 'admin/mailbox.php', 'mail', 0]] : [],
+            'System Administration' => (phase4_ready() ? ['service' => ['Service Levels', 'admin/service_levels.php', 'clock', 0]] : [])
+                + (mail_test_mode() ? ['mailbox' => ['Test Mailbox', 'admin/mailbox.php', 'mail', 0]] : []),
             'My Requests' => $navMine,
             'Account' => $navAccount,
         ],

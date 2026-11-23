@@ -33,6 +33,9 @@ const NOTIFICATION_TYPES = [
     'reopened'         => 'Ticket reopened',
     'confirmed'        => 'Fix confirmed',
     'closed'           => 'Ticket closed',
+    'escalated'        => 'Ticket escalated',          // Phase 4
+    'sla_at_risk'      => 'Due soon',
+    'sla_breached'     => 'Overdue',
 ];
 
 function notification_title(string $type): string
@@ -47,6 +50,7 @@ const NOTIFICATION_ICONS = [
     'assigned_to_you' => 'user-check', 'reply' => 'message', 'info_needed' => 'alert-circle',
     'requester_reply' => 'message', 'priority_changed' => 'activity', 'resolved' => 'check-circle',
     'reopened' => 'alert-triangle', 'confirmed' => 'ticket-check', 'closed' => 'ticket-check',
+    'escalated' => 'arrow-up', 'sla_at_risk' => 'clock', 'sla_breached' => 'alert-triangle',
 ];
 
 function notification_icon(string $type): string
@@ -335,14 +339,50 @@ function notify_status_changed(array $ticket, string $from, string $to, int $act
     } elseif ($to === 'resolved') {
         notify([$requester], $id, 'resolved', "{$team} resolved {$subject}. Please confirm it is fixed.", $actorId);
         notify(manager_ids(), $id, 'resolved', "{$subject} was resolved by {$team}.", $actorId);
-    } elseif ($from === 'resolved' && $byRequester && in_array($to, ['open', 'new'], true)) {
+    } elseif ($from === 'resolved' && $byRequester && in_array($to, ['open', 'new', 'reopened'], true)) {
         $who = (string) ($ticket['requester_name'] ?? 'The requester');
         $owners = $assigneeId !== null ? [$assigneeId] : team_agent_ids($ticket['support_group']);
         notify(array_merge($owners, manager_ids()), $id, 'reopened', "{$who} reopened {$subject}: it is still not fixed.", $actorId);
     } elseif ($to === 'closed' && $byRequester) {
         $who = (string) ($ticket['requester_name'] ?? 'The requester');
-        notify([$assigneeId], $id, 'confirmed', "{$who} confirmed {$subject} is fixed. The ticket is closed.", $actorId);
+        $stars = '';
+        if (phase4_ready()) {   // confirm_fixed() saved the rating just before this, in the same transaction
+            $r = db()->prepare('SELECT csat_rating FROM tickets WHERE id = ?');
+            $r->execute([$id]);
+            $rating = (int) $r->fetchColumn();
+            $stars = $rating > 0 ? " Rating: {$rating} out of 5." : '';
+        }
+        notify([$assigneeId], $id, 'confirmed', "{$who} confirmed {$subject} is fixed. The ticket is closed.{$stars}", $actorId);
     } elseif ($to === 'closed') {
         notify([$requester], $id, 'closed', "{$subject} is now closed.", $actorId);
+    }
+}
+
+// Phase 4: a ticket was escalated. The responsible person and the admins are told; the requester hears that
+// specialists are on it (without the internal reason).
+function notify_escalated(array $ticket, string $level, array $responsible, array $actor): void
+{
+    $id = (int) $ticket['id'];
+    $subject = notify_subject($ticket);
+    $actorId = (int) $actor['id'];
+    $levelLabel = ESCALATION_LEVELS[$level] ?? $level;
+    notify([(int) $responsible['id']], $id, 'escalated',
+        "{$actor['full_name']} escalated {$subject} to you ({$levelLabel}).", $actorId);
+    notify(manager_ids(), $id, 'escalated',
+        "{$actor['full_name']} escalated {$subject} to {$responsible['full_name']} ({$levelLabel}).", $actorId);
+    notify([(int) $ticket['requester_id']], $id, 'escalated',
+        "Your ticket {$subject} was passed to a specialist for more help.", $actorId);
+}
+
+// Phase 4, cron/sla_check.php: due soon (assigned agent, or the team while unassigned) or overdue (also admins).
+function notify_sla(array $ticket, bool $breached): void
+{
+    $id = (int) $ticket['id'];
+    $subject = notify_subject($ticket);
+    $owners = $ticket['assignee_id'] !== null ? [(int) $ticket['assignee_id']] : team_agent_ids($ticket['support_group']);
+    if ($breached) {
+        notify(array_merge($owners, manager_ids()), $id, 'sla_breached', "{$subject} is past its due time and still not resolved.");
+    } else {
+        notify($owners, $id, 'sla_at_risk', "{$subject} is due soon. Resolve it or tell the requester what happens next.");
     }
 }

@@ -109,7 +109,7 @@ To add (each in its own file in `database/migrations/`):
 | `notifications` | id, user_id, ticket_id, type, is_read, created_at — in-app bell |
 | `email_queue` | id, to_email, subject, body_html, attempts, sent_at, last_error |
 | `sla_policies` | priority, response_minutes, resolution_minutes |
-| `satisfaction` | ticket_id, rating (1–5), comment, created_at |
+| `satisfaction` | built as `tickets.csat_rating`, `csat_comment`, `csat_at` (one rating per ticket, migration 009) |
 | `user_mfa` | user_id, totp_secret (encrypted), enabled_at, recovery_codes_hash |
 
 Indexes from day one: `tickets(status, priority)`, `tickets(requester_id)`, `tickets(assignee_id, status)`,
@@ -204,19 +204,21 @@ Each phase ends with its **exit criteria** met, a manual test pass, and a short 
   SMTP details and Task Scheduler running `cron/send_email.php` (§8).
 
 ### Phase 4 — SLA, reports & feedback (≈ 2 weeks)
-- SLA policies per priority, due dates using office hours (`office_days`, `office_start`, `office_end`;
-  Philippine holidays), overdue/at-risk badges, `cron/sla_check.php` escalates to admins,
-  `cron/auto_close.php` closes resolved tickets after 7 days.
-- Workflow items decided 2026-11-20 (as in the Figma design):
+- ✅ SLA policies per priority in office time, due dates using office hours (`office_days`, `office_start`,
+  `office_end`; holidays table), pause while waiting, Overdue / Due soon / Paused badges; `cron/run.php` warns and
+  escalates to admins and closes resolved tickets after `auto_close_days` (2026-11-23, migration 009).
+- ✅ Workflow items decided 2026-11-20 (as in the Figma design), built 2026-11-23:
   - **Priority from Impact × Urgency** (matrix editable by the admin), instead of the employee choosing it.
   - **Location** field on new tickets, and a **Justification** field for requests that need approval.
   - **Escalated** and **Reopened** statuses (escalation level, reason, responsible person).
   - *Kept as built for now:* agents claim tickets or the admin assigns them. Figma's auto-assignment with
     30-minute acceptance is revisited after the teams have used the system.
-- Satisfaction rating on resolve.
+- ✅ Satisfaction rating when the requester confirms the fix (columns `csat_*` on `tickets`, not a separate table).
 - Reports: tickets by status/category/agent/team, average first response and resolution time,
   SLA compliance %, CSV export.
-- Data clean-up job using the `retention` settings in `config.php`.
+- ✅ Data clean-up job (technical data and old drafts). Tickets, attachments and audit entries are only counted
+  until the retention periods are confirmed (§8).
+- **Still to do:** Reports (below).
 - **Exit:** report numbers match a manual count on test data; SLA pauses while *Waiting on requester*.
 
 ### Phase 5 — Administration & security hardening II (≈ 1.5 weeks)

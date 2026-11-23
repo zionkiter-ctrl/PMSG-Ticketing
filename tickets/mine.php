@@ -25,7 +25,7 @@ $q = mb_substr($q, 0, 100);
 $where = ['t.requester_id = ?'];
 $params = [(int) $me['id']];
 $where[] = match ($show) {
-    'active'   => "t.status IN ('pending_approval','new','open','in_progress','waiting')",
+    'active'   => "t.status IN ('pending_approval'," . sql_in(ACTIVE_STATUSES) . ')',
     'approval' => "t.status = 'pending_approval'",
     'waiting'  => "t.status = 'waiting'",
     'resolved' => "t.status = 'resolved'",

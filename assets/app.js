@@ -351,7 +351,34 @@
           : ' Your ticket goes straight to ' + g + ' support.'));
       }
       step('details').hidden = approval === null;
+      // Phase 4: the business justification is asked only for requests that need approval.
+      var just = $('[data-justification]', requestForm);
+      if (just) {
+        just.hidden = approval !== true;
+        $('textarea', just).required = approval === true;
+      }
     };
+
+    // Phase 4: show the priority that follows from Impact x Urgency (the server works it out again).
+    var matrix = {};
+    try { matrix = JSON.parse(requestForm.getAttribute('data-priority-matrix') || '{}'); } catch (err) { matrix = {}; }
+    var preview = $('[data-priority-preview]', requestForm);
+    var showPriority = function () {
+      var p = (matrix[checked('impact')] || {})[checked('urgency')];
+      if (!preview) return;
+      preview.hidden = !p;
+      if (p) {
+        var badge = document.createElement('span');
+        badge.className = 'badge ' + ({ critical: 'badge-error', high: 'badge-warn', low: 'badge-off' }[p] || 'badge-info');
+        badge.textContent = p.charAt(0).toUpperCase() + p.slice(1);
+        var slot = $('[data-priority-value]', preview);
+        slot.innerHTML = '';
+        slot.appendChild(badge);
+      }
+    };
+    $$('input[name="impact"], input[name="urgency"]', requestForm).forEach(function (r) {
+      r.addEventListener('change', showPriority);
+    });
 
     $$('[data-nojs]', requestForm).forEach(function (el) { el.hidden = true; });
     $$('input[name="support_group"]', requestForm).forEach(function (r) {

@@ -72,8 +72,10 @@ read the code, type it in. The Test mailbox disappears when `transport` becomes 
 
 1. In `config.php` → `mail`, fill in `host`, `port`, `encryption`, `username`, `password`, `from_email`
    (Microsoft 365: `smtp.office365.com`, 587, `tls`), then set `'transport' => 'smtp'`.
-2. Recommended: in Windows Task Scheduler, run every minute
-   `C:\xampp\php\php.exe C:\xampp\htdocs\ticketing\cron\send_email.php`. It retries emails that failed the first time.
+2. Recommended: in Windows Task Scheduler, run every 5 minutes
+   `C:\xampp\php\php.exe C:\xampp\htdocs\ticketing\cron\run.php`. It sends queued email (and retries failures),
+   sends "due soon" / "overdue" notices, closes resolved tickets nobody answered (`auto_close_days`), and once a day
+   removes old technical data. (`cron\send_email.php` alone still works for email only.)
 3. Third-party code is installed with Composer: `composer install` in this folder creates `vendor\` (PHPMailer).
 
 Uploads of 5 × 10 MB need `post_max_size` ≥ 60M. The included `.htaccess` sets this when PHP runs as
@@ -113,7 +115,7 @@ Full rules: [RULES.md §4](RULES.md).
 - [ ] `storage_path` outside the web root and included in backups
 - [ ] QA test accounts (`qa.*@dcicompany.com`) deactivated
 - [ ] `mail` → `transport` set to `smtp` and a test "Forgot password?" email received
-- [ ] Task Scheduler runs `cron\send_email.php` every minute
+- [ ] Task Scheduler runs `cron\run.php` every 5 minutes
 
 ## Folder layout
 
@@ -128,7 +130,8 @@ ticketing/
   tickets/               new, mine, view, queue (IT staff), download (attachments, permission-checked)
   lib/                   tickets.php (rules, workflow, permissions), uploads.php (file checks, storage),
                          mailer.php (email queue + sending), password_reset.php (emailed reset codes)
-  cron/send_email.php    sends / retries queued email (command line only)
+  cron/run.php           all scheduled work: email, SLA notices, auto-close, clean-up (command line only)
+  cron/send_email.php    sends / retries queued email only (command line only)
   includes/              bootstrap (headers, session, DB), helpers, header, footer, ticket_ui (badges etc.),
                          auth_brand (sign-in blue panel), icons (inline SVG icons)
   assets/                style.css (design tokens, light/dark, department colours), app.js (progressive enhancement),

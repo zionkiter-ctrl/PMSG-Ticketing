@@ -1,5 +1,37 @@
 # Changelog
 
+## Phase 4: rating, auto-close + clean-up, office-hours SLA, workflow items (2026-11-23)
+
+**Upgrade:** back up, then run `database/migrations/009_phase4.sql` (adds columns and two statuses to `tickets`,
+columns to `ticket_drafts`, tables `priority_matrix` and `holidays`; safe to run twice). Done on this PC 2026-11-23.
+Until it has run every Phase 4 feature stays hidden (`phase4_ready()`). Then schedule ONE Windows task every
+5 minutes: `C:\xampp\php\php.exe C:\xampp\htdocs\ticketing\cron\run.php`.
+
+### Added
+- **Satisfaction rating**: "Yes, it's fixed" opens a box with 1–5 stars (required) and an optional comment, then
+  "Confirm and close". Shown in Details and the timeline; the agent's "Fix confirmed" notification includes it.
+- **Auto-close**: Resolved tickets close by themselves after `auto_close_days` (7) without an answer ("System" in
+  the timeline, the requester is told). **Clean-up** once a day: sent/failed emails, reset codes, failed sign-ins and
+  read notifications older than `retention.technical_days`, drafts older than `drafts_keep_days` (30). Closed
+  tickets, attachments and audit entries are only counted until the retention periods are confirmed.
+- **Office-hours SLA** (`lib/sla.php`): due times count office days/hours and skip holidays; targets are office time
+  (`sla_office_targets`; one day = one office day). The clock pauses while "Waiting on requester" and the due times
+  move on by the time waited. Lists show **Overdue**, **Due soon** (< 2 office hours or < 20% left) or **Paused**.
+  `cron/run.php` sends "Due soon" to the agent (or team) and "Overdue" to the agent and admins, once per ticket.
+- **Workflow items**: new tickets ask "How many people are affected?" (impact) and "How much does it stop your work?"
+  (urgency); the priority comes from the priority matrix and is shown on the form. Optional **Location** (suggestions
+  from `'locations'` in config.php). **Business justification** required for requests that need approval (shown to
+  approvers and staff under the description). **Escalate ticket** (staff, Manage panel): level, responsible person,
+  reason (internal), target date → status **Escalated**; notifies the person, admins and the requester.
+  A requester's reopen now gives status **Reopened**. Drafts keep the new answers.
+- **Service Levels** page (IT Manager/Admin, System Administration): edit the priority matrix, add/remove holidays,
+  see office hours, targets and the auto-close period.
+- `cron/run.php` (email + SLA notices + auto-close + daily clean-up), `lib/maintenance.php`.
+
+### Changed
+- Status lists and counts include Escalated (counts as in progress) and Reopened (counts as open).
+- FAQs: what Escalated / Reopened mean, rating and automatic close.
+
 ## Phase 3 (b)–(f): bell, notifications page, pop-ups, emails, dashboard panel (2026-11-23)
 
 No database changes. **Optional:** add `'app_url' => 'http://localhost/ticketing',` to `config.php` (see

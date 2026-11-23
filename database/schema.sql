@@ -115,19 +115,38 @@ CREATE TABLE IF NOT EXISTS tickets (
   approval_decided_at DATETIME      NULL,
   approval_comment    VARCHAR(1000) NULL,
   department_id      INT UNSIGNED NULL,
+  location           VARCHAR(120) NULL,
   subject            VARCHAR(150) NOT NULL,
   description        TEXT         NOT NULL,
+  justification      VARCHAR(2000) NULL,       -- requests that need approval
   priority           ENUM('low','medium','high','critical') NOT NULL DEFAULT 'medium',
-  status             ENUM('pending_approval','new','open','in_progress','waiting','resolved','closed','cancelled','rejected') NOT NULL DEFAULT 'new',
+  impact             ENUM('low','medium','high') NULL,          -- Impact x Urgency -> priority (migration 009)
+  urgency            ENUM('low','medium','high') NULL,
+  status             ENUM('pending_approval','new','open','in_progress','waiting','escalated','reopened',
+                          'resolved','closed','cancelled','rejected') NOT NULL DEFAULT 'new',
   due_response_at    DATETIME     NULL,
   due_resolution_at  DATETIME     NULL,
   first_response_at  DATETIME     NULL,
   resolved_at        DATETIME     NULL,
   closed_at          DATETIME     NULL,
+  escalation_level   ENUM('sme','manager','vendor') NULL,
+  escalation_reason  VARCHAR(1000) NULL,
+  escalated_to       INT UNSIGNED NULL,
+  escalated_at       DATETIME     NULL,
+  escalation_target  DATE         NULL,
+  sla_paused_at      DATETIME     NULL,
+  sla_paused_minutes INT UNSIGNED NOT NULL DEFAULT 0,
+  sla_warned_at      DATETIME     NULL,
+  sla_breached_at    DATETIME     NULL,
+  csat_rating        TINYINT UNSIGNED NULL,
+  csat_comment       VARCHAR(1000) NULL,
+  csat_at            DATETIME     NULL,
   created_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_tickets_reference (reference),
+  KEY idx_tickets_escalated_to (escalated_to),
+  KEY idx_tickets_resolved (status, resolved_at),
   KEY idx_tickets_status_priority (status, priority),
   KEY idx_tickets_requester (requester_id, status),
   KEY idx_tickets_assignee_status (assignee_id, status),
@@ -141,7 +160,8 @@ CREATE TABLE IF NOT EXISTS tickets (
   CONSTRAINT fk_tickets_assignee   FOREIGN KEY (assignee_id)   REFERENCES users (id),
   CONSTRAINT fk_tickets_category   FOREIGN KEY (category_id)   REFERENCES categories (id),
   CONSTRAINT fk_tickets_department FOREIGN KEY (department_id) REFERENCES departments (id),
-  CONSTRAINT fk_tickets_approver   FOREIGN KEY (approver_id)   REFERENCES users (id)
+  CONSTRAINT fk_tickets_approver   FOREIGN KEY (approver_id)   REFERENCES users (id),
+  CONSTRAINT fk_tickets_escalated_to FOREIGN KEY (escalated_to) REFERENCES users (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Replies. is_internal = 1 is an IT-staff-only note: never shown to employees (filtered in SQL).
@@ -420,6 +440,10 @@ CREATE TABLE IF NOT EXISTS ticket_drafts (
   subject        VARCHAR(150) NOT NULL DEFAULT '',
   description    TEXT         NOT NULL,
   priority       ENUM('low','medium','high','critical') NOT NULL DEFAULT 'medium',
+  impact         ENUM('low','medium','high') NULL,
+  urgency        ENUM('low','medium','high') NULL,
+  location       VARCHAR(120)  NULL,
+  justification  VARCHAR(2000) NULL,
   created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -427,9 +451,46 @@ CREATE TABLE IF NOT EXISTS ticket_drafts (
   CONSTRAINT fk_drafts_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Phase 4 (migration 009)
+-- 3. Impact x Urgency -> priority (as in the Figma design)
+CREATE TABLE IF NOT EXISTS priority_matrix (
+  impact     ENUM('low','medium','high') NOT NULL,
+  urgency    ENUM('low','medium','high') NOT NULL,
+  priority   ENUM('low','medium','high','critical') NOT NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (impact, urgency)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO priority_matrix (impact, urgency, priority) VALUES
+  ('high','high','critical'),  ('high','medium','high'),    ('high','low','medium'),
+  ('medium','high','high'),    ('medium','medium','medium'),('medium','low','low'),
+  ('low','high','medium'),     ('low','medium','low'),      ('low','low','low');
+
+-- 4. Days the office is closed (due times skip them). Check each year against the official proclamation;
+--    the IT Manager/Admin can add or remove days under Service levels.
+CREATE TABLE IF NOT EXISTS holidays (
+  holiday_date DATE         NOT NULL,
+  name         VARCHAR(100) NOT NULL,
+  PRIMARY KEY (holiday_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO holidays (holiday_date, name) VALUES
+  ('2026-01-01','New Year''s Day'), ('2026-04-02','Maundy Thursday'), ('2026-04-03','Good Friday'),
+  ('2026-04-04','Black Saturday'), ('2026-04-09','Araw ng Kagitingan'), ('2026-05-01','Labor Day'),
+  ('2026-06-12','Independence Day'), ('2026-08-21','Ninoy Aquino Day'), ('2026-08-31','National Heroes Day'),
+  ('2026-11-01','All Saints'' Day'), ('2026-11-30','Bonifacio Day'), ('2026-12-08','Immaculate Conception'),
+  ('2026-12-24','Christmas Eve'), ('2026-12-25','Christmas Day'), ('2026-12-30','Rizal Day'),
+  ('2026-12-31','Last Day of the Year'),
+  ('2027-01-01','New Year''s Day'), ('2027-03-25','Maundy Thursday'), ('2027-03-26','Good Friday'),
+  ('2027-03-27','Black Saturday'), ('2027-04-09','Araw ng Kagitingan'), ('2027-05-01','Labor Day'),
+  ('2027-06-12','Independence Day'), ('2027-08-21','Ninoy Aquino Day'), ('2027-08-30','National Heroes Day'),
+  ('2027-11-01','All Saints'' Day'), ('2027-11-30','Bonifacio Day'), ('2027-12-08','Immaculate Conception'),
+  ('2027-12-24','Christmas Eve'), ('2027-12-25','Christmas Day'), ('2027-12-30','Rizal Day'),
+  ('2027-12-31','Last Day of the Year');
+
 INSERT IGNORE INTO schema_migrations (version) VALUES
   ('001_initial'), ('002_auth_hardening'), ('003_core_ticketing'), ('004_request_types_approval'), ('005_user_departments'),
-  ('006_password_reset'), ('007_four_teams'), ('008_ticket_drafts');
+  ('006_password_reset'), ('007_four_teams'), ('008_ticket_drafts'), ('009_phase4');
 
 -- The first admin account is created by opening setup.php in the browser
 -- (it hashes the password properly). No passwords are stored in this file.

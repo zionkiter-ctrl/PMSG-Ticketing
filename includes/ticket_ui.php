@@ -10,6 +10,8 @@ function status_badge(string $status, bool $forRequester = false): string
         'new'       => 'badge-info',
         'waiting', 'pending_approval' => 'badge-warn',
         'rejected'  => 'badge-error',
+        'escalated' => 'badge-escalated',
+        'reopened'  => 'badge-reopened',
         'resolved'  => 'badge-ok',
         'closed', 'cancelled' => 'badge-off',
         default     => '',
@@ -106,13 +108,32 @@ function ticket_url(string $reference): string
     return url_with('tickets/view.php', ['ref' => $reference]);
 }
 
-// Due time for lists: "in 3 hours", or a red "Overdue" badge plus how long ago.
+// Due time for lists: "in 3 hours"; a red "Overdue" or amber "Due soon" badge; "Paused" while waiting on the
+// requester (Phase 4: due times count office hours only, see lib/sla.php).
 function due_tag(array $ticket): string
 {
-    if (!in_array($ticket['status'], ACTIVE_STATUSES, true) || !$ticket['due_resolution_at']) {
+    $state = sla_state($ticket);
+    if ($state === null) {
         return '<span class="muted">—</span>';
     }
-    return (is_overdue($ticket) ? '<span class="badge badge-error">Overdue</span> ' : '') . time_tag($ticket['due_resolution_at']);
+    if ($state === 'paused') {
+        return '<span class="badge badge-off" title="The clock is stopped while the requester answers">Paused</span>';
+    }
+    $badge = match ($state) {
+        'overdue' => '<span class="badge badge-error">Overdue</span> ',
+        'at_risk' => '<span class="badge badge-warn">Due soon</span> ',
+        default   => '',
+    };
+    return $badge . time_tag($ticket['due_resolution_at']);
+}
+
+// 1-5 stars as text and shapes, e.g. "★★★★☆ 4 out of 5 · Good" (Phase 4 satisfaction rating).
+function csat_stars(int $rating): string
+{
+    $rating = max(1, min(5, $rating));
+    return '<span class="csat-stars" aria-hidden="true">' . str_repeat('★', $rating) . '<span class="csat-empty">'
+         . str_repeat('★', 5 - $rating) . '</span></span> <span class="csat-text">' . $rating . ' out of 5 · '
+         . e(CSAT_LABELS[$rating]) . '</span>';
 }
 
 // $prefixed: headings start with team and request type ("ITG Access › Hardware"),
@@ -188,6 +209,9 @@ function event_text(array $ev, bool $forRequester): string
                               . e(support_group_label($new, true)) . ' support',
         'approved'         => $who . ' approved this request and sent it to ' . e(support_group_label($new, true)) . ' support',
         'rejected'         => $who . ' did not approve this request',
+        'escalated'        => $who . ' escalated the ticket to <strong>' . e($new) . '</strong> (' . e($old) . ')',
+        'rated'            => $who . ' rated the help ' . (int) $new . ' out of 5',
+        'auto_closed'      => 'The ticket was closed automatically: no reply after it was resolved',
         default            => $who . ' updated the ticket',
     };
 }

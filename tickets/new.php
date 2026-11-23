@@ -13,9 +13,29 @@ require __DIR__ . '/../includes/ticket_ui.php';
 $catalog = request_catalog();
 
 $form = ['support_group' => '', 'request_type' => '', 'category' => 0, 'subcategory' => 0,
-         'subject' => '', 'department_id' => 0, 'priority' => 'medium', 'description' => ''];
+         'subject' => '', 'department_id' => 0, 'priority' => 'medium', 'description' => '',
+         'impact' => '', 'urgency' => '', 'location' => '', 'justification' => ''];
 $error = '';
 $draftsOn = drafts_available();
+// Phase 4 (migration 009): Impact x Urgency instead of choosing the priority, plus Location and Justification.
+$p4 = phase4_ready();
+
+// The Phase 4 answers from $in, cleaned. The priority follows from Impact x Urgency (priority_matrix).
+function read_phase4_fields(array $in): array
+{
+    $impact = (string) ($in['impact'] ?? '');
+    $urgency = (string) ($in['urgency'] ?? '');
+    $f = [
+        'impact'        => in_array($impact, LEVELS, true) ? $impact : '',
+        'urgency'       => in_array($urgency, LEVELS, true) ? $urgency : '',
+        'location'      => mb_substr(clean_line((string) ($in['location'] ?? '')), 0, LOCATION_MAX + 1),
+        'justification' => clean_text((string) ($in['justification'] ?? '')),
+    ];
+    if ($f['impact'] !== '' && $f['urgency'] !== '') {
+        $f['priority'] = priority_from($f['impact'], $f['urgency']);
+    }
+    return $f;
+}
 $draft = null;     // the person's own draft being edited, if any
 
 // Reads the chain from $in (POST or a saved draft) and drops any choice that no longer fits the one above it.
@@ -70,6 +90,9 @@ if ($draft && $_SERVER['REQUEST_METHOD'] !== 'POST') {
         'priority'      => in_array($saved['priority'], TICKET_PRIORITIES, true) ? $saved['priority'] : 'medium',
         'description'   => $saved['description'],
     ];
+    if ($p4) {
+        $form = read_phase4_fields($saved) + $form;
+    }
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -83,6 +106,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'priority'      => (string) ($_POST['priority'] ?? ''),
             'description'   => clean_text((string) ($_POST['description'] ?? '')),
         ];
+        if ($p4) {
+            $form = read_phase4_fields($_POST) + $form;
+            if ($form['impact'] === '' || $form['urgency'] === '') {
+                $form['priority'] = 'medium';   // not used: the check below asks for both answers first
+            }
+        }
         $refreshOnly = (string) ($_POST['step'] ?? '') === 'refresh';
         if ($refreshOnly && !in_array($form['priority'], TICKET_PRIORITIES, true)) {
             $form['priority'] = 'medium';
@@ -107,7 +136,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$refreshOnly) {
             $files = uploaded_files('attachments');
             [$leaf, $error] = resolve_request($form, $catalog);
-            $error = (string) ($error ?? new_ticket_problem($form) ?? '');
+            $error = (string) ($error ?? new_ticket_problem($form, (int) ($leaf['requires_approval'] ?? 0) === 1) ?? '');
             $valid = [];
             if ($error === '') {
                 [$valid, $fileError] = validate_uploads($files);
@@ -155,6 +184,8 @@ $departments = active_departments();
 
 // The catalog for app.js: group → type → categories (id, name, description, children with approval flags).
 $catalogJson = json_encode($catalog, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+$matrixJson = json_encode($p4 ? priority_matrix() : new stdClass(), JSON_THROW_ON_ERROR);
+$locations = array_values(array_filter(array_map('strval', (array) (cfg('locations') ?? []))));
 $groupTypesJson = json_encode(GROUP_REQUEST_TYPES, JSON_THROW_ON_ERROR);
 $askType = $group !== '' && count(GROUP_REQUEST_TYPES[$group]) > 1;   // teams with one type skip this question
 $categoryLabel = $type === 'incident' ? 'Incident category'
@@ -184,7 +215,8 @@ require __DIR__ . '/../includes/header.php';
 <?php endif; ?>
 
 <form method="post" action="<?= e(url('tickets/new.php')) ?>" enctype="multipart/form-data" class="panel form-narrow request-form"
-      data-busy-form data-request-form data-catalog="<?= e($catalogJson) ?>" data-group-types="<?= e($groupTypesJson) ?>">
+      data-busy-form data-request-form data-catalog="<?= e($catalogJson) ?>" data-group-types="<?= e($groupTypesJson) ?>"
+      data-priority-matrix="<?= e($matrixJson) ?>">
   <?= csrf_field() ?>
   <?php if ($draftId > 0): ?><input type="hidden" name="draft_id" value="<?= (int) $draftId ?>"><?php endif; ?>
 
@@ -264,6 +296,39 @@ require __DIR__ . '/../includes/header.php';
       <?php endforeach; ?>
     </select>
 
+    <?php if ($p4): /* Phase 4: two plain questions; the priority follows from the IT Manager/Admin's matrix */ ?>
+      <label for="location">Location <span class="muted">(optional)</span></label>
+      <input id="location" name="location" type="text" maxlength="<?= LOCATION_MAX ?>" value="<?= e($form['location']) ?>"
+             placeholder="e.g. Head office, 3rd floor" aria-describedby="location-hint"<?= $locations ? ' list="location-list"' : '' ?>>
+      <?php if ($locations): ?>
+        <datalist id="location-list"><?php foreach ($locations as $loc): ?><option value="<?= e($loc) ?>"><?php endforeach; ?></datalist>
+      <?php endif; ?>
+      <p class="hint" id="location-hint">Where the problem is, so the team knows where to go.</p>
+
+      <fieldset class="choice-grid choice-grid-3">
+        <legend>How many people are affected?</legend>
+        <?php foreach (IMPACT_CHOICES as $lv => [$title, $help]): ?>
+          <label class="role-option">
+            <input type="radio" name="impact" value="<?= e($lv) ?>" <?= $form['impact'] === $lv ? 'checked' : '' ?> required>
+            <span><strong><?= e($title) ?></strong><small><?= e($help) ?></small></span>
+          </label>
+        <?php endforeach; ?>
+      </fieldset>
+
+      <fieldset class="choice-grid choice-grid-3">
+        <legend>How much does it stop your work?</legend>
+        <?php foreach (URGENCY_CHOICES as $lv => [$title, $help]): ?>
+          <label class="role-option">
+            <input type="radio" name="urgency" value="<?= e($lv) ?>" <?= $form['urgency'] === $lv ? 'checked' : '' ?> required>
+            <span><strong><?= e($title) ?></strong><small><?= e($help) ?></small></span>
+          </label>
+        <?php endforeach; ?>
+      </fieldset>
+      <p class="priority-preview" data-priority-preview <?= ($form['impact'] && $form['urgency']) ? '' : 'hidden' ?>>
+        Priority: <span data-priority-value><?= ($form['impact'] && $form['urgency']) ? priority_badge($form['priority']) : '' ?></span>
+        <span class="hint">Worked out from your two answers. The team can change it if needed.</span>
+      </p>
+    <?php else: ?>
     <fieldset class="choice-grid">
       <legend>How urgent is it?</legend>
       <?php foreach (TICKET_PRIORITIES as $p): ?>
@@ -273,12 +338,22 @@ require __DIR__ . '/../includes/header.php';
         </label>
       <?php endforeach; ?>
     </fieldset>
+    <?php endif; ?>
 
     <label for="description">Description</label>
     <textarea id="description" name="description" rows="8" maxlength="<?= TEXT_MAX ?>" required
               aria-describedby="description-hint"><?= e($form['description']) ?></textarea>
-    <p class="hint" id="description-hint">What happened or what you need, when, what you already tried, and any error message.
-      For requests that need approval, say why you need it.</p>
+    <p class="hint" id="description-hint">What happened or what you need, when, what you already tried, and any error message.<?php if (!$p4): ?>
+      For requests that need approval, say why you need it.<?php endif; ?></p>
+
+    <?php if ($p4): /* Only for requests that need approval (app.js shows it together with the approval note) */ ?>
+      <div data-justification <?= $leafApproval ? '' : 'hidden' ?>>
+        <label for="justification">Business justification</label>
+        <textarea id="justification" name="justification" rows="3" maxlength="<?= JUSTIFICATION_MAX ?>"
+                  aria-describedby="justification-hint"<?= $leafApproval ? ' required' : '' ?>><?= e($form['justification']) ?></textarea>
+        <p class="hint" id="justification-hint">Why you need this, for the IT Manager/Admin who approves it.</p>
+      </div>
+    <?php endif; ?>
 
     <?= file_field() ?>
 

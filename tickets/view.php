@@ -23,6 +23,8 @@ $staff = is_staff($me);
 $supportName = $ticket['support_group'] ? $ticket['support_group'] . ' support' : 'the support team';
 
 $error = '';
+$p4 = phase4_ready();          // Phase 4 (migration 009): rating, escalation, office-hours SLA
+$openBox = '';                 // a folded form to show open again after a mistake ('confirm-fixed', 'escalate')
 $replyBody = '';
 $replyInternal = false;
 $approvalComment = '';
@@ -96,8 +98,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
 
             case 'confirm_fixed':
-                $error = (string) confirm_fixed($me, $ticket);
+                $rating = isset($_POST['rating']) ? (int) $_POST['rating'] : null;
+                $error = (string) confirm_fixed($me, $ticket, $rating, clean_text((string) ($_POST['csat_comment'] ?? '')));
+                $openBox = 'confirm-fixed';
                 $done = "Thank you for confirming. Ticket {$ref} is now closed.";
+                break;
+
+            case 'escalate':
+                $error = (string) escalate_ticket($me, $ticket, (string) ($_POST['level'] ?? ''), (int) ($_POST['responsible'] ?? 0),
+                    clean_text((string) ($_POST['reason'] ?? '')), (string) ($_POST['target'] ?? ''));
+                $done = "Ticket {$ref} was escalated. The responsible person and the IT Manager/Admin were told.";
+                $openBox = 'escalate';
                 break;
 
             case 'cancel':
@@ -130,6 +141,12 @@ $transitions = array_values(array_filter(STAFF_TRANSITIONS[$ticket['status']] ??
 $category = category_display($ticket['category_name'], $ticket['parent_category_name']);
 $assignedToMe = (int) ($ticket['assignee_id'] ?? 0) === (int) $me['id'];
 $canApprove = can_approve_ticket($me, $ticket);
+$escalatedName = '';
+if (!empty($ticket['escalated_to'])) {
+    $st = db()->prepare('SELECT full_name FROM users WHERE id = ?');
+    $st->execute([(int) $ticket['escalated_to']]);
+    $escalatedName = (string) $st->fetchColumn();
+}
 $asApprover = !$forRequester && ($me['role'] === 'it_manager' || $canApprove);   // came here to approve
 
 $page_title = $ref;
@@ -168,15 +185,46 @@ require __DIR__ . '/../includes/header.php';
       If everything works again, confirm it to close the ticket.
     </div>
     <div class="resolve-actions">
+      <?php if ($p4): ?>
+        <a href="#confirm-fixed" class="btn" data-open-details="confirm-fixed">Yes, it's fixed</a>
+      <?php else: ?>
       <form method="post" action="<?= e(url($self)) ?>" data-busy-form
             data-confirm="Close ticket <?= e($ref) ?>? After this you can't reply to it or reopen it.">
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="confirm_fixed">
         <button type="submit" class="btn" data-busy-label="Closing…">Yes, it's fixed</button>
       </form>
+      <?php endif; ?>
       <a href="#reopen" class="btn btn-quiet" data-open-details="reopen">Still a problem?</a>
     </div>
   </div>
+  <?php if ($p4): /* Figma "Confirm resolution": rate the help, then the ticket closes */ ?>
+    <details class="panel confirm-box" id="confirm-fixed"<?= $openBox === 'confirm-fixed' ? ' open' : '' ?>>
+      <summary><h2 class="inline-heading">Yes, it's fixed: rate the help and close the ticket</h2></summary>
+      <form method="post" action="<?= e(url($self)) ?>" data-busy-form
+            data-confirm="Close ticket <?= e($ref) ?>? After this you can't reply to it or reopen it.">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="confirm_fixed">
+        <fieldset class="stars">
+          <legend>How happy are you with the help from <?= e($supportName) ?>?</legend>
+          <div class="stars-row">
+            <?php for ($r = 5; $r >= 1; $r--): ?>
+              <input type="radio" id="csat-<?= $r ?>" name="rating" value="<?= $r ?>" required
+                     <?= (int) ($_POST['rating'] ?? 0) === $r ? 'checked' : '' ?>>
+              <label for="csat-<?= $r ?>" title="<?= e(CSAT_LABELS[$r]) ?>"><span aria-hidden="true">★</span><span
+                     class="visually-hidden"><?= $r ?> out of 5: <?= e(CSAT_LABELS[$r]) ?></span></label>
+            <?php endfor; ?>
+          </div>
+          <p class="hint">1 star = very poor, 5 stars = excellent.</p>
+        </fieldset>
+        <label for="csat_comment">Anything to add? <span class="muted">(optional)</span></label>
+        <textarea id="csat_comment" name="csat_comment" rows="3" maxlength="1000"><?= e(clean_text((string) ($_POST['csat_comment'] ?? ''))) ?></textarea>
+        <p class="form-actions"><button type="submit" class="btn" data-busy-label="Closing…"><?= icon('check', 16) ?> Confirm and close</button></p>
+      </form>
+    </details>
+  <?php endif; ?>
+<?php elseif ($forRequester && $ticket['status'] === 'escalated'): ?>
+  <div class="notice notice-info" role="status">Your ticket was passed to a specialist for more help. You can still reply below.</div>
 <?php elseif (in_array($ticket['status'], FINAL_STATUSES, true)): ?>
   <div class="notice notice-info" role="status">This ticket is <?= e(strtolower(status_label($ticket['status']))) ?> and can no longer be changed.
     <a href="<?= e(url('tickets/new.php')) ?>">Raise a new ticket</a> if you need more help.</div>
@@ -191,6 +239,9 @@ require __DIR__ . '/../includes/header.php';
           <span><strong><?= e($ticket['requester_name']) ?></strong> <span class="muted small">· <?= time_tag($ticket['created_at']) ?></span></span>
         </div>
         <div class="comment-body"><?= nl2br(e($ticket['description'])) ?></div>
+        <?php if (!empty($ticket['justification'])): ?>
+          <div class="justification"><strong>Business justification</strong><p><?= nl2br(e($ticket['justification'])) ?></p></div>
+        <?php endif; ?>
         <?= attachment_list($attachments[0] ?? []) ?>
       </li>
       <?php foreach ($timeline as $item): $row = $item['row']; ?>
@@ -243,7 +294,7 @@ require __DIR__ . '/../includes/header.php';
       </form>
     <?php elseif (can_reopen_ticket($me, $ticket)): ?>
       <?php /* Folded until "Still a problem?" is clicked; stays open after a failed reopen so the text is not hidden. */ ?>
-      <details class="panel reply-form reopen-box" id="reopen"<?= $error !== '' ? ' open' : '' ?>>
+      <details class="panel reply-form reopen-box" id="reopen"<?= $error !== '' && $openBox === '' ? ' open' : '' ?>>
         <summary><h2 class="inline-heading">Still a problem? Reopen this ticket</h2></summary>
         <form method="post" action="<?= e(url($self)) ?>" enctype="multipart/form-data" data-busy-form>
           <?= csrf_field() ?>
@@ -292,6 +343,11 @@ require __DIR__ . '/../includes/header.php';
           <?php if ($ticket['approval_decided_at']): ?>
             <br><span class="muted small"><?= e($ticket['approver_name'] ?? '') ?> · <?= e(fmt_datetime($ticket['approval_decided_at'])) ?></span>
           <?php endif; ?></dd>
+        <?php if (!empty($ticket['impact'])): ?>
+          <dt>Impact</dt><dd><?= e(IMPACT_CHOICES[$ticket['impact']][0] ?? level_label($ticket['impact'])) ?></dd>
+          <dt>Urgency</dt><dd><?= e(URGENCY_CHOICES[$ticket['urgency']][0] ?? level_label($ticket['urgency'])) ?></dd>
+        <?php endif; ?>
+        <?php if (!empty($ticket['location'])): ?><dt>Location</dt><dd><?= e($ticket['location']) ?></dd><?php endif; ?>
         <dt>Department</dt><dd><?= e($ticket['department_name'] ?? 'Not specified') ?></dd>
         <dt>Requester</dt><dd><?= e($ticket['requester_name']) ?><br><span class="muted small"><?= e($ticket['requester_email']) ?></span></dd>
         <dt>Assigned to</dt><dd><?= $ticket['assignee_name'] ? e($ticket['assignee_name']) : '<span class="muted">Not assigned yet</span>' ?></dd>
@@ -305,6 +361,17 @@ require __DIR__ . '/../includes/header.php';
         <?php endif; ?>
         <?php if ($ticket['resolved_at']): ?><dt>Resolved</dt><dd><?= e(fmt_datetime($ticket['resolved_at'])) ?></dd><?php endif; ?>
         <?php if ($ticket['closed_at']): ?><dt><?= e(status_label($ticket['status'])) ?></dt><dd><?= e(fmt_datetime($ticket['closed_at'])) ?></dd><?php endif; ?>
+        <?php if (!empty($ticket['escalation_level'])): ?>
+          <dt>Escalated to</dt>
+          <dd><?= e($escalatedName) ?><br><span class="muted small"><?= e(escalation_level_label($ticket['escalation_level'])) ?>
+            <?= $ticket['escalation_target'] ? ' · target ' . e(date('M j, Y', (int) strtotime((string) $ticket['escalation_target']))) : '' ?></span>
+            <?php if ($staff && $ticket['escalation_reason']): ?><br><span class="small"><?= e($ticket['escalation_reason']) ?></span><?php endif; ?></dd>
+        <?php endif; ?>
+        <?php if (!empty($ticket['csat_rating'])): ?>
+          <dt>Rating</dt>
+          <dd><?= csat_stars((int) $ticket['csat_rating']) ?>
+            <?php if ($ticket['csat_comment']): ?><br><span class="small">“<?= e($ticket['csat_comment']) ?>”</span><?php endif; ?></dd>
+        <?php endif; ?>
       </dl>
     </section>
 
@@ -378,6 +445,36 @@ require __DIR__ . '/../includes/header.php';
             <button type="submit" class="btn btn-quiet">Save</button>
           </div>
         </form>
+
+        <?php if (can_escalate_ticket($me, $ticket)): ?>
+          <details class="escalate-box"<?= $openBox === 'escalate' ? ' open' : '' ?>>
+            <summary><?= icon('arrow-up', 15) ?> Escalate ticket</summary>
+            <form method="post" action="<?= e(url($self)) ?>" data-busy-form>
+              <?= csrf_field() ?>
+              <input type="hidden" name="action" value="escalate">
+              <label for="esc-level">Escalation level</label>
+              <select id="esc-level" name="level" required>
+                <?php foreach (ESCALATION_LEVELS as $lv => $lvLabel): ?>
+                  <option value="<?= e($lv) ?>" <?= ($_POST['level'] ?? '') === $lv ? 'selected' : '' ?>><?= e($lvLabel) ?></option>
+                <?php endforeach; ?>
+              </select>
+              <label for="esc-person">Responsible person</label>
+              <select id="esc-person" name="responsible" required>
+                <option value="">Choose…</option>
+                <?php foreach ($staffList as $s): ?>
+                  <option value="<?= (int) $s['id'] ?>" <?= (int) ($_POST['responsible'] ?? 0) === (int) $s['id'] ? 'selected' : '' ?>><?= e($s['full_name']) ?><?= $s['role'] === 'admin' ? ' (IT Manager/Admin)' : '' ?></option>
+                <?php endforeach; ?>
+              </select>
+              <label for="esc-reason">Why, and what was tried</label>
+              <textarea id="esc-reason" name="reason" rows="3" maxlength="1000" minlength="10" required><?= e(clean_text((string) ($_POST['reason'] ?? ''))) ?></textarea>
+              <label for="esc-target">Resolution target date</label>
+              <input id="esc-target" name="target" type="date" required min="<?= e(date('Y-m-d')) ?>"
+                     value="<?= e((string) ($_POST['target'] ?? date('Y-m-d', strtotime('+1 day')))) ?>">
+              <p class="hint">Internal: the requester only sees that specialists are on it.</p>
+              <p class="form-actions"><button type="submit" class="btn btn-quiet" data-busy-label="Escalating…">Escalate</button></p>
+            </form>
+          </details>
+        <?php endif; ?>
 
         <?php if ($ticket['status'] === 'resolved'): ?>
           <form method="post" action="<?= e(url($self)) ?>" class="danger-zone"
