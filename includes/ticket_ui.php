@@ -36,6 +36,16 @@ function routing_badge(array $ticket): string
          . '<span class="small">' . e(request_type_label($ticket['request_type'] ?? null)) . '</span>';
 }
 
+// The ticket's support team in that team's own colour (ITG blue, CCG teal, TSG purple, IMS orange).
+function team_badge(?string $group): string
+{
+    if ($group === null || !isset(SUPPORT_GROUPS[$group])) {
+        return '<span class="badge badge-off">' . e(support_group_label($group, true)) . '</span>';
+    }
+    return '<span class="badge badge-team badge-team-' . e(strtolower($group)) . '" title="' . e(SUPPORT_GROUPS[$group]) . '">'
+         . e($group) . '</span>';
+}
+
 function approval_badge(string $status): string
 {
     $class = match ($status) {

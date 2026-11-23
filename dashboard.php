@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/includes/bootstrap.php';
 $me = require_login();
-require_once __DIR__ . '/lib/tickets.php';
+require_once __DIR__ . '/includes/ticket_ui.php';
 
 $intro = [
     'employee' => 'Send a request or report a problem to ITG, CCG, TSG or IMS, then follow it here until it is resolved.',
@@ -18,6 +18,10 @@ $staff = is_staff($me);
 $counts = dashboard_counts($me);
 $mine = my_ticket_counts($me);
 $approvals = is_approver($me) ? approval_counts($me) : null;
+// Employee view: five cards and the latest tickets (staff dashboards are unchanged).
+$isEmployee = !$staff && $approvals === null;
+$emp    = $isEmployee ? employee_dashboard_counts($me) : [];
+$recent = $isEmployee ? recent_own_tickets($me, 5) : [];
 
 $page_title = 'Home';
 $nav = 'home';
@@ -32,14 +36,19 @@ require __DIR__ . '/includes/header.php';
 </div>
 
 <?php
-// One stat card as in Figma: icon, number, label. $tone: '' (team colour), ok, warn, bad. Alert = highlighted.
-$stat = static function (string $href, int $num, string $label, string $ico, string $tone = '', bool $alert = false): string {
+// One stat card as in Figma: icon, number, label, optional detail line.
+// $tone: '' (team colour), info, progress, ok, warn, bad. Alert = highlighted.
+$stat = static function (string $href, int $num, string $label, string $ico, string $tone = '', bool $alert = false,
+                         string $detail = ''): string {
     return '<a class="stat stat-link' . ($alert ? ' stat-alert' : '') . '" href="' . e($href) . '">'
          . '<span class="stat-icon' . ($tone ? ' stat-icon-' . $tone : '') . '">' . icon($ico, 20) . '</span>'
-         . '<span class="stat-text"><span class="stat-num">' . $num . '</span><span class="stat-label">' . e($label) . '</span></span></a>';
+         . '<span class="stat-text"><span class="stat-num">' . $num . '</span><span class="stat-label">' . e($label) . '</span>'
+         . ($detail !== '' ? '<span class="stat-detail">' . e($detail) . '</span>' : '')
+         . '</span></a>';
 };
+$plural = static fn (int $n, string $word): string => $n . ' ' . $word . ($n === 1 ? '' : 's');
 ?>
-<div class="stats">
+<div class="stats<?= $isEmployee ? ' stats-5' : '' ?>">
 <?php if ($staff): ?>
   <?php if ($approvals !== null): ?>
     <?= $stat(url('tickets/approvals.php'), $approvals['pending'], 'Waiting for approval', 'clipboard-check', 'warn', $approvals['pending'] > 0) ?>
@@ -53,12 +62,44 @@ $stat = static function (string $href, int $num, string $label, string $ico, str
   <?= $stat(url_with('tickets/approvals.php', ['show' => 'all']), $approvals['decided_today'], 'Decided by you today', 'check-circle', 'ok') ?>
   <?= $stat(url_with('tickets/mine.php', ['show' => 'active']), $mine['in_hand'] + $mine['waiting'], 'My active tickets', 'ticket') ?>
 <?php else: ?>
-  <?= $stat(url_with('tickets/mine.php', ['show' => 'active']), $counts['in_hand'], 'With the support teams', 'activity') ?>
-  <?= $stat(url_with('tickets/mine.php', ['show' => 'waiting']), $counts['waiting'], 'Waiting on you', 'clock', 'warn', $counts['waiting'] > 0) ?>
-  <?= $stat(url_with('tickets/mine.php', ['show' => 'resolved']), $counts['resolved'], 'Resolved', 'check-circle', 'ok') ?>
-  <?= $stat(url_with('tickets/mine.php', ['show' => 'all']), $counts['total'], 'All my tickets', 'ticket') ?>
+  <?= $stat(url_with('tickets/mine.php', ['show' => 'all']), $emp['total'], 'Total', 'ticket', '', false,
+            $plural($emp['active'], 'active ticket')) ?>
+  <?= $stat(url_with('tickets/mine.php', ['show' => 'active']), $emp['open'], 'Open', 'inbox', 'info', false,
+            $emp['pending_approval'] > 0 ? $emp['pending_approval'] . ' waiting for approval' : 'Not started yet') ?>
+  <?= $stat(url_with('tickets/mine.php', ['show' => 'active']), $emp['in_progress'], 'In progress', 'activity', 'progress', false,
+            'Being worked on') ?>
+  <?= $stat(url_with('tickets/mine.php', ['show' => 'waiting']), $emp['waiting'], 'Waiting on you', 'clock', 'warn', $emp['waiting'] > 0,
+            'Needs your reply') ?>
+  <?= $stat(url_with('tickets/mine.php', ['show' => 'resolved']), $emp['resolved'] + $emp['closed'], 'Resolved', 'check-circle', 'ok', false,
+            $emp['closed'] . ' closed') ?>
 <?php endif; ?>
 </div>
+
+<?php if ($isEmployee): ?>
+<section class="panel recent-panel" aria-labelledby="recent-title">
+  <div class="panel-head">
+    <h2 id="recent-title">My recent tickets</h2>
+    <a class="panel-link" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>">View all<?= icon('chevron-right', 15) ?></a>
+  </div>
+  <?php if (!$recent): ?>
+    <p class="recent-empty">No tickets yet. <a href="<?= e(url('tickets/new.php')) ?>">Create a ticket →</a></p>
+  <?php else: ?>
+    <ul class="recent-list">
+      <?php foreach ($recent as $t): ?>
+        <li>
+          <a class="recent-row" href="<?= e(ticket_url($t['reference'])) ?>">
+            <span class="recent-ref ref"><?= e($t['reference']) ?></span>
+            <span class="recent-subject"><?= e($t['subject']) ?></span>
+            <span class="recent-team"><?= team_badge($t['support_group']) ?></span>
+            <span class="recent-status"><?= status_badge($t['status'], true) ?></span>
+            <span class="recent-time small muted"><span class="visually-hidden">Last update </span><?= time_tag($t['updated_at']) ?></span>
+          </a>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+  <?php endif; ?>
+</section>
+<?php endif; ?>
 
 <div class="tiles">
   <?php if ($approvals !== null): ?>

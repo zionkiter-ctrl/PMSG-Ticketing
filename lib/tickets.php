@@ -979,6 +979,42 @@ function dashboard_counts(array $user): array
     return array_map('intval', $st->fetch() ?: []);
 }
 
+// Employee dashboard cards, one query over the person's own tickets.
+// Open = not started yet (incl. waiting for approval); Resolved card = resolved + closed.
+// Cancelled and "not approved" tickets only count in the total (and in 'closed_all' for the status chart).
+function employee_dashboard_counts(array $user): array
+{
+    $st = db()->prepare(
+        "SELECT COUNT(*)                                                         AS total,
+                COALESCE(SUM(status IN ('pending_approval','new','open')), 0)    AS open,
+                COALESCE(SUM(status = 'pending_approval'), 0)                    AS pending_approval,
+                COALESCE(SUM(status = 'in_progress'), 0)                         AS in_progress,
+                COALESCE(SUM(status = 'waiting'), 0)                             AS waiting,
+                COALESCE(SUM(status = 'resolved'), 0)                            AS resolved,
+                COALESCE(SUM(status = 'closed'), 0)                              AS closed,
+                COALESCE(SUM(status IN ('cancelled','rejected')), 0)             AS cancelled
+         FROM tickets WHERE requester_id = ?"
+    );
+    $st->execute([(int) $user['id']]);
+    $c = array_map('intval', $st->fetch() ?: []);
+    $c['active'] = $c['open'] + $c['in_progress'] + $c['waiting'];
+    return $c;
+}
+
+// The person's most recently updated tickets (dashboard list). Own tickets only.
+function recent_own_tickets(array $user, int $limit = 5): array
+{
+    $limit = max(1, min(20, $limit));
+    $st = db()->prepare(
+        "SELECT reference, subject, status, support_group, updated_at
+         FROM tickets WHERE requester_id = ?
+         ORDER BY updated_at DESC, id DESC
+         LIMIT {$limit}"
+    );
+    $st->execute([(int) $user['id']]);
+    return $st->fetchAll();
+}
+
 // Requester's own counts, used by staff dashboards too (staff can raise tickets).
 function my_ticket_counts(array $user): array
 {

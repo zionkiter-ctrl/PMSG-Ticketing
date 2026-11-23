@@ -1,5 +1,20 @@
 # Changelog
 
+## Employee dashboard, phase 1 (2026-11-23)
+
+No database changes. Staff and admin dashboards are unchanged.
+
+### Changed
+- Five stat cards: Total · Open · In progress · Waiting on you · Resolved, each with a short detail line
+  ("22 active tickets", "1 waiting for approval", "2 closed"); same height, labels on one line.
+
+### Fixed
+- "Resolved" showed 0 when tickets were closed: it now counts resolved and closed tickets.
+
+### Added
+- "My recent tickets": the 5 most recently updated tickets with reference, subject, team badge in the team's own
+  colour, status and last update; each row opens the ticket. Team colour tokens (light and dark) in style.css.
+
 ## Sign-in page polish (2026-11-23)
 
 No database changes.
