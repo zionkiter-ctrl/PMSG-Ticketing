@@ -6,6 +6,7 @@ declare(strict_types=1);
 // Functions that change a ticket return null on success or a message for the user.
 
 require_once __DIR__ . '/uploads.php';
+require_once __DIR__ . '/notifications.php';
 
 const TICKET_STATUSES   = ['pending_approval', 'new', 'open', 'in_progress', 'waiting', 'resolved', 'closed', 'cancelled', 'rejected'];
 const WORK_STATUSES     = ['new', 'open', 'in_progress', 'waiting', 'resolved', 'closed', 'cancelled'];  // what support teams handle
@@ -546,6 +547,9 @@ function create_ticket(array $user, array $form, array $leaf, array $files): str
             add_event($id, null, 'approval_requested', null, (string) $leaf['support_group']);
         }
         store_uploads($files, $id, null, (int) $user['id'], $moved);
+        notify_ticket_created(['id' => $id, 'subject' => $form['subject'], 'requester_id' => (int) $user['id'],
+                               'support_group' => $leaf['support_group'], 'assignee_id' => null],
+                              $needsApproval, (string) $user['full_name']);
         audit('ticket_created', null, $reference . ' (' . $leaf['request_type'] . ', ' . $leaf['support_group'] . ', '
             . $form['priority'] . ($needsApproval ? ', needs approval' : '') . ')');
         return null;
@@ -587,6 +591,7 @@ function decide_approval(array $actor, array $ticket, bool $approve, string $com
         }
         add_event((int) $ticket['id'], (int) $actor['id'], $approve ? 'approved' : 'rejected', null, (string) $ticket['support_group']);
         add_event((int) $ticket['id'], (int) $actor['id'], 'status_changed', 'pending_approval', $approve ? 'new' : 'rejected');
+        notify_approval_decided($ticket, $approve, $comment, $actor);
         audit($approve ? 'ticket_approved' : 'ticket_rejected', (int) $ticket['requester_id'], (string) $ticket['reference']);
         return null;
     });
@@ -613,6 +618,7 @@ function write_status(array $ticket, string $to, int $actorId, ?int $assigneeId)
     }
     add_event((int) $ticket['id'], $actorId, 'status_changed', $from, $to);
     audit('ticket_status', null, "{$ticket['reference']}: {$from} -> {$to}", $actorId);
+    notify_status_changed($ticket, $from, $to, $actorId, $assigneeId);
     return true;
 }
 
@@ -634,6 +640,7 @@ function change_status(array $actor, array $ticket, string $to): ?string
         if ($ticket['assignee_id'] === null) {
             add_event((int) $ticket['id'], (int) $actor['id'], 'assigned', null, $actor['full_name']);
             audit('ticket_assigned', (int) $actor['id'], "{$ticket['reference']}: nobody -> {$actor['full_name']}");
+            notify_assigned($ticket, (int) $actor['id'], (string) $actor['full_name'], (int) $actor['id']);
         }
         return null;
     });
@@ -677,6 +684,9 @@ function assign_ticket(array $actor, array $ticket, ?int $assigneeId): ?string
         $newName = $assignee['full_name'] ?? null;
         add_event((int) $ticket['id'], (int) $actor['id'], 'assigned', $oldName, $newName);
         audit('ticket_assigned', $assigneeId, $ticket['reference'] . ': ' . ($oldName ?? 'nobody') . ' -> ' . ($newName ?? 'nobody'));
+        if ($assigneeId !== null) {
+            notify_assigned($ticket, $assigneeId, (string) $newName, (int) $actor['id']);
+        }
         if ($to !== $from) {
             add_event((int) $ticket['id'], (int) $actor['id'], 'status_changed', $from, $to);
             audit('ticket_status', null, "{$ticket['reference']}: {$from} -> {$to}");
@@ -710,6 +720,7 @@ function change_priority(array $actor, array $ticket, string $priority): ?string
             return TICKET_CONFLICT;
         }
         add_event((int) $ticket['id'], (int) $actor['id'], 'priority_changed', $ticket['priority'], $priority);
+        notify_priority_changed($ticket, $priority, $actor);
         return null;
     });
 }
@@ -775,6 +786,7 @@ function add_reply(array $author, array $ticket, string $body, bool $internal, a
     }
     return ticket_transaction(function (array &$moved) use ($author, $ticket, $body, $internal, $files, $setStatus): ?string {
         insert_comment($author, $ticket, $body, $internal, $files, $moved);
+        notify_reply($ticket, $author, $internal, $setStatus);
         $actorId = (int) $author['id'];
         if ($setStatus !== '') {
             $assignee = $ticket['assignee_id'] !== null ? (int) $ticket['assignee_id'] : $actorId;
@@ -784,6 +796,7 @@ function add_reply(array $author, array $ticket, string $body, bool $internal, a
             if ($ticket['assignee_id'] === null) {
                 add_event((int) $ticket['id'], $actorId, 'assigned', null, $author['full_name']);
                 audit('ticket_assigned', $actorId, "{$ticket['reference']}: nobody -> {$author['full_name']}");
+                notify_assigned($ticket, $actorId, (string) $author['full_name'], $actorId);
             }
         } elseif ($ticket['status'] === 'waiting' && is_requester($author, $ticket)) {
             // The requester answered: hand the ticket back to IT. If someone already moved it, keep their change.

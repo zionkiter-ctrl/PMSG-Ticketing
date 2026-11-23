@@ -1,5 +1,21 @@
 # Changelog
 
+## Phase 3 (a): notifications are recorded at each event (2026-11-23)
+
+No database changes (uses the `notifications` table from migration 007). Nothing is shown yet: the bell,
+notifications page, pop-ups, emails and dashboard panel follow in steps (b)–(f).
+
+### Added
+- `lib/notifications.php`: who is told about what (PLAN.md §6 Phase 3 table) and the message text.
+  Called from the ticket functions in `lib/tickets.php` inside their transaction, so a failed change leaves no
+  notification behind.
+- Events: submitted, needs approval, approved / not approved, assigned (also when an agent picks up a ticket),
+  agent reply, asks for info, employee reply (assigned agent, or the team while unassigned), priority changed,
+  resolved, reopened, "Yes, it's fixed", closed.
+- Rules: nobody is notified about their own action (except the "ticket submitted" confirmation); inactive accounts
+  and internal notes notify nobody; "the team" = that team's agents plus all-team agents (admins only where the
+  PLAN table says so).
+
 ## "Yes, it's fixed" on resolved tickets (2026-11-23)
 
 No database changes.
