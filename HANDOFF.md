@@ -1,81 +1,109 @@
-# Handoff — PMSG Ticketing (state at 2026-11-23)
+# Handoff — PMSG Ticketing (state at end of 2026-11-23)
 
-Read this first, then PLAN.md (§6 phases, §8 open items), RULES.md and the top of CHANGELOG.md.
+Read this first, then PLAN.md (§6 phases, §8 open items), RULES.md, the top of CHANGELOG.md and **UI-REVIEW.md**.
 
 ## 1. Where we are
 
 | Done | Commit |
 | --- | --- |
 | Phases 0–2 (auth, users, core ticketing) | `ea9129a` |
-| Sign-in redesign from Figma, request types + approval, departments + colours, password reset by emailed code, email queue, Test mailbox | `f9975bb` |
-| 4 support teams (ITG, CCG, TSG, IMS), IT Manager/Admin merged role, Figma reset flow, fixes | `7d04c4e` |
-| Polish: "support team" wording, PLAN.md updated | `7b5a27a` |
-| **Step C: Figma app layout** (sidebar per role, top bar, fonts, stat cards) | `8a56381` |
+| Sign-in redesign, request types + approval, departments, password reset by emailed code, email queue, Test mailbox | `f9975bb` |
+| 4 support teams (ITG, CCG, TSG, IMS), IT Manager/Admin merged role | `7d04c4e` |
+| Step C: Figma app layout (sidebar per role, top bar, fonts, stat cards) | `8a56381` |
+| **This session (UI round, Phase 3 paused):** | |
+| Sign-in page polish (always light, field errors, busy spinner, compact messages) | `f704db4` |
+| Light/dark **switch** in the profile menu (pill toggle, cookie `pmsg_theme`, no flash) | `5bc7102` |
+| Sidebar **icon rail**: opens on hover/focus, pushes the page, 📌 pin (cookie `pmsg_sidebar_pin`) | `02c3321` |
+| Employee dashboard: 6 stat cards, recent tickets, status ring chart, quick-access cards, "Needs your attention" | `ed3dc2e` … `35535df` |
+| **Saved drafts** (migration **008** `ticket_drafts`; Save as draft, My Tickets → Drafts, dashboard card) | `9ab11c6` |
+| FAQs page (`help.php`, sidebar "FAQs"), **Back** buttons, phone search icon | `35535df`, `d96138f` |
+| List meta line with team badges, compact phone cards, staff dashboards in the new style | `ba5f5a3` |
+| "Needs your attention" for staff too, always shown ("You're all caught up") | `5179416` |
+| UI/UX review list saved for later | `18997b1` (UI-REVIEW.md) |
 
-Live database (`ticketing`, XAMPP MariaDB) has migrations **001–007** applied. Working tree clean after the handoff commit.
+Live database (`ticketing`, XAMPP MariaDB) has migrations **001–008** applied (008 run by the user on 2026-11-23).
+Working tree clean after this handoff commit.
 
-**Next: Phase 3 — notifications** (bell with unread count, notifications page, pop-ups, emails through the queue).
-The `notifications` table already exists (migration 007). Email sending (`lib/mailer.php`, `email_queue`,
-`cron/send_email.php`, test mode + `admin/mailbox.php`) is already built.
+## 2. What is next (the user decides — ask first)
 
-## 2. How the user wants to work (important)
+The user said: **add features now, polish the UI later** from UI-REVIEW.md. Candidate features, none started:
 
-- **One step at a time.** Before each step: compare with the matching **Figma** screens in `Design/`
-  (`figma-export/src/*.tsx`, `screens/*.png`), list differences, **stop and wait for OK**.
-- **Database changes: tell the user first.** The user runs SQL themselves in phpMyAdmin (paste the migration file).
-  Remind them to **back up first** (Export → Quick → SQL → Go). Running SQL on the live DB from the agent is blocked.
-- After each step: tell the user **what to test**, in short numbered steps. Keep reports short, use tables.
-- Commit a **save point** after each tested step (Git name is set). Never commit `config.php`, `vendor/`, `database/backups/`.
-- Plain language; the user is not deeply technical.
+1. **Phase 3 – notifications**: bell with unread count, notifications page, pop-up messages, emails through the
+   queue. `notifications` table exists (migration 007); mailer, `email_queue`, `cron/send_email.php`, test mode and
+   `admin/mailbox.php` exist. The Figma comparison table was given at the start of this session but **never
+   approved** — redo it briefly (Figma: `Design/figma-export/src/shell.tsx` Topbar bell, `src/pages/Common.tsx`
+   NotificationsPage, `src/store.tsx`, `screens/notification.png`) and get an OK. Recipients: PLAN.md §6 Phase 3.
+2. **"Yes, it's fixed"** on resolved tickets (UI-REVIEW E2): the dashboard already asks employees for a
+   "completion confirmation", but the ticket page only offers Reopen.
+3. Phase 4: business-hours SLA, reports, requester feedback, the clean-up job (also: delete drafts > 30 days).
 
-## 3. Decisions already made
+## 3. How the user wants to work (important)
+
+- **One step at a time.** Before each step: compare with Figma (or the user's screenshot), say exactly what you
+  will do, list questions with a recommendation, **stop and wait for OK**. The user often sends screenshots as the
+  design basis — follow them closely.
+- **Ask before** changing other pages or the shared layout; never make design changes on your own assumptions.
+- **Database changes: tell the user first.** Write `database/migrations/NNN_name.sql` (additive, safe twice, also
+  update `schema.sql`). The user runs it in phpMyAdmin (Import tab or paste) after **backing up**
+  (Export → Quick → SQL → Go). The agent must not run SQL on the live DB. Code that needs a new table must stay
+  hidden until the migration has run (see `drafts_available()`), because XAMPP serves the working folder live.
+- After each step: short report with tables, screenshots paths, and **what to test** in numbered steps.
+- Commit a **save point** when the user says OK (add a CHANGELOG entry). Never commit `config.php`, `vendor/`,
+  `database/backups/`. Plain language; the user is not deeply technical.
+
+## 4. Decisions already made
 
 - Roles: **Employee**, **Agent** (team ITG/CCG/TSG/IMS or all), **IT Manager/Admin** (`admin`; approves requests,
-  nobody approves their own). Figma's per-department "People Manager" is NOT used.
-- Every employee belongs to a department (ITG, CCG, TSG, IMS); colours: blue, teal, purple, orange; admin navy.
-- Sign in with email + password only; role decides the landing page (`home_for()`).
-- Password reset: 6-digit code by email (15 min, 5 tries, 3/hour per email, 10/hour per IP).
-- No SMTP yet → **test mode**: emails saved to `<storage_path>\mail`, admins read them in **Test mailbox**.
-- Notification recipients (approved table): PLAN.md §6 Phase 3.
-- Phase 4 workflow (decided, not built): Impact × Urgency priority; Location + Justification fields;
-  Escalated + Reopened statuses; auto-assignment with acceptance **kept as built** (claim/assign) for now.
-- Office hours Mon–Fri 08:00–17:00 Asia/Manila; retention defaults in `config.php` (`retention`), clean-up job in Phase 4.
-- TSG/IMS categories are a **draft** (migration 007) until their heads confirm.
+  nobody approves their own). Figma's "People Manager" is NOT used.
+- Every employee has a department (ITG, CCG, TSG, IMS → blue, teal, purple, orange); admin navy.
+- Sign-in pages are **always light**. Signed-in pages follow the light/dark switch (default: the device setting).
+- Desktop sidebar = 72 px icon rail by default; pin keeps it open. ≤ 1024 px: slide-in drawer.
+- Drafts: separate table, no PMSG number, never seen by staff, attachments not kept, max 50 per person.
+- Status chart and team badges use their own colour tokens (`--chart-*`, `--team-*`), light and dark.
+- No SMTP yet → test mode; Phase 4 workflow items (Impact × Urgency, Location/Justification, Escalated/Reopened)
+  decided but not built. TSG/IMS categories are a draft until their heads confirm.
 
-## 4. Code map (what matters for Phase 3)
+## 5. Code map
 
 | File | Notes |
 | --- | --- |
-| `includes/header.php` | Figma shell. **All its variables are prefixed `$nav…`** (it runs in the page scope; a clash broke pages once). Menu per role in `$navMenu`; badges computed here. Bell goes in the top bar (`.topbar`, before `.profile-menu`). |
-| `includes/footer.php` | Closes `.app-main` when `$shell`. |
-| `lib/tickets.php` | All ticket rules/permissions/workflow (`create_ticket`, `add_reply`, `assign…`, `decide_approval`, `reopen_ticket`, status changes). Notification hooks go where these record `ticket_events`. |
-| `lib/mailer.php` | `mail_queue()`, `mail_process_queue()`, `redirect_and_send_mail()`, mailbox readers. |
-| `assets/style.css`, `assets/app.js` | Tokens at the top; shell section "App shell"; no inline JS/CSS (CSP). |
-| `includes/icons.php` | Lucide SVG icons (`icon('bell')` must be added). |
-| Figma refs | `figma-export/src/shell.tsx` (Topbar bell dropdown, `noticeTitle`, `kindIcon`), `src/pages/Common.tsx` (`NotificationsPage`), `src/store.tsx` (who gets which notice), `screens/notification.png` (toast). |
+| `includes/header.php` | Shell. **Variables prefixed `$nav…`** (runs in page scope). Menu per role (`$navMenu`, `$navAccount` has FAQs + Change Password). Sets `<html data-theme>` from `theme_choice()`; body class `sidebar-pinned`. |
+| `dashboard.php` | All roles. `$main_class = 'page dash-page'` (container queries). Employee: stats → quick cards → attention → recent + ring. Staff: stats → quick cards → attention. |
+| `includes/attention_panel.php` | Shared "Needs your attention" / "You're all caught up" panel. |
+| `includes/ticket_ui.php` | `status_badge`, `team_badge`, `ticket_meta()` (list meta line), `status_ring()` (SVG chart). |
+| `lib/tickets.php` | Ticket rules; dashboard queries (`employee_dashboard_counts`, `recent_own_tickets`, `own_attention_tickets`, `staff_attention_tickets`); drafts (`drafts_available`, `save_draft`, …). Notification hooks will go where events are recorded. |
+| `includes/helpers.php` | `back_button()`, `theme_choice()` / `save_theme_choice()`, `flash_set($type, $msg, $title)`. |
+| `help.php`, `theme.php`, `tickets/draft_delete.php` | FAQs page; no-JS theme switch; delete a draft. |
+| `assets/style.css` | Tokens at the top; **every dark block exists twice** (media query + `:root[data-theme="dark"]`) — keep both identical. |
+| `assets/app.js` | No inline JS (CSP). Theme switch, rail hover/pin, back button, phone search, login checks. |
+| `UI-REVIEW.md` | Open UI/UX findings E1–E11 and 1–9 with suggested order; mark items Done with the commit. |
 
-## 5. Rules that must hold (RULES.md)
+## 6. Rules that must hold (RULES.md)
 
-PDO prepared statements; CSRF on every POST (reset pages use the cookie token `reset_csrf_*`); escape output with
-`e()`; 404 (not 403) for records a user may not see; Post/Redirect/Get; `audit()` for security events; migrations
-additive and safe to run twice (also update `schema.sql`); no inline scripts/styles; pages never wait for SMTP.
+PDO prepared statements; CSRF on every POST; escape output with `e()`; 404 (not 403) for records a user may not
+see; Post/Redirect/Get; `audit()` for security events; migrations additive and safe twice (+ `schema.sql`);
+no inline scripts/styles; colours only through tokens with light **and** dark values; pages never wait for SMTP.
 
-## 6. How to test (what worked)
+## 7. How to test (what worked)
 
-1. Copy the live DB to a throwaway DB (`mysqldump` → `ticketing_resettest`), apply any new migration to it twice.
-2. Copy the app to the scratchpad (robocopy, excluding `Design`, `database`, `.git`), point its `config.php` at the
-   test DB and a scratch `storage_path`. **Write config without a BOM** (`[IO.File]::WriteAllText` + UTF8 no BOM).
-3. Run `php -d error_reporting=E_ALL -S 127.0.0.1:8765` with stderr redirected to a log; **check the log for
-   PHP warnings** (that caught the header variable clash).
-4. PHP-curl end-to-end scripts + browser screenshots (browser-automation skill). Check 390 px width, dark mode.
-5. Drop the test DB and delete the copy afterwards.
+A ready script exists in the session scratchpad only, so recreate it if needed:
+1. `mysqldump ticketing` → new DB `ticketing_uitest`; apply new migrations to it **twice**.
+2. robocopy the app to a scratch folder (exclude `Design`, `database`, `.git`); set its `config.php` to the test DB,
+   `base_url ''` and a scratch `storage_path` — **write config without a BOM**.
+3. Set a known password for test accounts in the **test DB only** (`emp1/emp2/emp3`, `qa.agent`, `qa.admin`
+   @dcicompany.com) with `password_hash(..., PASSWORD_ARGON2ID)`; `DELETE FROM login_attempts` (live data has
+   failed attempts from 127.0.0.1).
+4. `php -d error_reporting=E_ALL -S 127.0.0.1:8765 -t <copy>` with stderr to a log; check the log for warnings.
+5. Browser checks with the browser-automation skill (Playwright script): 1440 / 1024 / 390 px, light and dark
+   (set the `pmsg_theme` cookie), pinned rail (`pmsg_sidebar_pin=1`); look at screenshots; no sideways scroll.
+6. Stop the server, drop the test DB, delete the copy.
 
-Pitfalls seen: PowerShell `@(@('a','b'))` flattens single pairs — never use array-of-pairs replacement scripts
-(it corrupted 4 files once; restored from Git). Prefer the Edit tool. `git checkout` of files may be blocked by the
-safety check; confirm with `git diff` first.
+Pitfalls: Bash heredocs with quotes inside can break — write Python edit scripts to a file and run them.
+`history.back()` restores from cache without a "load" event (wait for the URL with `waitUntil: 'commit'`).
+Elements with a CSS `display` rule ignore `[hidden]` — add `[hidden] { display: none }` for them.
 
-## 7. Open items (waiting on others)
+## 8. Open items (waiting on others)
 
 TSG/IMS heads: confirm categories · IT head: confirm retention · SMTP details for real email ·
-final integration with **Oscar** (the construction company's system) · before go-live: delete `setup.php`,
-deactivate QA accounts, HTTPS, dedicated DB user, scheduled backups, Task Scheduler for `cron/send_email.php`.
+final integration with **Oscar** · before go-live: delete `setup.php`, deactivate QA accounts, HTTPS, dedicated
+DB user, scheduled backups, Task Scheduler for `cron/send_email.php`.
