@@ -405,6 +405,34 @@ function home_for(array $user): string
     };
 }
 
+// ---------- Light / dark choice (profile menu) ----------
+// Saved per browser in a plain preference cookie (no personal data) so the server can set
+// <html data-theme> before the page is drawn: no flash of the wrong theme, no inline script needed.
+// 'system' = never switched yet: follow the device setting (no cookie).
+const THEME_CHOICES = ['light' => 'Light', 'dark' => 'Dark', 'system' => 'System'];
+const THEME_COOKIE  = 'pmsg_theme';
+
+function theme_choice(): string
+{
+    $v = (string) ($_COOKIE[THEME_COOKIE] ?? '');
+    return isset(THEME_CHOICES[$v]) ? $v : 'system';
+}
+
+function save_theme_choice(string $choice): void
+{
+    if ($choice !== 'light' && $choice !== 'dark') {
+        return;   // only the two switch positions are saved
+    }
+    $p = session_get_cookie_params();
+    setcookie(THEME_COOKIE, $choice, [
+        'expires'  => time() + 365 * 86400,
+        'path'     => $p['path'],
+        'secure'   => $p['secure'],
+        'httponly' => false,   // app.js changes it instantly when the person switches
+        'samesite' => 'Lax',
+    ]);
+}
+
 // Colour themes (assets/style.css, [data-dept]): the 4 departments / support teams, and ADM for IT Manager/Admin.
 const DEPARTMENT_THEMES = ['ITG', 'CCG', 'TSG', 'IMS', 'ADM'];
 

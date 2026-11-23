@@ -22,6 +22,7 @@ $flash      = flash_get();
 $body_class = $body_class ?? ($bare ? 'bare' : 'app');
 $main_class = $main_class ?? ($bare ? 'card narrow' : 'page');
 $theme      = theme_code($viewer);   // department / team colours, see [data-dept] in style.css
+$navThemeChoice = theme_choice();    // light / dark / system (profile menu); set on <html> before the page is drawn
 $shell      = !$bare && $viewer;     // footer.php closes the .app-main wrapper when this is true
 
 if ($shell) {
@@ -99,12 +100,12 @@ if ($shell) {
     $navInitial = mb_strtoupper(mb_substr($viewer['full_name'], 0, 1));
 }
 ?><!doctype html>
-<html lang="en"<?= $theme ? ' data-dept="' . e($theme) . '"' : '' ?>>
+<html lang="en"<?= $theme ? ' data-dept="' . e($theme) . '"' : '' ?><?= $navThemeChoice !== 'system' ? ' data-theme="' . e($navThemeChoice) . '"' : '' ?>>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="<?= $navThemeChoice === 'system' ? 'light dark' : e($navThemeChoice) ?>">
 <title><?= e($page_title) ?> · <?= e(cfg('app_name')) ?></title>
 <link rel="icon" href="<?= e(url('assets/img/favicon.svg')) ?>" type="image/svg+xml">
 <link rel="stylesheet" href="<?= e(url('assets/style.css')) ?>">
@@ -186,7 +187,20 @@ if ($shell) {
     <div class="profile-panel">
       <p class="profile-email"><?= e($viewer['email']) ?></p>
       <a href="<?= e(url('change_password.php')) ?>"><?= icon('key', 15) ?> Change password</a>
-      <form method="post" action="<?= e(url('logout.php')) ?>">
+      <?php /* One Light/Dark switch. Before the first switch the page follows the device; app.js then sets the
+               switch to match. Without JavaScript the button posts "toggle" to theme.php. */ ?>
+      <form method="post" action="<?= e(url('theme.php')) ?>" class="theme-row" data-theme-toggle-form>
+        <?= csrf_field() ?>
+        <input type="hidden" name="back" value="<?= e((string) ($_SERVER['REQUEST_URI'] ?? '')) ?>">
+        <span class="theme-row-label" id="theme-label" data-theme-label><?= $navThemeChoice === 'dark' ? 'Dark mode' : 'Light mode' ?></span>
+        <button type="submit" name="theme" value="toggle" class="theme-switch" role="switch" data-theme-toggle
+                aria-checked="<?= $navThemeChoice === 'dark' ? 'true' : 'false' ?>" aria-label="Dark mode">
+          <span class="theme-switch-icon theme-switch-sun" aria-hidden="true"><?= icon('sun', 18) ?></span>
+          <span class="theme-switch-icon theme-switch-moon" aria-hidden="true"><?= icon('moon-star', 17) ?></span>
+          <span class="theme-switch-knob" aria-hidden="true"></span>
+        </button>
+      </form>
+      <form method="post" action="<?= e(url('logout.php')) ?>" class="profile-signout">
         <?= csrf_field() ?>
         <button type="submit"><?= icon('log-out', 15) ?> Sign out</button>
       </form>

@@ -1,5 +1,21 @@
 # Changelog
 
+## Light / dark switch (2026-11-23)
+
+No database changes.
+
+### Added
+- One Light/Dark switch in the profile menu (pill switch: sun + dark knob = light, light knob + moon = dark).
+  Switches instantly; remembered per browser in a preference cookie (`pmsg_theme`), so it survives refresh and
+  new sign-ins. Until it is used, the app follows the device setting. The server draws the page in the chosen
+  theme (no flash). Without JavaScript the switch posts to `theme.php`.
+- Every dark-mode block in style.css also has a "chosen Dark" copy; choosing Light turns the device-dark rules off.
+  Sign-in pages stay light.
+
+### Fixed
+- Danger buttons on hover were unreadable in dark mode (white on light pink): new `--on-error` token.
+- Menu and card hover shadows were invisible in dark mode: new `--shadow-pop` / `--shadow-hover` tokens.
+
 ## Employee dashboard, phase 1 (2026-11-23)
 
 No database changes. Staff and admin dashboards are unchanged.
