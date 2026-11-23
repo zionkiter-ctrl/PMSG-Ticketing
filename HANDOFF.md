@@ -33,8 +33,8 @@ The user said: **add features now, polish the UI later** from UI-REVIEW.md. Cand
    `admin/mailbox.php` exist. The Figma comparison table was given at the start of this session but **never
    approved** — redo it briefly (Figma: `Design/figma-export/src/shell.tsx` Topbar bell, `src/pages/Common.tsx`
    NotificationsPage, `src/store.tsx`, `screens/notification.png`) and get an OK. Recipients: PLAN.md §6 Phase 3.
-2. **"Yes, it's fixed"** on resolved tickets (UI-REVIEW E2): the dashboard already asks employees for a
-   "completion confirmation", but the ticket page only offers Reopen.
+2. ~~**"Yes, it's fixed"** on resolved tickets (UI-REVIEW E2)~~ — **done** (see CHANGELOG). The CSAT star rating
+   from Figma waits for Phase 4.
 3. Phase 4: business-hours SLA, reports, requester feedback, the clean-up job (also: delete drafts > 30 days).
 
 ## 3. How the user wants to work (important)

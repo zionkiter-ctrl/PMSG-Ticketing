@@ -1,5 +1,22 @@
 # Changelog
 
+## "Yes, it's fixed" on resolved tickets (2026-11-23)
+
+No database changes.
+
+### Added
+- Ticket page, Resolved, for the requester: a green **"Is it fixed?"** box at the top with **Yes, it's fixed**
+  (asks to confirm, then closes the ticket: "Thank you for confirming…") and **Still a problem?**
+  (`confirm_fixed()` in `lib/tickets.php`, same requester-only rule as reopening; timeline shows Resolved → Closed).
+
+### Changed
+- The reopen box is folded ("Still a problem? Reopen this ticket") until it is needed; "Still a problem?" or a
+  link ending in `#reopen` opens it with the cursor in the text field. It stays open after a failed reopen.
+
+### Later
+- Star rating (CSAT) when confirming, as in Figma: Phase 4 (needs new columns).
+- Telling the agent / IT Manager that the requester confirmed: Phase 3 notifications.
+
 ## FAQs in the sidebar, "Needs your attention" for everyone (2026-11-23)
 
 No database changes.

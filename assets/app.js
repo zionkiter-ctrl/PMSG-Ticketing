@@ -103,6 +103,23 @@
     other.addEventListener('input', check);
   });
 
+  // ---- Links that open a folded <details> (e.g. "Still a problem?" -> reopen box) ----
+  function openDetails(id) {
+    var box = document.getElementById(id);
+    if (!box || box.tagName !== 'DETAILS') return;
+    box.open = true;
+    var field = $('textarea, input:not([type=hidden])', box);
+    if (field) field.focus({ preventScroll: true });
+    box.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  $$('[data-open-details]').forEach(function (link) {
+    link.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      openDetails(link.getAttribute('data-open-details'));
+    });
+  });
+  if (location.hash.length > 1) openDetails(location.hash.slice(1));
+
   // ---- Confirm before destructive actions, then guard against double submits ----
   document.addEventListener('submit', function (ev) {
     var form = ev.target;

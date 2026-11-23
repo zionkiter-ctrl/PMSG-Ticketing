@@ -91,6 +91,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     : "Ticket {$ref} was not approved. The requester can see your reason.";
                 break;
 
+            case 'confirm_fixed':
+                $error = (string) confirm_fixed($me, $ticket);
+                $done = "Thank you for confirming. Ticket {$ref} is now closed.";
+                break;
+
             case 'cancel':
                 $error = (string) cancel_ticket($me, $ticket);
                 $done = "Ticket {$ref} was cancelled.";
@@ -153,7 +158,21 @@ require __DIR__ . '/../includes/header.php';
 <?php elseif ($forRequester && $ticket['status'] === 'waiting'): ?>
   <div class="notice notice-warn" role="status"><?= e(ucfirst($supportName)) ?> is waiting for your answer. Reply below to continue.</div>
 <?php elseif ($forRequester && $ticket['status'] === 'resolved'): ?>
-  <div class="notice notice-ok" role="status"><?= e(ucfirst($supportName)) ?> marked this as resolved. If the problem is still there, reopen it below.</div>
+  <div class="notice notice-ok resolve-ask" role="status">
+    <div>
+      <strong>Is it fixed?</strong> <?= e(ucfirst($supportName)) ?> marked this as resolved<?= $ticket['resolved_at'] ? ' ' . time_tag($ticket['resolved_at']) : '' ?>.
+      If everything works again, confirm it to close the ticket.
+    </div>
+    <div class="resolve-actions">
+      <form method="post" action="<?= e(url($self)) ?>" data-busy-form
+            data-confirm="Close ticket <?= e($ref) ?>? After this you can't reply to it or reopen it.">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="confirm_fixed">
+        <button type="submit" class="btn" data-busy-label="Closing…">Yes, it's fixed</button>
+      </form>
+      <a href="#reopen" class="btn btn-quiet" data-open-details="reopen">Still a problem?</a>
+    </div>
+  </div>
 <?php elseif (in_array($ticket['status'], FINAL_STATUSES, true)): ?>
   <div class="notice notice-info" role="status">This ticket is <?= e(strtolower(status_label($ticket['status']))) ?> and can no longer be changed.
     <a href="<?= e(url('tickets/new.php')) ?>">Raise a new ticket</a> if you need more help.</div>
@@ -219,15 +238,18 @@ require __DIR__ . '/../includes/header.php';
         <p class="form-actions"><button type="submit" class="btn" data-busy-label="Sending…">Send</button></p>
       </form>
     <?php elseif (can_reopen_ticket($me, $ticket)): ?>
-      <form method="post" action="<?= e(url($self)) ?>" enctype="multipart/form-data" class="panel reply-form" data-busy-form id="reply">
-        <?= csrf_field() ?>
-        <input type="hidden" name="action" value="reopen">
-        <h2 class="no-top">Still not fixed?</h2>
-        <label for="body">Tell <?= e($supportName) ?> what is still wrong</label>
-        <textarea id="body" name="body" rows="4" maxlength="<?= TEXT_MAX ?>" required><?= e($replyBody) ?></textarea>
-        <?= file_field() ?>
-        <p class="form-actions"><button type="submit" class="btn" data-busy-label="Reopening…">Reopen ticket</button></p>
-      </form>
+      <?php /* Folded until "Still a problem?" is clicked; stays open after a failed reopen so the text is not hidden. */ ?>
+      <details class="panel reply-form reopen-box" id="reopen"<?= $error !== '' ? ' open' : '' ?>>
+        <summary><h2 class="inline-heading">Still a problem? Reopen this ticket</h2></summary>
+        <form method="post" action="<?= e(url($self)) ?>" enctype="multipart/form-data" data-busy-form>
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="reopen">
+          <label for="body">Tell <?= e($supportName) ?> what is still wrong</label>
+          <textarea id="body" name="body" rows="4" maxlength="<?= TEXT_MAX ?>" required><?= e($replyBody) ?></textarea>
+          <?= file_field() ?>
+          <p class="form-actions"><button type="submit" class="btn" data-busy-label="Reopening…">Reopen ticket</button></p>
+        </form>
+      </details>
     <?php endif; ?>
   </div>
 

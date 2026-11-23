@@ -802,6 +802,17 @@ function cancel_ticket(array $user, array $ticket): ?string
         write_status($ticket, 'cancelled', (int) $user['id'], null) ? null : TICKET_CONFLICT);
 }
 
+// The requester confirms the fix ("Yes, it's fixed"): a resolved ticket is closed. Same rule as reopening.
+function confirm_fixed(array $user, array $ticket): ?string
+{
+    if (!can_reopen_ticket($user, $ticket)) {
+        return 'Only a resolved ticket can be confirmed as fixed.';
+    }
+    $assignee = $ticket['assignee_id'] !== null ? (int) $ticket['assignee_id'] : null;
+    return ticket_transaction(fn(): ?string =>
+        write_status($ticket, 'closed', (int) $user['id'], $assignee) ? null : TICKET_CONFLICT);
+}
+
 // The requester says the fix did not work: their reason is added as a reply and the ticket goes back to IT.
 function reopen_ticket(array $user, array $ticket, string $reason, array $files): ?string
 {
