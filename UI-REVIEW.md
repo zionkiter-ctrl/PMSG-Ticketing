@@ -40,6 +40,7 @@ Size: **S** = small (an hour or two, low risk) · **M** = medium (a few hours, t
 | 7 | Small text | Detail lines and some labels are 12 px (contrast passes, but small to read). | 13 px minimum for anything people need to read. | S | Open |
 | 8 | Dark mode – "Needs your attention" | The amber panel turns heavy and brown in dark mode. | Softer dark tint with an amber left accent. | S | Open |
 | 9 | Queue – "Assigned to" | "Nobody" repeats on most rows and is visual noise. | A muted "—" or "Unassigned" in italics. | S | Open |
+| 10 | Details lists on phones (ticket Details, My Profile) | Long values break in the middle of a word, e.g. "qa.admin@dcicompany.c / om" (found 2026-11-24, Part B). | Break only at "@" / "." or let the value use the full width under its label on phones. | S | Open |
 
 ---
 

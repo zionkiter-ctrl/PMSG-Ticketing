@@ -1,5 +1,23 @@
 # Changelog
 
+## Unread updates, My Profile, progress tracker (2026-11-24)
+
+No database changes.
+
+### Added
+- **My Tickets**: tickets with a notification you have not read are bold with a dot ("New update" for screen readers);
+  new tab **Unread updates (n)**. Opening the ticket clears it (`unread_ticket_counts()`).
+- **My Profile** (`profile.php`, every role, read-only; sidebar Account → My Profile and the profile menu): name, email,
+  role, department / team with its colour, account dates, Change password link, light/dark switch, your recent
+  sign-ins and password changes (own entries only, no IP addresses).
+- **Progress tracker** on the ticket page (Figma stepsFor): Submitted → Approval (only when needed) → Assigned →
+  In progress → Fixed, with dates and names; Waiting on you / Escalated / Reopened as notes, Not approved and
+  Cancelled marked with a red ✕ and the rest crossed out. Vertical list on phones (≤ 640 px).
+
+### Changed
+- The light/dark switch script handles more than one switch on a page.
+- UI-REVIEW.md: new item 10 (long values break mid-word in Details lists on phones).
+
 ## Setup: email link, demo locations, scheduled task (2026-11-24)
 
 No database changes.
@@ -7,7 +25,8 @@ No database changes.
 ### Changed
 - `config.example.php`: a demo `'locations'` list (8 made-up offices and sites, marked DEMO). `config.php` on this PC
   (not committed) has `'app_url'` and the same demo list.
-- This PC: Windows scheduled task **"PMSG cron"** runs `cronun.php` with `php-win.exe` every 5 minutes (email
+- This PC: Windows scheduled task **"PMSG cron"** runs `cron
+un.php` with `php-win.exe` every 5 minutes (email
   queue, due-soon / overdue notices, auto-close, daily clean-up). Details and how to turn it off: HANDOFF.md
   "Setup on this PC".
 

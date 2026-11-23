@@ -42,7 +42,8 @@ if ($shell) {
     // [section title ('' = none) => [key => [label, path, icon, badge]]]
     $navMine = ['mine' => ['My Tickets', 'tickets/mine.php', 'ticket-check', $navMyCounts['waiting']],
                 'new'  => ['Create New Ticket', 'tickets/new.php', 'file-plus', 0]];
-    $navAccount = ['help'     => ['FAQs', 'help.php', 'book-open', 0],   // help.php: answers to common questions
+    $navAccount = ['profile'  => ['My Profile', 'profile.php', 'user', 0],
+                   'help'     => ['FAQs', 'help.php', 'book-open', 0],   // help.php: answers to common questions
                    'password' => ['Change Password', 'change_password.php', 'key', 0]];
     $navMenu = match ($navRole) {
         'admin' => [
@@ -226,6 +227,7 @@ if ($shell) {
     </summary>
     <div class="profile-panel">
       <p class="profile-email"><?= e($viewer['email']) ?></p>
+      <a href="<?= e(url('profile.php')) ?>"><?= icon('user', 15) ?> My profile</a>
       <a href="<?= e(url('notifications.php')) ?>"><?= icon('bell', 15) ?> Notifications<?php if ($navUnread > 0): ?><span class="profile-count"><?= (int) $navUnread ?></span><?php endif; ?></a>
       <a href="<?= e(url('change_password.php')) ?>"><?= icon('key', 15) ?> Change password</a>
       <?php /* One Light/Dark switch. Before the first switch the page follows the device; app.js then sets the

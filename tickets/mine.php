@@ -6,6 +6,7 @@ require __DIR__ . '/../includes/ticket_ui.php';
 
 const MINE_TABS = [
     'active'   => 'Active',
+    'unread'   => 'Unread updates',   // tickets with a notification I have not read yet
     'approval' => 'Waiting for approval',
     'waiting'  => 'Waiting on you',
     'resolved' => 'Resolved',
@@ -26,12 +27,16 @@ $where = ['t.requester_id = ?'];
 $params = [(int) $me['id']];
 $where[] = match ($show) {
     'active'   => "t.status IN ('pending_approval'," . sql_in(ACTIVE_STATUSES) . ')',
+    'unread'   => 't.id IN (SELECT n.ticket_id FROM notifications n WHERE n.user_id = ? AND n.is_read = 0)',
     'approval' => "t.status = 'pending_approval'",
     'waiting'  => "t.status = 'waiting'",
     'resolved' => "t.status = 'resolved'",
     'closed'   => "t.status IN ('closed','cancelled','rejected')",
     default    => '1 = 1',
 };
+if ($show === 'unread') {
+    $params[] = (int) $me['id'];
+}
 if ($q !== '') {
     $where[] = '(t.subject LIKE ? OR t.reference LIKE ?)';
     $params[] = like_pattern($q);
@@ -50,7 +55,13 @@ if ($show === 'drafts') {
     [$rows, $total, $page] = ticket_rows($where, $params, 't.updated_at DESC, t.id DESC', page_number(), $perPage);
 }
 $counts = my_ticket_counts($me);
-$tabCounts = ['active' => $counts['in_hand'] + $counts['waiting'], 'approval' => $counts['pending_approval'],
+// Which of my tickets have news I have not seen (bold + dot); opening the ticket marks it read.
+$unread = unread_ticket_counts((int) $me['id']);
+$st = db()->prepare('SELECT COUNT(DISTINCT n.ticket_id) FROM notifications n JOIN tickets t ON t.id = n.ticket_id
+                     WHERE n.user_id = ? AND n.is_read = 0 AND t.requester_id = ?');
+$st->execute([(int) $me['id'], (int) $me['id']]);
+$unreadCount = (int) $st->fetchColumn();
+$tabCounts = ['active' => $counts['in_hand'] + $counts['waiting'], 'unread' => $unreadCount, 'approval' => $counts['pending_approval'],
               'waiting' => $counts['waiting']] + ($draftsOn ? ['drafts' => count_own_drafts($me)] : []);
 $keep = ['q' => $q];
 
@@ -140,10 +151,11 @@ require __DIR__ . '/../includes/header.php';
             <th scope="col">Category</th><th scope="col">Last update</th></tr>
       </thead>
       <tbody>
-      <?php foreach ($rows as $t): ?>
-        <tr>
+      <?php foreach ($rows as $t): $isNew = isset($unread[(int) $t['id']]); ?>
+        <tr<?= $isNew ? ' class="row-unread"' : '' ?>>
           <td data-label="Ticket" class="cell-main">
-            <a class="ticket-link" href="<?= e(ticket_url($t['reference'])) ?>"><?= e($t['subject']) ?></a>
+            <a class="ticket-link" href="<?= e(ticket_url($t['reference'])) ?>"><?php if ($isNew): ?><span class="unread-dot" aria-hidden="true"></span><span
+               class="visually-hidden">New update: </span><?php endif; ?><?= e($t['subject']) ?></a>
             <?= ticket_meta($t) ?>
           </td>
           <td data-label="Status"><?= status_badge($t['status'], true) ?></td>

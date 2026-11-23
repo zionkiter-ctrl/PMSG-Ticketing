@@ -386,3 +386,17 @@ function notify_sla(array $ticket, bool $breached): void
         notify($owners, $id, 'sla_at_risk', "{$subject} is due soon. Resolve it or tell the requester what happens next.");
     }
 }
+
+// My Tickets (Part B): [ticket_id => number of unread notifications] for the person, so their list can show
+// which tickets have news. Opening the ticket marks them read (tickets/view.php).
+function unread_ticket_counts(int $userId): array
+{
+    $st = db()->prepare('SELECT ticket_id, COUNT(*) AS n FROM notifications
+                         WHERE user_id = ? AND is_read = 0 AND ticket_id IS NOT NULL GROUP BY ticket_id');
+    $st->execute([$userId]);
+    $out = [];
+    foreach ($st->fetchAll() as $r) {
+        $out[(int) $r['ticket_id']] = (int) $r['n'];
+    }
+    return $out;
+}

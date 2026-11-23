@@ -488,11 +488,11 @@
   // ---- Theme: Light / Dark / System from the profile menu. Switches instantly, no reload. ----
   // Saved in the same preference cookie theme.php sets, so the server draws the next page in the right theme
   // straight away (no flash). Without JavaScript the buttons post to theme.php instead.
-  var themeBtn = $('[data-theme-toggle]');
-  if (themeBtn) {
+  // Every switch on the page (profile menu, My Profile) stays in step.
+  var themeBtns = $$('[data-theme-toggle]');
+  if (themeBtns.length) {
     var root = document.documentElement;
     var meta = $('meta[name="color-scheme"]');
-    var themeLabel = $('[data-theme-label]');
     var deviceDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
     var cookiePath = (document.querySelector('link[rel=stylesheet]').getAttribute('href') || '/').replace(/assets\/.*$/, '');
     // What is on screen now: the saved choice, or the device setting if the switch was never used.
@@ -502,17 +502,19 @@
     };
     var showState = function () {
       var dark = isDark();
-      themeBtn.setAttribute('aria-checked', dark ? 'true' : 'false');
-      if (themeLabel) themeLabel.textContent = dark ? 'Dark mode' : 'Light mode';
+      themeBtns.forEach(function (b) { b.setAttribute('aria-checked', dark ? 'true' : 'false'); });
+      $$('[data-theme-label]').forEach(function (l) { l.textContent = dark ? 'Dark mode' : 'Light mode'; });
     };
-    themeBtn.addEventListener('click', function (ev) {
-      ev.preventDefault();
-      var choice = isDark() ? 'light' : 'dark';
-      root.setAttribute('data-theme', choice);
-      if (meta) meta.setAttribute('content', choice);
-      document.cookie = 'pmsg_theme=' + choice + '; path=' + cookiePath + '; max-age=31536000; SameSite=Lax'
-        + (location.protocol === 'https:' ? '; Secure' : '');
-      showState();
+    themeBtns.forEach(function (themeBtn) {
+      themeBtn.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        var choice = isDark() ? 'light' : 'dark';
+        root.setAttribute('data-theme', choice);
+        if (meta) meta.setAttribute('content', choice);
+        document.cookie = 'pmsg_theme=' + choice + '; path=' + cookiePath + '; max-age=31536000; SameSite=Lax'
+          + (location.protocol === 'https:' ? '; Secure' : '');
+        showState();
+      });
     });
     if (deviceDark && deviceDark.addEventListener) deviceDark.addEventListener('change', showState);
     showState();

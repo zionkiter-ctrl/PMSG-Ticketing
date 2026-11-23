@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 // HTML pieces shared by the ticket pages. Every dynamic value goes through e().
 require_once __DIR__ . '/../lib/tickets.php';
+require_once __DIR__ . '/icons.php';
 
 function status_badge(string $status, bool $forRequester = false): string
 {
@@ -226,4 +227,120 @@ function filter_tabs(string $path, string $param, string $current, array $tabs, 
                . (isset($counts[$key]) ? ' <span class="count">' . (int) $counts[$key] . '</span>' : '') . '</a>';
     }
     return $html . '</nav>';
+}
+
+// ---------- Progress tracker (ticket page, Figma stepsFor) ----------
+// Submitted → Approval (only when needed) → Assigned → In progress → Fixed. Each step is 'done', 'current',
+// 'waiting' (current, and the requester has to act), 'failed' (Not approved / Cancelled), 'todo' or 'skipped'.
+// Dates come from the ticket and its timeline. Returns [[key, label, state, sub-line], ...].
+function ticket_progress_steps(array $t, array $timeline, bool $forRequester): array
+{
+    $first = static function (callable $match) use ($timeline): ?string {
+        foreach ($timeline as $item) {
+            if ($item['kind'] === 'event' && $match($item['row'])) {
+                return (string) $item['row']['created_at'];
+            }
+        }
+        return null;
+    };
+    $when = static fn(?string $d): string => $d ? date('M j, g:i A', (int) strtotime($d)) : '';
+    $status = (string) $t['status'];
+    $needsApproval = (int) $t['requires_approval'] === 1;
+    $team = $t['support_group'] ? $t['support_group'] . ' support' : 'the support team';
+    $assignedAt = $first(fn($e) => $e['event'] === 'assigned' && (string) $e['new_value'] !== '');
+    $workAt = $first(fn($e) => $e['event'] === 'status_changed' && in_array($e['new_value'], ['in_progress', 'waiting', 'escalated'], true));
+    $resolvedAt = $t['resolved_at'] ?: $first(fn($e) => $e['event'] === 'status_changed' && $e['new_value'] === 'resolved');
+    $autoClosed = $first(fn($e) => $e['event'] === 'auto_closed') !== null;
+
+    $keys = array_merge(['submitted'], $needsApproval ? ['approval'] : [], ['assigned', 'progress', 'fixed']);
+    $current = match ($status) {
+        'pending_approval', 'rejected' => 'approval',
+        'new'                          => 'assigned',
+        'open', 'in_progress', 'waiting', 'escalated', 'reopened' => 'progress',
+        'resolved'                     => 'fixed',
+        'closed'                       => 'end',
+        'cancelled'                    => ($needsApproval && $t['approval_status'] === 'pending' ? 'approval' : 'assigned'),
+        default                        => 'assigned',
+    };
+    $idx = $current === 'end' ? count($keys) : (int) array_search($current, $keys, true);
+    $stopped = in_array($status, ['rejected', 'cancelled'], true);
+
+    $steps = [];
+    foreach ($keys as $i => $k) {
+        $state = $i < $idx ? 'done' : ($i === $idx ? 'current' : 'todo');
+        if ($stopped && $i > $idx) {
+            $state = 'skipped';
+        }
+        $label = ['submitted' => 'Submitted', 'approval' => 'Approval', 'assigned' => 'Assigned',
+                  'progress' => 'In progress', 'fixed' => 'Fixed'][$k];
+        $sub = '';
+        $by = static fn(): string => trim(($t['approver_name'] ? 'by ' . $t['approver_name'] . ' · ' : '') . $when($t['approval_decided_at']), ' ·');
+        switch ($k) {
+            case 'submitted':
+                $sub = $when((string) $t['created_at']);
+                break;
+            case 'approval':
+                if ($status === 'rejected') {
+                    [$state, $label, $sub] = ['failed', 'Not approved', $by()];
+                } elseif ($t['approval_status'] === 'approved') {
+                    $sub = $by();
+                } elseif ($state === 'current') {
+                    $sub = 'Waiting for IT Manager/Admin';
+                }
+                break;
+            case 'assigned':
+                if ($state === 'done') {
+                    $sub = trim(($t['assignee_name'] ?? '') . ($assignedAt ? ' · ' . $when($assignedAt) : ''), ' ·');
+                } elseif ($state === 'current') {
+                    $sub = 'Waiting for ' . $team;
+                }
+                break;
+            case 'progress':
+                if ($state === 'current') {
+                    [$state, $sub] = match ($status) {
+                        'open'      => ['current', 'Starting soon'],
+                        'waiting'   => ['waiting', $forRequester ? 'Waiting on you: please reply' : 'Waiting on requester'],
+                        'escalated' => ['current', 'Escalated to a specialist'],
+                        'reopened'  => ['current', 'Reopened: looking at it again'],
+                        default     => ['current', 'Being worked on'],
+                    };
+                } elseif ($state === 'done') {
+                    $sub = $when($workAt);
+                }
+                break;
+            case 'fixed':
+                if ($status === 'resolved') {
+                    [$state, $sub] = $forRequester ? ['waiting', 'Please confirm it is fixed'] : ['current', 'Waiting for the requester to confirm'];
+                } elseif ($status === 'closed') {
+                    $sub = ($autoClosed ? 'Closed automatically' : 'Closed') . ($resolvedAt ? ' · fixed ' . $when($resolvedAt) : '');
+                }
+                break;
+        }
+        if ($status === 'cancelled' && $k === $current) {
+            [$state, $label, $sub] = ['failed', 'Cancelled', $when($t['closed_at'])];
+        }
+        $steps[] = [$k, $label, $state, $sub];
+    }
+    return $steps;
+}
+
+function progress_tracker(array $steps): string
+{
+    $words = ['done' => 'done', 'current' => 'current step', 'waiting' => 'current step, action needed',
+              'failed' => 'stopped here', 'todo' => 'not reached yet', 'skipped' => 'will not happen'];
+    $html = '<ol class="stepper">';
+    foreach ($steps as $n => [$key, $label, $state, $sub]) {
+        $mark = match ($state) {
+            'done'    => icon('check', 14),
+            'failed'  => icon('x', 14),
+            'waiting' => icon('alert-circle', 14),
+            default   => (string) ($n + 1),
+        };
+        $html .= '<li class="step step-' . e($state) . '"' . (in_array($state, ['current', 'waiting'], true) ? ' aria-current="step"' : '') . '>'
+               . '<span class="step-dot" aria-hidden="true">' . $mark . '</span>'
+               . '<span class="step-text"><b>' . e($label) . '</b>'
+               . '<span class="visually-hidden"> (' . e($words[$state]) . ')</span>'
+               . ($sub !== '' ? '<small>' . e($sub) . '</small>' : '') . '</span></li>';
+    }
+    return $html . '</ol>';
 }

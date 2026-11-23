@@ -165,6 +165,11 @@ require __DIR__ . '/../includes/header.php';
   <div class="badges"><?= status_badge($ticket['status'], $forRequester) ?> <?= priority_badge($ticket['priority']) ?></div>
 </div>
 
+<?php /* Progress tracker (Figma stepsFor): where the ticket is, in plain steps. */ ?>
+<section class="panel progress-panel" aria-label="Progress of this ticket">
+  <?= progress_tracker(ticket_progress_steps($ticket, $timeline, $forRequester)) ?>
+</section>
+
 <?php if ($error): ?>
   <div class="notice notice-error" role="alert"><?= e($error) ?></div>
 <?php endif; ?>
