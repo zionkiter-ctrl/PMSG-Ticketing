@@ -188,11 +188,11 @@ form.inline { display: inline; margin: 0; }
 .brand-text { display: grid; line-height: 1.2; min-width: 0; }
 .brand-text b { color: #fff; font: 800 15px var(--heading); }
 .brand-text span { color: #8ea6bd; font-size: 10.5px; letter-spacing: .08em; }
-.sidebar-collapse, .sidebar-close {
+.sidebar-close {
   display: grid; place-items: center; width: 32px; height: 32px; flex: none; padding: 0;
   color: #8ea6bd; background: none; border: 0; border-radius: 8px; cursor: pointer;
 }
-.sidebar-collapse:hover, .sidebar-close:hover { color: #fff; background: rgba(255, 255, 255, .08); }
+.sidebar-close:hover { color: #fff; background: rgba(255, 255, 255, .08); }
 .sidebar-close { display: none; }
 
 .sidebar-role { display: grid; gap: 2px; padding: 16px 18px 12px; }
@@ -239,22 +239,62 @@ form.inline { display: inline; margin: 0; }
   min-width: 20px; padding: 1px 7px; border-radius: 99px; text-align: center;
   background: #e5484d; color: #fff; font-size: 11px; font-weight: 700;
 }
-.sidebar-logout { margin: 0; padding: 10px; border-top: 1px solid rgba(255, 255, 255, .08); }
+.sidebar-foot { display: grid; gap: 2px; padding: 10px; border-top: 1px solid rgba(255, 255, 255, .08); }
+.sidebar-logout { margin: 0; }
 .nav-item-logout { color: #f2a7ae; }
 .nav-item-logout:hover { color: #ffd0d4; background: rgba(229, 72, 77, .14); }
 
-/* Collapsed to icons (desktop only): expands again while the pointer is over it, as in Figma. */
+/* ---------- Desktop (wider than 1024px): icon rail that expands on hover or keyboard focus ----------
+   The sidebar width and the page's left margin both use --sidebar-w, so the page is PUSHED over (not covered)
+   and both move together. States on <body>: none = rail (72px); .sidebar-peek = opened for now by app.js
+   (150ms after the pointer arrives, 300ms after it leaves, at once on keyboard focus); .sidebar-pinned = kept
+   open (pin button, preference cookie read by header.php). --rail-o is 0 in the rail and 1 when open: it fades
+   the labels, so icons never move. Without JavaScript the rail opens on :hover / :focus-within over the page. */
+.sidebar-pin { display: none; }
 @media (min-width: 1025px) {
-body.sidebar-collapsed { --sidebar-w: 72px; }
-body.sidebar-collapsed .sidebar:not(:hover) .brand-text,
-body.sidebar-collapsed .sidebar:not(:hover) .sidebar-role,
-body.sidebar-collapsed .sidebar:not(:hover) .nav-label,
-body.sidebar-collapsed .sidebar:not(:hover) .nav-group-title { display: none; }
-body.sidebar-collapsed .sidebar:not(:hover) .nav-item { justify-content: center; padding: 9px 0; }
-body.sidebar-collapsed .sidebar:not(:hover) .nav-badge { position: absolute; top: 2px; right: 6px; min-width: 16px; padding: 0 4px; font-size: 10px; }
-body.sidebar-collapsed .sidebar:not(:hover) .sidebar-collapse { display: none; }
-body.sidebar-collapsed .sidebar:hover { width: 252px; box-shadow: 8px 0 30px rgba(0, 0, 0, .25); }
-body.sidebar-collapsed .sidebar-collapse .icon { transform: scaleX(-1); }
+  body.app { --sidebar-w: 72px; --rail-o: 0; }
+  body.app.sidebar-pinned, body.app.sidebar-peek { --sidebar-w: 252px; --rail-o: 1; }
+  body.app:not(.has-js) .sidebar:hover, body.app:not(.has-js) .sidebar:focus-within {
+    --rail-o: 1; width: 252px; box-shadow: var(--shadow-pop);
+  }
+  .sidebar { overflow: hidden; transition: width .22s ease-in-out, box-shadow .22s ease-in-out; }
+  .app-main { transition: margin-left .22s ease-in-out; }
+  .sidebar-nav { overflow-x: hidden; }
+
+  /* Everything keeps its place; only text fades. Icons sit in the middle of the 72px rail. */
+  .sidebar-brand { padding: 0 12px 0 18px; }
+  .brand-text, .nav-label, .nav-group-title > span, .nav-group-title > .icon, .sidebar-pin-label {
+    opacity: var(--rail-o); transition: opacity .18s ease-in-out; white-space: nowrap;
+  }
+  .sidebar-role {
+    max-height: calc(var(--rail-o) * 140px); padding-top: calc(var(--rail-o) * 16px); padding-bottom: calc(var(--rail-o) * 12px);
+    overflow: hidden; opacity: var(--rail-o); transition: max-height .22s ease-in-out, padding .22s ease-in-out, opacity .18s ease-in-out;
+  }
+  .sidebar-role > * { white-space: nowrap; }
+  .nav-item { padding: 9px 17px; }
+  /* Section titles keep their height in the rail and show a short line instead of the text */
+  .nav-group-title { position: relative; }
+  .nav-group-title::before {
+    content: ""; position: absolute; left: 17px; top: 50%; width: 18px; height: 1px; margin-top: 2px;
+    background: rgba(255, 255, 255, .18); opacity: calc(1 - var(--rail-o)); transition: opacity .18s ease-in-out;
+  }
+  /* Count badges: a small dot-number on the icon in the rail, at the end of the row when open */
+  .nav-badge { position: absolute; top: 3px; left: 31px; min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
+  body.sidebar-pinned .nav-badge, body.sidebar-peek .nav-badge,
+  body:not(.has-js) .sidebar:is(:hover, :focus-within) .nav-badge {
+    position: static; min-width: 20px; padding: 1px 7px; font-size: 11px; line-height: inherit;
+  }
+  .sidebar-close { display: none; }
+
+  /* Pin button at the bottom (needs JavaScript) */
+  body.has-js .sidebar-pin { display: flex; }
+  .sidebar-pin[aria-pressed="true"] { color: #fff; }
+  .sidebar-pin[aria-pressed="true"] .icon { transform: rotate(45deg); }
+  .sidebar-pin .icon { transition: transform .2s ease-in-out; }
+}
+@media (min-width: 1025px) and (prefers-reduced-motion: reduce) {
+  .sidebar, .app-main, .sidebar-role, .brand-text, .nav-label, .nav-group-title > span, .nav-group-title > .icon,
+  .nav-group-title::before, .sidebar-pin-label, .sidebar-pin .icon { transition: none; }
 }
 
 /* Top bar */
@@ -901,7 +941,6 @@ body.auth .login-submit { height: 54px; padding: 0 20px; border-radius: 10px; ma
   .topbar { padding: 0 16px; gap: 12px; }
   .topbar-menu { display: grid; }
   .sidebar-close { display: grid; }
-  .sidebar-collapse { display: none; }
 }
 @media (max-width: 820px) {
   .profile-text, .profile-menu > summary > .icon { display: none; }

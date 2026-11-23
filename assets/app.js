@@ -356,22 +356,50 @@
       if (ev.key === 'Escape' && document.body.classList.contains('nav-open')) setDrawer(false);
     });
 
-    // Collapse to icons (desktop). Remembered for a year in a preference cookie the server reads (header.php).
-    var collapseBtn = $('[data-sidebar-collapse]');
-    if (collapseBtn) {
-      var syncCollapse = function () {
-        var on = document.body.classList.contains('sidebar-collapsed');
-        collapseBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        collapseBtn.setAttribute('aria-label', on ? 'Expand menu' : 'Collapse menu');
-        collapseBtn.title = collapseBtn.getAttribute('aria-label');
-      };
-      collapseBtn.addEventListener('click', function () {
-        var on = document.body.classList.toggle('sidebar-collapsed');
+    // Desktop icon rail (style.css, "Desktop ... icon rail"): opens on hover after 150ms, closes 300ms after
+    // the pointer leaves (no flicker when passing over it), opens at once on keyboard focus. The page is pushed.
+    var body = document.body;
+    body.classList.add('has-js');   // turns off the no-JavaScript :hover fallback
+    var desktop = window.matchMedia('(min-width: 1025px)');
+    var openTimer = 0, closeTimer = 0;
+    var setPeek = function (open, delay) {
+      clearTimeout(openTimer); clearTimeout(closeTimer);
+      var apply = function () { body.classList.toggle('sidebar-peek', open); };
+      if (!delay) { apply(); return; }
+      if (open) openTimer = setTimeout(apply, delay); else closeTimer = setTimeout(apply, delay);
+    };
+    var keyboardInside = function () { return !!sidebar.querySelector(':focus-visible'); };
+    sidebar.addEventListener('mouseenter', function () { if (desktop.matches) setPeek(true, 150); });
+    sidebar.addEventListener('mouseleave', function () { if (!keyboardInside()) setPeek(false, 300); });
+    sidebar.addEventListener('focusin', function () {
+      if (desktop.matches && sidebar.querySelector(':focus-visible')) setPeek(true, 0);
+    });
+    sidebar.addEventListener('focusout', function (ev) {
+      if (!sidebar.contains(ev.relatedTarget) && !sidebar.matches(':hover')) setPeek(false, 300);
+    });
+    desktop.addEventListener && desktop.addEventListener('change', function () { setPeek(false, 0); });
+
+    // Pin: keeps the menu open. Remembered for a year in a preference cookie the server reads (header.php).
+    var pinBtn = $('[data-sidebar-pin]');
+    if (pinBtn) {
+      pinBtn.addEventListener('click', function () {
+        var pinned = body.classList.toggle('sidebar-pinned');
         var path = (document.querySelector('link[rel=stylesheet]').getAttribute('href') || '/').replace(/assets\/.*$/, '');
-        document.cookie = 'pmsg_sidebar=' + (on ? 'collapsed' : 'open') + '; path=' + path + '; max-age=31536000; SameSite=Lax';
-        syncCollapse();
+        document.cookie = 'pmsg_sidebar_pin=' + (pinned ? '1' : '0') + '; path=' + path + '; max-age=31536000; SameSite=Lax'
+          + (location.protocol === 'https:' ? '; Secure' : '');
+        pinBtn.setAttribute('aria-pressed', pinned ? 'true' : 'false');
+        pinBtn.title = pinned ? 'Let the menu fold away' : 'Keep the menu open';
+        $('.sidebar-pin-label', pinBtn).textContent = pinned ? 'Menu kept open' : 'Keep menu open';
+        if (!pinned) setPeek(true, 0);   // still under the pointer: fold away when it leaves
       });
-      syncCollapse();
+    }
+
+    // When the page width has changed (rail opened or closed), tell anything that draws to its width (charts).
+    var appMain = $('.app-main');
+    if (appMain) {
+      appMain.addEventListener('transitionend', function (ev) {
+        if (ev.target === appMain && ev.propertyName === 'margin-left') window.dispatchEvent(new Event('resize'));
+      });
     }
 
     // Fold / unfold menu sections; remembered per browser tab.

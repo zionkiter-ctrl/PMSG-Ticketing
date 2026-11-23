@@ -8,7 +8,7 @@
 // Signed-in pages use the Figma "shell" (Design/figma-export/src/shell.tsx): a left sidebar with the
 // menu for the person's role, grouped in sections with icons and counts, and a top bar with the
 // breadcrumb, the team chip, search and the profile menu. Works without JavaScript (app.js only adds
-// conveniences: folding sections, closing menus on outside click, remembering a collapsed sidebar).
+// conveniences: folding sections, closing menus on outside click, opening the icon rail on hover, the pin).
 //
 // This file runs in the page's own scope, so every variable it creates starts with $nav... (or is one of
 // the documented ones above) and can never overwrite the page's $counts, $team, $mine, ...
@@ -27,9 +27,11 @@ $shell      = !$bare && $viewer;     // footer.php closes the .app-main wrapper 
 
 if ($shell) {
     require_once __DIR__ . '/../lib/tickets.php';
-    // "Collapse menu" is remembered in a plain preference cookie set by app.js (no personal data).
-    if (($_COOKIE['pmsg_sidebar'] ?? '') === 'collapsed') {
-        $body_class .= ' sidebar-collapsed';
+    // Desktop: the sidebar is an icon rail that opens on hover; the pin keeps it open. The pin is remembered
+    // in a plain preference cookie set by app.js (no personal data), read here so the page is drawn right away.
+    $navPinned = ($_COOKIE['pmsg_sidebar_pin'] ?? '') === '1';
+    if ($navPinned) {
+        $body_class .= ' sidebar-pinned';
     }
     $navRole    = in_array($viewer['role'], ['admin', 'it_manager'], true) ? 'admin' : $viewer['role'];
     $navIsStaff = is_staff($viewer);
@@ -121,8 +123,6 @@ if ($shell) {
       <span class="brand-mark" aria-hidden="true">P</span>
       <span class="brand-text"><b>PMSG</b><span>TICKETING SYSTEM</span></span>
     </a>
-    <button type="button" class="sidebar-collapse" data-sidebar-collapse aria-label="Collapse menu" aria-pressed="false"
-            title="Collapse menu"><?= icon('panel-left', 18) ?></button>
     <a class="sidebar-close" href="#main" aria-label="Close menu" data-sidebar-close><?= icon('x', 18) ?></a>
   </div>
 
@@ -154,10 +154,15 @@ if ($shell) {
     <?php endforeach; ?>
   </nav>
 
-  <form method="post" action="<?= e(url('logout.php')) ?>" class="sidebar-logout">
-    <?= csrf_field() ?>
-    <button type="submit" class="nav-item nav-item-logout" title="Logout"><?= icon('log-out', 18) ?><span class="nav-label">Logout</span></button>
-  </form>
+  <div class="sidebar-foot">
+    <button type="button" class="nav-item sidebar-pin" data-sidebar-pin aria-pressed="<?= $navPinned ? 'true' : 'false' ?>"
+            title="<?= $navPinned ? 'Let the menu fold away' : 'Keep the menu open' ?>"><?= icon('pin', 18) ?><span
+            class="nav-label sidebar-pin-label"><?= $navPinned ? 'Menu kept open' : 'Keep menu open' ?></span></button>
+    <form method="post" action="<?= e(url('logout.php')) ?>" class="sidebar-logout">
+      <?= csrf_field() ?>
+      <button type="submit" class="nav-item nav-item-logout" title="Logout"><?= icon('log-out', 18) ?><span class="nav-label">Logout</span></button>
+    </form>
+  </div>
 </aside>
 <a class="drawer-overlay" href="#main" aria-label="Close menu" data-sidebar-close tabindex="-1"></a>
 

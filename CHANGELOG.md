@@ -1,5 +1,19 @@
 # Changelog
 
+## Sidebar icon rail (2026-11-23)
+
+No database changes.
+
+### Changed
+- Desktop (> 1024px): the sidebar is a 72px icon rail by default. It opens to 252px on hover (after 150ms) or
+  keyboard focus (at once) and closes 300ms after the pointer leaves. The page is pushed over, not covered; width
+  and content move together (220ms), instantly with reduced motion. Section titles become a short line and count
+  badges a dot on the icon in the rail, so icons never move. The active page stays highlighted.
+- "Keep menu open" pin at the bottom (remembered in the `pmsg_sidebar_pin` preference cookie); the old collapse
+  button and `pmsg_sidebar` cookie are gone, so everyone starts with the rail.
+- Phones and tablets (≤ 1024px): unchanged slide-in drawer with backdrop.
+- When the rail finishes opening or closing, a resize event is sent so charts can redraw.
+
 ## Light / dark switch (2026-11-23)
 
 No database changes.
