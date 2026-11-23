@@ -14,6 +14,10 @@ if (!$ticket || !can_view_ticket($me, $ticket)) {
 }
 $ref = (string) $ticket['reference'];
 $self = 'tickets/view.php?ref=' . rawurlencode($ref);
+// Seeing the ticket = its notifications are read (the one GET exception, RULES.md §4.4). Only the viewer's own marks.
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    mark_ticket_notifications_read((int) $me['id'], (int) $ticket['id']);
+}
 $staff = is_staff($me);
 // "ITG support", "TSG support", ... (older tickets without a team: "the support team")
 $supportName = $ticket['support_group'] ? $ticket['support_group'] . ' support' : 'the support team';

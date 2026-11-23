@@ -103,6 +103,15 @@
     other.addEventListener('input', check);
   });
 
+  // ---- Pop-up messages: show the close button (CSS fades normal messages out by itself) ----
+  $$('[data-toast-close]').forEach(function (btn) {
+    btn.hidden = false;
+    btn.addEventListener('click', function () {
+      var toast = btn.closest('[data-toast]');
+      if (toast) toast.remove();
+    });
+  });
+
   // ---- Links that open a folded <details> (e.g. "Still a problem?" -> reopen box) ----
   function openDetails(id) {
     var box = document.getElementById(id);

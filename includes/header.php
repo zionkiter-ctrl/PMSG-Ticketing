@@ -99,6 +99,12 @@ if ($shell) {
     // Search: staff search the queue (all their tickets), everyone else their own tickets.
     $navSearchAction = $navIsStaff ? 'tickets/queue.php' : 'tickets/mine.php';
     $navSearchKeep   = $navIsStaff ? ['view' => 'all', 'status' => 'any'] : ['show' => 'all'];
+    // Bell (Phase 3): unread count and the latest 5. Read after the page's own work, so a ticket the page
+    // just marked read is already counted as read.
+    require_once __DIR__ . '/notification_ui.php';
+    $navUnread = unread_notification_count((int) $viewer['id']);
+    $navNotes  = own_notifications((int) $viewer['id'], false, 1, 5);
+    $navHere   = (string) ($_SERVER['REQUEST_URI'] ?? '');
     $navRoleLabel = role_label($viewer['role']);
     $navInitial = mb_strtoupper(mb_substr($viewer['full_name'], 0, 1));
 }
@@ -188,6 +194,29 @@ if ($shell) {
     <input id="gsearch-q" type="search" name="q" maxlength="100"
            placeholder="<?= $navIsStaff ? 'Search tickets by subject, reference or person…' : 'Search my tickets…' ?>">
   </form>
+  <?php /* Bell: a <details> drop-down like the profile menu (opens without JavaScript too). */ ?>
+  <details class="bell-menu" data-dropdown>
+    <summary class="icon-btn bell-btn" aria-label="Notifications, <?= (int) $navUnread ?> unread">
+      <?= icon('bell', 18) ?>
+      <?php if ($navUnread > 0): ?><span class="bell-count" aria-hidden="true"><?= $navUnread > 9 ? '9+' : (int) $navUnread ?></span><?php endif; ?>
+    </summary>
+    <div class="bell-panel">
+      <div class="bell-head">
+        <strong>Notifications</strong>
+        <span class="bell-head-actions">
+          <a class="link-btn" href="<?= e(url('notifications.php')) ?>">View all</a>
+          <?php if ($navUnread > 0): ?><?= notification_read_all_form($navHere) ?><?php endif; ?>
+        </span>
+      </div>
+      <?php if (!$navNotes): ?>
+        <p class="bell-empty"><?= icon('check-circle', 22) ?><strong>You're all caught up</strong></p>
+      <?php else: ?>
+        <div class="bell-list">
+          <?php foreach ($navNotes as $navNote): ?><?= notification_item($navNote, true) ?><?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+    </div>
+  </details>
   <details class="profile-menu" data-dropdown>
     <summary aria-label="Account menu for <?= e($viewer['full_name']) ?>">
       <span class="avatar" aria-hidden="true"><?= e($navInitial) ?></span>
@@ -196,6 +225,7 @@ if ($shell) {
     </summary>
     <div class="profile-panel">
       <p class="profile-email"><?= e($viewer['email']) ?></p>
+      <a href="<?= e(url('notifications.php')) ?>"><?= icon('bell', 15) ?> Notifications<?php if ($navUnread > 0): ?><span class="profile-count"><?= (int) $navUnread ?></span><?php endif; ?></a>
       <a href="<?= e(url('change_password.php')) ?>"><?= icon('key', 15) ?> Change password</a>
       <?php /* One Light/Dark switch. Before the first switch the page follows the device; app.js then sets the
                switch to match. Without JavaScript the button posts "toggle" to theme.php. */ ?>
@@ -219,6 +249,17 @@ if ($shell) {
 </header>
 <?php endif; ?>
 <main id="main" class="<?= e($main_class) ?>" tabindex="-1">
-<?php if ($flash): ?>
+<?php if ($flash && $shell): ?>
+  <?php /* Pop-up message (Figma toast, UI-REVIEW item 4). CSS fades it out after 6 s and pauses while the mouse or
+           keyboard focus is on it; errors stay until closed. Without JavaScript it still shows (no close button). */
+        $navToastError = $flash['type'] === 'error'; ?>
+  <div class="toasts">
+    <div class="toast toast-<?= e($flash['type']) ?><?= $navToastError ? ' toast-sticky' : '' ?>" role="<?= $navToastError ? 'alert' : 'status' ?>" data-toast>
+      <?= icon($navToastError ? 'alert-circle' : ($flash['type'] === 'ok' ? 'check-circle' : 'info'), 18) ?>
+      <span class="toast-msg"><?= e($flash['message']) ?></span>
+      <button type="button" class="toast-close" aria-label="Dismiss message" data-toast-close hidden><?= icon('x', 15) ?></button>
+    </div>
+  </div>
+<?php elseif ($flash): ?>
   <div class="notice notice-<?= e($flash['type']) ?>" role="status"><?= e($flash['message']) ?></div>
 <?php endif; ?>

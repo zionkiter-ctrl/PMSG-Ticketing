@@ -7,7 +7,7 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 require __DIR__ . '/../includes/bootstrap.php';
-require __DIR__ . '/../lib/mailer.php';
+require_once __DIR__ . '/../lib/mailer.php';
 
 $result = mail_process_queue(50);
 echo date('Y-m-d H:i:s') . " sent {$result['sent']}, failed {$result['failed']}\n";

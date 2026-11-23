@@ -28,11 +28,10 @@ Working tree clean after this handoff commit.
 
 The user said: **add features now, polish the UI later** from UI-REVIEW.md. Candidate features, none started:
 
-1. **Phase 3 – notifications**: bell with unread count, notifications page, pop-up messages, emails through the
-   queue. `notifications` table exists (migration 007); mailer, `email_queue`, `cron/send_email.php`, test mode and
-   `admin/mailbox.php` exist. The Figma comparison table was given at the start of this session but **never
-   approved** — redo it briefly (Figma: `Design/figma-export/src/shell.tsx` Topbar bell, `src/pages/Common.tsx`
-   NotificationsPage, `src/store.tsx`, `screens/notification.png`) and get an OK. Recipients: PLAN.md §6 Phase 3.
+1. ~~**Phase 3 – notifications**~~ — **done** (a)–(f): `lib/notifications.php` (who/what, email text, read/mark),
+   `includes/notification_ui.php`, bell in `header.php`, `notifications.php`, pop-ups (flash → toast), dashboard
+   panel. Set `'app_url'` in config.php for the email link. Open: live bell count without reload (must not
+   refresh the idle timer); Task Scheduler for `cron/send_email.php` (each action sends at most 5 queued emails).
 2. ~~**"Yes, it's fixed"** on resolved tickets (UI-REVIEW E2)~~ — **done** (see CHANGELOG). The CSAT star rating
    from Figma waits for Phase 4.
 3. Phase 4: business-hours SLA, reports, requester feedback, the clean-up job (also: delete drafts > 30 days).

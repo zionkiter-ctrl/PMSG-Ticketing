@@ -11,6 +11,8 @@ declare(strict_types=1);
 // - "The team" = the agents of the ticket's support team plus agents who work every team (not admins:
 //   admins have their own column in the PLAN table).
 
+require_once __DIR__ . '/mailer.php';
+
 const NOTIFY_SUBJECT_MAX = 70;   // the subject is shortened inside messages so they fit in 255 characters
 
 // Notification types => the title shown above the message (bell, notifications page).
@@ -38,8 +40,23 @@ function notification_title(string $type): string
     return NOTIFICATION_TYPES[$type] ?? 'Notification';
 }
 
-// Saves one notification per person. $userIds may contain nulls and repeats; $exceptId (the person acting)
-// is skipped. Inactive accounts are skipped in the INSERT itself.
+// Icon per type (includes/icons.php names), for the bell, the notifications page and the dashboard.
+const NOTIFICATION_ICONS = [
+    'submitted' => 'ticket', 'awaiting_approval' => 'clock', 'approval_needed' => 'clipboard-check',
+    'approved' => 'check-circle', 'declined' => 'x-circle', 'new_ticket' => 'inbox', 'assigned' => 'user-check',
+    'assigned_to_you' => 'user-check', 'reply' => 'message', 'info_needed' => 'alert-circle',
+    'requester_reply' => 'message', 'priority_changed' => 'activity', 'resolved' => 'check-circle',
+    'reopened' => 'alert-triangle', 'confirmed' => 'ticket-check', 'closed' => 'ticket-check',
+];
+
+function notification_icon(string $type): string
+{
+    return NOTIFICATION_ICONS[$type] ?? 'bell';
+}
+
+// Saves one notification per person and queues the matching email (step e). $userIds may contain nulls and
+// repeats; $exceptId (the person acting) is skipped. Inactive accounts are skipped.
+// Runs inside the caller's transaction: if the ticket change fails, neither the notification nor the email is kept.
 function notify(array $userIds, ?int $ticketId, string $type, string $message, ?int $exceptId = null): void
 {
     $ids = [];
@@ -54,10 +71,141 @@ function notify(array $userIds, ?int $ticketId, string $type, string $message, ?
     }
     $message = mb_substr($message, 0, 255);
     $marks = implode(',', array_fill(0, count($ids), '?'));
-    db()->prepare(
-        "INSERT INTO notifications (user_id, ticket_id, type, message)
-         SELECT id, ?, ?, ? FROM users WHERE is_active = 1 AND id IN ({$marks})"
-    )->execute(array_merge([$ticketId, $type, $message], array_values($ids)));
+    $st = db()->prepare("SELECT id, email, full_name FROM users WHERE is_active = 1 AND id IN ({$marks})");
+    $st->execute(array_values($ids));
+    $people = $st->fetchAll();
+    if (!$people) {
+        return;
+    }
+    $reference = null;
+    if ($ticketId !== null) {
+        $r = db()->prepare('SELECT reference FROM tickets WHERE id = ?');
+        $r->execute([$ticketId]);
+        $reference = (string) $r->fetchColumn() ?: null;
+    }
+    $insert = db()->prepare('INSERT INTO notifications (user_id, ticket_id, type, message) VALUES (?, ?, ?, ?)');
+    foreach ($people as $p) {
+        $insert->execute([(int) $p['id'], $ticketId, $type, $message]);
+        [$subject, $text, $html] = notification_email((string) $p['full_name'], $type, $message, $reference);
+        mail_queue((string) $p['email'], (string) $p['full_name'], $subject, $text, $html);
+    }
+    // redirect() sends the queue after the page has gone (helpers.php), so nobody waits for the mail server.
+    $GLOBALS['mail_queued'] = true;
+}
+
+// ---------- Email (step e) ----------
+
+// Full link to a ticket for emails. Only from config.php 'app_url' (never from the request's Host header,
+// which a visitor can fake to plant their own link in other people's email). Null if not set.
+function notification_ticket_link(?string $reference): ?string
+{
+    $app = rtrim((string) (cfg('app_url') ?? ''), '/');
+    if ($reference === null || !preg_match('~^https?://[^\s/]+(/[^\s]*)?$~', $app)) {
+        return null;
+    }
+    return $app . '/tickets/view.php?ref=' . rawurlencode($reference);
+}
+
+// [subject, plain text, HTML] for one notification email.
+function notification_email(string $name, string $type, string $message, ?string $reference): array
+{
+    $app = (string) cfg('app_name');
+    $title = notification_title($type);
+    $first = trim((string) strtok($name, ' ')) ?: 'there';
+    $link = notification_ticket_link($reference);
+    $subject = ($reference ? "[{$reference}] " : '') . $title;
+    $where = $link ? "Open the ticket: {$link}" : "Sign in to {$app} to see it" . ($reference ? " ({$reference})." : '.');
+
+    $text = "Hello {$first},\n\n{$message}\n\n{$where}\n\n"
+          . "You get this email because of your role on this ticket.\n{$app}";
+
+    $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+    $action = $link
+        ? '<p style="margin:0 0 18px"><a href="' . $h($link) . '" style="display:inline-block;padding:10px 18px;background:#1769aa;'
+          . 'color:#ffffff;border-radius:8px;text-decoration:none;font-weight:bold;font-size:14px">Open the ticket</a></p>'
+        : '<p style="margin:0 0 18px;font-size:14px">' . $h($where) . '</p>';
+    $html = '<!doctype html><html><body style="margin:0;padding:24px;background:#eef3f8;font-family:Arial,Helvetica,sans-serif;color:#1f2d3d">'
+          . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">'
+          . '<table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:12px;overflow:hidden">'
+          . '<tr><td style="background:#1769aa;color:#ffffff;padding:18px 28px;font-size:15px;font-weight:bold">' . $h($app) . '</td></tr>'
+          . '<tr><td style="padding:28px">'
+          . '<p style="margin:0 0 6px;font-size:13px;color:#5b6b7c">' . $h($reference ?? '') . '</p>'
+          . '<p style="margin:0 0 14px;font-size:18px;font-weight:bold">' . $h($title) . '</p>'
+          . '<p style="margin:0 0 14px;font-size:15px">Hello ' . $h($first) . ',</p>'
+          . '<p style="margin:0 0 18px;font-size:15px">' . $h($message) . '</p>'
+          . $action
+          . '<p style="margin:0;font-size:12px;color:#5b6b7c">You get this email because of your role on this ticket.</p>'
+          . '</td></tr></table></td></tr></table></body></html>';
+    return [$subject, $text, $html];
+}
+
+// ---------- Reading and marking (bell, notifications page, dashboard) ----------
+
+const NOTIFICATIONS_PER_PAGE = 25;
+
+function unread_notification_count(int $userId): int
+{
+    $st = db()->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0');
+    $st->execute([$userId]);
+    return (int) $st->fetchColumn();
+}
+
+function notification_counts(int $userId): array
+{
+    $st = db()->prepare('SELECT COUNT(*) AS total, COALESCE(SUM(is_read = 0), 0) AS unread FROM notifications WHERE user_id = ?');
+    $st->execute([$userId]);
+    $r = $st->fetch();
+    return ['all' => (int) $r['total'], 'unread' => (int) $r['unread']];
+}
+
+// Newest first, with the ticket reference. $page starts at 1.
+function own_notifications(int $userId, bool $unreadOnly, int $page = 1, int $perPage = NOTIFICATIONS_PER_PAGE): array
+{
+    $offset = max(0, ($page - 1) * $perPage);
+    $st = db()->prepare(
+        'SELECT n.id, n.type, n.message, n.is_read, n.created_at, t.reference
+         FROM notifications n LEFT JOIN tickets t ON t.id = n.ticket_id
+         WHERE n.user_id = ?' . ($unreadOnly ? ' AND n.is_read = 0' : '') . '
+         ORDER BY n.created_at DESC, n.id DESC LIMIT ' . (int) $perPage . ' OFFSET ' . (int) $offset
+    );
+    $st->execute([$userId]);
+    return $st->fetchAll();
+}
+
+// Marks one of the person's own notifications read. Returns its ticket reference ('' if none), or null if
+// the id is not theirs (someone else's id is simply ignored).
+function mark_notification_read(int $userId, int $id): ?string
+{
+    $st = db()->prepare('SELECT t.reference FROM notifications n LEFT JOIN tickets t ON t.id = n.ticket_id
+                         WHERE n.id = ? AND n.user_id = ?');
+    $st->execute([$id, $userId]);
+    $row = $st->fetch();
+    if (!$row) {
+        return null;
+    }
+    db()->prepare('UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?')->execute([$id, $userId]);
+    return (string) ($row['reference'] ?? '');
+}
+
+function mark_all_notifications_read(int $userId): int
+{
+    $st = db()->prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0');
+    $st->execute([$userId]);
+    return $st->rowCount();
+}
+
+// Opening a ticket marks the person's notifications about it read (RULES.md §4.4 exception).
+function mark_ticket_notifications_read(int $userId, int $ticketId): void
+{
+    db()->prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ? AND ticket_id = ? AND is_read = 0')
+        ->execute([$userId, $ticketId]);
+}
+
+function delete_own_notification(int $userId, int $id): bool
+{
+    $st = db()->prepare('DELETE FROM notifications WHERE id = ? AND user_id = ?');
+    $st->execute([$id, $userId]);
+    return $st->rowCount() === 1;
 }
 
 // ---------- Who ----------

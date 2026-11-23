@@ -13,6 +13,10 @@ return [
     // Use '' if the app sits at the very top of the website.
     'base_url'       => '/ticketing',
 
+    // Full web address of the app, for the "Open the ticket" link in notification emails.
+    // Leave '' to send emails without a link. Never taken from the browser's request (it can be faked).
+    'app_url'        => 'http://localhost/ticketing',
+
     'db' => [
         'host'    => '127.0.0.1',
         'port'    => 3306,

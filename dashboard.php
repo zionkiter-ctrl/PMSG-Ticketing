@@ -212,6 +212,22 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
       </ul>
     </div>
   </section>
+  <?php /* Recent notifications (Figma employee dashboard): the latest 4; opening one marks it read. */
+        require_once __DIR__ . '/includes/notification_ui.php';
+        $dashNotes = own_notifications((int) $me['id'], false, 1, 4); ?>
+  <section class="panel notes-dash" aria-labelledby="notes-title">
+    <div class="panel-head">
+      <h2 id="notes-title">Recent notifications</h2>
+      <a class="panel-link" href="<?= e(url('notifications.php')) ?>">View all<?= icon('chevron-right', 15) ?></a>
+    </div>
+    <?php if (!$dashNotes): ?>
+      <p class="recent-empty">No notifications yet. Updates on your tickets will appear here.</p>
+    <?php else: ?>
+      <div class="notes-dash-list">
+        <?php foreach ($dashNotes as $dNote): ?><?= notification_item($dNote, true) ?><?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+  </section>
 
 </div>
 </div>

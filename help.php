@@ -21,7 +21,11 @@ $faqs = [
         'Open the ticket from "Needs your attention" on your dashboard and write your answer in the reply box. '
         . 'The team carries on as soon as you reply.',
     'My ticket is "Resolved" but the problem is still there.' =>
-        'Open the ticket and use "Reopen" with a short note about what is still wrong. It goes back to the team.',
+        'Open the ticket and choose "Still a problem?", then write a short note about what is still wrong. '
+        . 'It goes back to the team. If it is fixed, choose "Yes, it\'s fixed" to close the ticket.',
+    'How do I know when something changes on my ticket?' =>
+        'The bell at the top shows a red number for new notifications, and you also get an email. '
+        . 'Click a notification to open the ticket; opening a ticket marks its notifications as read.',
     'Can I save a ticket and finish it later?' =>
         'Yes. On the new ticket form, choose "Save as draft". Your drafts are under My Tickets → Drafts. '
         . 'Attachments are added when you send the ticket.',

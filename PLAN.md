@@ -181,7 +181,9 @@ Each phase ends with its **exit criteria** met, a manual test pass, and a short 
 - ✅ Composer + PHPMailer, SMTP settings in `config.php`, test mode + admin Test mailbox.
 - ✅ Email queue + `cron/send_email.php` (pages never wait on SMTP).
 - ✅ Self-service password reset by emailed 6-digit code.
-- In-app notification bell with unread count, notifications page and pop-ups (as in Figma).
+- ✅ In-app notification bell with unread count, notifications page and pop-ups (as in Figma), an email per
+  notification through the queue, and "Recent notifications" on the employee dashboard (2026-11-23).
+- Later: the bell count updating without a page reload (must not reset the idle sign-out timer).
 - Who is notified (approved 2026-11-20):
 
   | Event | Employee | Whole team | Assigned agent | IT Manager/Admin |
@@ -198,6 +200,8 @@ Each phase ends with its **exit criteria** met, a manual test pass, and a short 
   | Closed | ✔ | | | |
 
 - **Exit:** every event above delivers one email and one in-app notification; a failing SMTP server does not break any page.
+- **Result:** ✅ in test mode (23/23 recipient checks; emails land in the Test mailbox). Real delivery waits for the
+  SMTP details and Task Scheduler running `cron/send_email.php` (§8).
 
 ### Phase 4 — SLA, reports & feedback (≈ 2 weeks)
 - SLA policies per priority, due dates using office hours (`office_days`, `office_start`, `office_end`;

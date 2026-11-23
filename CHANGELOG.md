@@ -1,5 +1,30 @@
 # Changelog
 
+## Phase 3 (b)–(f): bell, notifications page, pop-ups, emails, dashboard panel (2026-11-23)
+
+No database changes. **Optional:** add `'app_url' => 'http://localhost/ticketing',` to `config.php` (see
+`config.example.php`) so notification emails get an "Open the ticket" button; without it they say "Sign in to see it".
+
+### Added
+- **Bell** in the top bar (every role): red unread count (9+), the latest 5, View all, Mark all as read, "You're all
+  caught up". Clicking an item (a POST form) marks it read and opens the ticket. Full width on phones.
+- **Notifications page** (`notifications.php`, also in the profile menu): All / Unread tabs, Mark as read, Delete,
+  25 per page. Only the person's own notifications can be changed; other ids are ignored.
+- Opening a ticket marks your notifications about it read (the one GET exception, added to RULES.md §4.4).
+- **Pop-up messages** (Figma toast) for messages after an action: bottom-right, gone after about 6 s, paused while
+  hovered or focused, × to close; errors stay until closed. Form mistakes still show next to the form.
+- **Emails**: one per notification through the email queue (subject "[PMSG-…] Ticket resolved"). `redirect()` sends
+  queued email after the page has gone; `cron/send_email.php` sends the rest. Link only from `app_url`, never from
+  the request's Host header.
+- Employee dashboard: **Recent notifications** (latest 4) under the status chart.
+- FAQs: "Still a problem?" / "Yes, it's fixed" wording and a question about notifications.
+
+### Changed
+- `safe_back()` helper (also used by `theme.php`); `lib/mailer.php` is loaded with `require_once` everywhere.
+
+### Later
+- Bell count updating without a page reload.
+
 ## Phase 3 (a): notifications are recorded at each event (2026-11-23)
 
 No database changes (uses the `notifications` table from migration 007). Nothing is shown yet: the bell,

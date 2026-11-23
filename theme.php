@@ -17,10 +17,4 @@ if ($choice === 'toggle') {
 save_theme_choice($choice);
 
 // Back to the page the menu was on: only an app-relative path, never another site.
-$back = (string) ($_POST['back'] ?? '');
-$base = base() . '/';
-if (str_starts_with($back, $base) && !str_contains($back, '//') && !str_contains($back, '\\')
-    && strlen($back) <= 500) {
-    redirect(substr($back, strlen($base)));
-}
-redirect('dashboard.php');
+redirect(safe_back((string) ($_POST['back'] ?? ''), 'dashboard.php'));

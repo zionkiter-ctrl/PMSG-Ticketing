@@ -19,10 +19,28 @@ function url(string $path): string
 }
 
 // Only ever redirects inside the app: $path is always an app-relative path we chose.
+// If this request queued email (ticket notifications), the queue is sent after the browser has gone,
+// so the person never waits for the mail server (lib/mailer.php).
 function redirect(string $path): never
 {
+    if (!empty($GLOBALS['mail_queued'])) {
+        require_once __DIR__ . '/../lib/mailer.php';
+        redirect_and_send_mail($path);
+    }
     header('Location: ' . url($path));
     exit;
+}
+
+// A "back" address posted by a form, as an app-relative path for redirect(); $fallback if it is not a
+// path inside this app (never another site).
+function safe_back(string $back, string $fallback): string
+{
+    $base = base() . '/';
+    if (str_starts_with($back, $base) && !str_contains($back, '//') && !str_contains($back, '\\')
+        && strlen($back) <= 500) {
+        return substr($back, strlen($base));
+    }
+    return $fallback;
 }
 
 // Builds a link to $path with the given query values, dropping empty ones (keeps filters bookmarkable).

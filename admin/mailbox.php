@@ -3,7 +3,7 @@
 // is saved as a file instead, and admins read it here (e.g. a "Forgot password?" code during a demo).
 // Switches itself off (404) once real sending is set up ('transport' => 'smtp').
 require __DIR__ . '/../includes/bootstrap.php';
-require __DIR__ . '/../lib/mailer.php';
+require_once __DIR__ . '/../lib/mailer.php';
 $me = require_role(['admin']);
 
 if (!mail_test_mode()) {

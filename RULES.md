@@ -60,6 +60,7 @@ The project plan and phases are in [PLAN.md](PLAN.md).
 
 ### 4.4 Forms & CSRF
 - Every state-changing request is a **POST** with `csrf_field()` and `csrf_check()` first thing in the POST branch. GET requests never change data (sign-out included).
+  *One exception (agreed 2026-11-23):* opening a ticket page marks **the viewer's own** notifications about that ticket as read. It changes nothing anyone else can see.
 - Validate with allow-lists (roles, statuses, priorities) and length limits that match the database column.
 
 ### 4.5 Database
