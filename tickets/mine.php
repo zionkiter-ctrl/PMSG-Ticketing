@@ -12,8 +12,11 @@ const MINE_TABS = [
     'closed'   => 'Closed',
     'all'      => 'All',
 ];
+// "Drafts" (saved, not yet sent) appears once migration 008 has run.
+$draftsOn = drafts_available();
+$mineTabs = MINE_TABS + ($draftsOn ? ['drafts' => 'Drafts'] : []);
 $show = (string) ($_GET['show'] ?? 'active');
-if (!isset(MINE_TABS[$show])) {
+if (!isset($mineTabs[$show])) {
     $show = 'active';
 }
 $q = clean_line((string) ($_GET['q'] ?? ''));
@@ -36,10 +39,19 @@ if ($q !== '') {
 }
 
 $perPage = (int) cfg('tickets_per_page');
-[$rows, $total, $page] = ticket_rows($where, $params, 't.updated_at DESC, t.id DESC', page_number(), $perPage);
+$drafts = [];
+if ($show === 'drafts') {
+    $rows = []; $total = 0; $page = 1;
+    $drafts = own_drafts($me);
+    if ($q !== '') {
+        $drafts = array_values(array_filter($drafts, static fn(array $d): bool => mb_stripos($d['subject'], $q) !== false));
+    }
+} else {
+    [$rows, $total, $page] = ticket_rows($where, $params, 't.updated_at DESC, t.id DESC', page_number(), $perPage);
+}
 $counts = my_ticket_counts($me);
 $tabCounts = ['active' => $counts['in_hand'] + $counts['waiting'], 'approval' => $counts['pending_approval'],
-              'waiting' => $counts['waiting']];
+              'waiting' => $counts['waiting']] + ($draftsOn ? ['drafts' => count_own_drafts($me)] : []);
 $keep = ['q' => $q];
 
 $page_title = 'My tickets';
@@ -62,7 +74,7 @@ require __DIR__ . '/../includes/header.php';
 <?php endif; ?>
 
 <div class="list-head">
-  <?= filter_tabs('tickets/mine.php', 'show', $show, MINE_TABS, $keep, $tabCounts) ?>
+  <?= filter_tabs('tickets/mine.php', 'show', $show, $mineTabs, $keep, $tabCounts) ?>
   <form method="get" action="<?= e(url('tickets/mine.php')) ?>" class="search-form" role="search">
     <input type="hidden" name="show" value="<?= e($show) ?>">
     <label for="q" class="visually-hidden">Search my tickets</label>
@@ -71,7 +83,45 @@ require __DIR__ . '/../includes/header.php';
   </form>
 </div>
 
-<?php if (!$rows): ?>
+<?php if ($show === 'drafts'): ?>
+  <?php if (!$drafts): ?>
+    <div class="empty panel">
+      <p><?= $q !== '' ? 'No drafts match your search.' : 'No saved drafts.' ?></p>
+      <p class="muted small">On the new ticket form, "Save as draft" keeps what you typed so you can finish later.</p>
+      <p><a href="<?= e(url('tickets/new.php')) ?>">Create New Ticket →</a></p>
+    </div>
+  <?php else: ?>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">Draft</th><th scope="col">Team</th><th scope="col">Last saved</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+        </thead>
+        <tbody>
+        <?php foreach ($drafts as $d): $dSubject = $d['subject'] !== '' ? $d['subject'] : '(no subject yet)'; ?>
+          <tr>
+            <td data-label="Draft">
+              <a class="ticket-link" href="<?= e(url_with('tickets/new.php', ['draft' => (int) $d['id']])) ?>"><?= e($dSubject) ?></a>
+              <span class="ref small muted">Not sent<?= $d['request_type'] ? ' · ' . e(request_type_label($d['request_type'])) : '' ?></span>
+            </td>
+            <td data-label="Team"><?= $d['support_group'] ? team_badge($d['support_group']) : '<span class="muted small">Not chosen</span>' ?></td>
+            <td data-label="Last saved" class="small"><?= time_tag($d['updated_at']) ?></td>
+            <td data-label="Actions" class="draft-actions">
+              <a class="btn btn-quiet" href="<?= e(url_with('tickets/new.php', ['draft' => (int) $d['id']])) ?>">Continue<span class="visually-hidden"> <?= e($dSubject) ?></span></a>
+              <form method="post" action="<?= e(url('tickets/draft_delete.php')) ?>" class="inline"
+                    data-confirm="Delete the draft &quot;<?= e($dSubject) ?>&quot;? This cannot be undone.">
+                <?= csrf_field() ?>
+                <input type="hidden" name="id" value="<?= (int) $d['id'] ?>">
+                <button type="submit" class="btn btn-danger"><?= icon('trash', 14) ?> Delete<span class="visually-hidden"> <?= e($dSubject) ?></span></button>
+              </form>
+            </td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted small list-foot"><?= count($drafts) ?> draft<?= count($drafts) === 1 ? '' : 's' ?> · drafts are only visible to you</p>
+  <?php endif; ?>
+<?php elseif (!$rows): ?>
   <div class="empty panel">
     <?php if ($q !== '' || $show !== 'all'): ?>
       <p>No tickets match this view.</p>

@@ -4,6 +4,8 @@
 // Each choice only offers what fits the one before it. The server rebuilds and re-checks the whole chain,
 // so routing and approval never depend on the browser. assets/app.js makes the chain update instantly;
 // without JavaScript the "Continue" buttons reload the page with the next step.
+// "Save as draft" keeps the form for later (table ticket_drafts, once migration 008 has run); ?draft=ID opens it
+// again. Sending a ticket from a draft removes the draft. Attachments are not kept in drafts.
 require __DIR__ . '/../includes/bootstrap.php';
 $me = require_login();
 require __DIR__ . '/../includes/ticket_ui.php';
@@ -13,20 +15,22 @@ $catalog = request_catalog();
 $form = ['support_group' => '', 'request_type' => '', 'category' => 0, 'subcategory' => 0,
          'subject' => '', 'department_id' => 0, 'priority' => 'medium', 'description' => ''];
 $error = '';
+$draftsOn = drafts_available();
+$draft = null;     // the person's own draft being edited, if any
 
-// Reads the chain from POST and drops any choice that no longer fits the choice above it.
-function read_request_chain(array $catalog): array
+// Reads the chain from $in (POST or a saved draft) and drops any choice that no longer fits the one above it.
+function read_request_chain(array $catalog, array $in): array
 {
-    $group = (string) ($_POST['support_group'] ?? '');
+    $group = (string) ($in['support_group'] ?? '');
     $group = isset(GROUP_REQUEST_TYPES[$group]) ? $group : '';
-    $type = (string) ($_POST['request_type'] ?? '');
+    $type = (string) ($in['request_type'] ?? '');
     if ($group !== '' && count(GROUP_REQUEST_TYPES[$group]) === 1) {
         $type = GROUP_REQUEST_TYPES[$group][0];  // e.g. CCG and TSG only take service requests
     } elseif ($group === '' || !in_array($type, GROUP_REQUEST_TYPES[$group], true)) {
         $type = '';
     }
-    $categoryId = (int) ($_POST['category'] ?? 0);
-    $subId = (int) ($_POST['subcategory'] ?? 0);
+    $categoryId = (int) ($in['category'] ?? 0);
+    $subId = (int) ($in['subcategory'] ?? 0);
     $category = null;
     foreach (($group && $type) ? $catalog[$group][$type] : [] as $c) {
         if ($c['id'] === $categoryId) {
@@ -42,12 +46,33 @@ function read_request_chain(array $catalog): array
     return ['support_group' => $group, 'request_type' => $type, 'category' => $categoryId, 'subcategory' => $subId];
 }
 
+// Opening a saved draft (GET ?draft=ID): only the person's own; anything else is "not found".
+$draftId = (int) ($_SERVER['REQUEST_METHOD'] === 'POST' ? ($_POST['draft_id'] ?? 0) : ($_GET['draft'] ?? 0));
+if ($draftId > 0) {
+    $draft = $draftsOn ? find_own_draft($me, $draftId) : null;
+    if (!$draft && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+        not_found();
+    }
+    if (!$draft) {
+        $draftId = 0;   // deleted meanwhile: saving makes a new draft, sending works as usual
+    }
+}
+if ($draft && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $saved = draft_to_form($draft);
+    $form = read_request_chain($catalog, $saved) + [
+        'subject'       => $saved['subject'],
+        'department_id' => $saved['department_id'],
+        'priority'      => in_array($saved['priority'], TICKET_PRIORITIES, true) ? $saved['priority'] : 'medium',
+        'description'   => $saved['description'],
+    ];
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (post_was_too_large()) {
         $error = 'Your attachments are too large to send together. Attach fewer or smaller files and try again.';
     } else {
         csrf_check();
-        $form = read_request_chain($catalog) + [
+        $form = read_request_chain($catalog, $_POST) + [
             'subject'       => clean_line((string) ($_POST['subject'] ?? '')),
             'department_id' => (int) ($_POST['department_id'] ?? 0),
             'priority'      => (string) ($_POST['priority'] ?? ''),
@@ -56,6 +81,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $refreshOnly = (string) ($_POST['step'] ?? '') === 'refresh';
         if ($refreshOnly && !in_array($form['priority'], TICKET_PRIORITIES, true)) {
             $form['priority'] = 'medium';
+        }
+
+        // "Save as draft": keep everything typed so far, no validation of the request itself.
+        if ($draftsOn && ($_POST['save_draft'] ?? '') === '1') {
+            if (!in_array($form['priority'], TICKET_PRIORITIES, true)) {
+                $form['priority'] = 'medium';
+            }
+            [$savedId, $draftError] = save_draft($me, $form, $draftId);
+            if ($draftError === null) {
+                flash_set('ok', 'Draft saved. You can find it under My Tickets → Drafts.'
+                    . (uploaded_files('attachments') ? ' Attachments are not saved with drafts; add them when you send it.' : ''));
+                redirect('tickets/new.php?draft=' . $savedId);
+            }
+            $error = $draftError;
+            $refreshOnly = true;   // show the form again without checking it as a ticket
         }
 
         // "Continue" without JavaScript: just show the next step, no validation.
@@ -70,6 +110,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             if ($error === '') {
                 $ref = create_ticket($me, $form, $leaf, $valid);
+                if ($draftId > 0) {
+                    delete_own_draft($me, $draftId);   // the draft has become this ticket
+                }
                 $team = support_group_label($leaf['support_group'], true);
                 flash_set('ok', (int) $leaf['requires_approval'] === 1
                     ? "Ticket {$ref} was sent to the IT Manager/Admin for approval. Once approved it goes to {$team} support."
@@ -126,10 +169,18 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($error): ?>
   <div class="notice notice-error" role="alert"><?= e($error) ?></div>
 <?php endif; ?>
+<?php if ($draft): ?>
+  <div class="notice notice-info draft-note" role="status">
+    <?= icon('file-pen', 16) ?>
+    <span>You are working on a <strong>draft</strong> saved <?= time_tag($draft['updated_at']) ?>.
+      Sending the ticket removes the draft. <a href="<?= e(url_with('tickets/mine.php', ['show' => 'drafts'])) ?>">All drafts</a></span>
+  </div>
+<?php endif; ?>
 
 <form method="post" action="<?= e(url('tickets/new.php')) ?>" enctype="multipart/form-data" class="panel form-narrow request-form"
       data-busy-form data-request-form data-catalog="<?= e($catalogJson) ?>" data-group-types="<?= e($groupTypesJson) ?>">
   <?= csrf_field() ?>
+  <?php if ($draftId > 0): ?><input type="hidden" name="draft_id" value="<?= (int) $draftId ?>"><?php endif; ?>
 
   <fieldset class="choice-grid" data-step="group">
     <legend>Which team can help?</legend>
@@ -227,8 +278,17 @@ require __DIR__ . '/../includes/header.php';
 
     <p class="form-actions">
       <button type="submit" class="btn" data-busy-label="Sending…">Send ticket</button>
+      <?php if ($draftsOn): ?>
+        <button type="submit" name="save_draft" value="1" class="btn btn-quiet" formnovalidate><?= icon('file-pen', 15) ?> Save as draft</button>
+      <?php endif; ?>
       <a class="btn btn-quiet" href="<?= e(url('tickets/mine.php')) ?>">Cancel</a>
     </p>
   </div>
+  <?php if ($draftsOn): /* before the details step is shown: save what is chosen so far */ ?>
+    <p class="form-actions early-draft">
+      <button type="submit" name="save_draft" value="1" class="btn btn-quiet" formnovalidate><?= icon('file-pen', 15) ?> Save as draft</button>
+      <span class="hint">Keep your choices and finish later.</span>
+    </p>
+  <?php endif; ?>
 </form>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

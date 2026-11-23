@@ -1,5 +1,21 @@
 # Changelog
 
+## Saved drafts (2026-11-23)
+
+**Upgrade:** back up the database first, then run `database/migrations/008_ticket_drafts.sql` in phpMyAdmin
+(adds one table, safe to run again). Done on this PC 2026-11-23. Until it has run, draft features stay hidden.
+
+### Added
+- New ticket form: **Save as draft** (as soon as a team is chosen, and next to Send ticket). A note shows when a
+  draft is being edited; saving again updates it; sending the ticket removes the draft. Attachments are not kept.
+- My Tickets → **Drafts** tab (count, Continue, Delete with confirmation). Only the owner sees their drafts;
+  other ids are "not found". Drafts have no PMSG number and never appear to staff or in ticket counts.
+- Employee dashboard: **Saved drafts** card; cards follow the page's real width (6 / 3 / 2 per row).
+- Table `ticket_drafts` (migration 008, also in `schema.sql`); max 50 drafts per person.
+
+### Later
+- Delete drafts older than 30 days in the Phase 4 clean-up job.
+
 ## Employee dashboard: Rejected card and "Needs your attention" (2026-11-23)
 
 No database changes.

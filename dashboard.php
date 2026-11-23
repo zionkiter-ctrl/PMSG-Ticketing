@@ -25,9 +25,13 @@ $recent  = $isEmployee ? recent_own_tickets($me, 5) : [];
 $attentionTotal = $isEmployee ? $emp['waiting'] + $emp['resolved'] : 0;   // waiting for a reply or a look at the fix
 $attention = $attentionTotal > 0 ? own_attention_tickets($me, 5) : [];
 $noTickets = $isEmployee && $emp['total'] === 0;   // brand-new employee: friendly start instead of zeros
+$draftCount = $isEmployee && drafts_available() ? count_own_drafts($me) : null;   // null until migration 008 has run
 
 $page_title = 'Home';
 $nav = 'home';
+if ($isEmployee) {
+    $main_class = 'page dash-page';   // the dashboard grids follow the page width (container queries in style.css)
+}
 require __DIR__ . '/includes/header.php';
 ?>
 <?php if ($isEmployee): ?>
@@ -69,9 +73,13 @@ $plural = static fn (int $n, string $word): string => $n . ' ' . $word . ($n ===
     <p>When something is broken or you need a service from ITG, CCG, TSG or IMS, create a ticket.
        You can follow every update here.</p>
     <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create your first ticket</a>
+    <?php if ($draftCount): ?>
+      <p class="dash-empty-drafts">You have <?= (int) $draftCount ?> saved draft<?= $draftCount === 1 ? '' : 's' ?>.
+        <a href="<?= e(url_with('tickets/mine.php', ['show' => 'drafts'])) ?>">Continue a draft →</a></p>
+    <?php endif; ?>
   </section>
 <?php else: ?>
-<div class="stats<?= $isEmployee ? ' stats-5' : '' ?>">
+<div class="stats<?= $isEmployee ? ' stats-5' . ($draftCount !== null ? ' stats-6' : '') : '' ?>">
 <?php if ($staff): ?>
   <?php if ($approvals !== null): ?>
     <?= $stat(url('tickets/approvals.php'), $approvals['pending'], 'Waiting for approval', 'clipboard-check', 'warn', $approvals['pending'] > 0) ?>
@@ -95,6 +103,10 @@ $plural = static fn (int $n, string $word): string => $n . ' ' . $word . ($n ===
             'Not approved') ?>
   <?= $stat(url_with('tickets/mine.php', ['show' => 'resolved']), $emp['resolved'] + $emp['closed'], 'Resolved', 'check-circle', 'ok', false,
             $emp['closed'] . ' closed') ?>
+  <?php if ($draftCount !== null): ?>
+    <?= $stat(url_with('tickets/mine.php', ['show' => 'drafts']), $draftCount, 'Saved drafts', 'file-pen', 'drafts', false,
+              $draftCount === 0 ? 'Nothing saved' : 'Not sent yet') ?>
+  <?php endif; ?>
 <?php endif; ?>
 </div>
 

@@ -408,9 +408,28 @@ VALUES
   (652, 'Safety Concern', NULL, 'incident', 'IMS', 0, 652, 'An unsafe condition or practice.'),
   (653, 'Environmental Concern', NULL, 'incident', 'IMS', 0, 653, 'A spill, waste, noise or other environmental issue.');
 
+-- Saved drafts of new tickets (migration 008). Not tickets: no reference, never seen by staff.
+CREATE TABLE IF NOT EXISTS ticket_drafts (
+  id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id        INT UNSIGNED NOT NULL,
+  support_group  ENUM('ITG','CCG','TSG','IMS') NULL,
+  request_type   ENUM('access','incident','service') NULL,
+  category_id    INT UNSIGNED NULL,
+  subcategory_id INT UNSIGNED NULL,
+  department_id  INT UNSIGNED NULL,
+  subject        VARCHAR(150) NOT NULL DEFAULT '',
+  description    TEXT         NOT NULL,
+  priority       ENUM('low','medium','high','critical') NOT NULL DEFAULT 'medium',
+  created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_drafts_user (user_id, updated_at),
+  CONSTRAINT fk_drafts_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 INSERT IGNORE INTO schema_migrations (version) VALUES
   ('001_initial'), ('002_auth_hardening'), ('003_core_ticketing'), ('004_request_types_approval'), ('005_user_departments'),
-  ('006_password_reset'), ('007_four_teams');
+  ('006_password_reset'), ('007_four_teams'), ('008_ticket_drafts');
 
 -- The first admin account is created by opening setup.php in the browser
 -- (it hashes the password properly). No passwords are stored in this file.

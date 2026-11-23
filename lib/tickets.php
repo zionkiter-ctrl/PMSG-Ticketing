@@ -979,6 +979,105 @@ function dashboard_counts(array $user): array
     return array_map('intval', $st->fetch() ?: []);
 }
 
+// ---------- Saved drafts (table ticket_drafts, migration 008) ----------
+// A draft is the new-ticket form saved for later: never a ticket, never seen by staff. Every query is limited to
+// the owner (user_id = ?), so another person's draft id simply is not found (404).
+const DRAFTS_MAX = 50;   // per person, so the table cannot be flooded
+
+// True once migration 008 has been run. Until then every draft feature stays hidden, so no page breaks
+// in the time between updating the code and running the SQL.
+function drafts_available(): bool
+{
+    static $ok = null;
+    if ($ok === null) {
+        $st = db()->prepare('SELECT COUNT(*) FROM schema_migrations WHERE version = ?');
+        $st->execute(['008_ticket_drafts']);
+        $ok = (int) $st->fetchColumn() > 0;
+    }
+    return $ok;
+}
+
+function own_drafts(array $user): array
+{
+    $st = db()->prepare('SELECT id, support_group, request_type, subject, updated_at FROM ticket_drafts
+                         WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT ' . DRAFTS_MAX);
+    $st->execute([(int) $user['id']]);
+    return $st->fetchAll();
+}
+
+function count_own_drafts(array $user): int
+{
+    $st = db()->prepare('SELECT COUNT(*) FROM ticket_drafts WHERE user_id = ?');
+    $st->execute([(int) $user['id']]);
+    return (int) $st->fetchColumn();
+}
+
+function find_own_draft(array $user, int $id): ?array
+{
+    $st = db()->prepare('SELECT * FROM ticket_drafts WHERE id = ? AND user_id = ?');
+    $st->execute([$id, (int) $user['id']]);
+    return $st->fetch() ?: null;
+}
+
+// The new-ticket form values a draft holds (same keys as $form in tickets/new.php).
+function draft_to_form(array $draft): array
+{
+    return [
+        'support_group' => (string) ($draft['support_group'] ?? ''),
+        'request_type'  => (string) ($draft['request_type'] ?? ''),
+        'category'      => (int) ($draft['category_id'] ?? 0),
+        'subcategory'   => (int) ($draft['subcategory_id'] ?? 0),
+        'subject'       => (string) $draft['subject'],
+        'department_id' => (int) ($draft['department_id'] ?? 0),
+        'priority'      => (string) $draft['priority'],
+        'description'   => (string) $draft['description'],
+    ];
+}
+
+// Saves the form as a new draft ($draftId = 0) or over the person's own draft. Returns [id, problem].
+// The form has already been through read_request_chain() / clean_line() / clean_text() in new.php.
+function save_draft(array $user, array $form, int $draftId): array
+{
+    $subject = mb_substr((string) $form['subject'], 0, SUBJECT_MAX);
+    $description = mb_substr((string) $form['description'], 0, TEXT_MAX);
+    if ($form['support_group'] === '' && $subject === '' && $description === '') {
+        return [0, 'There is nothing to save yet. Choose a team or write a subject first.'];
+    }
+    $priority = in_array($form['priority'], TICKET_PRIORITIES, true) ? $form['priority'] : 'medium';
+    $dept = (int) $form['department_id'] > 0 && department_is_active((int) $form['department_id']) ? (int) $form['department_id'] : null;
+    $values = [
+        $form['support_group'] !== '' ? $form['support_group'] : null,
+        $form['request_type'] !== '' ? $form['request_type'] : null,
+        (int) $form['category'] > 0 ? (int) $form['category'] : null,
+        (int) $form['subcategory'] > 0 ? (int) $form['subcategory'] : null,
+        $dept, $subject, $description, $priority,
+    ];
+    if ($draftId > 0) {
+        if (!find_own_draft($user, $draftId)) {
+            return [0, 'That draft no longer exists. Save again to keep a new copy.'];
+        }
+        db()->prepare('UPDATE ticket_drafts SET support_group = ?, request_type = ?, category_id = ?, subcategory_id = ?,
+                       department_id = ?, subject = ?, description = ?, priority = ?, updated_at = NOW()
+                       WHERE id = ? AND user_id = ?')
+            ->execute(array_merge($values, [$draftId, (int) $user['id']]));
+        return [$draftId, null];
+    }
+    if (count_own_drafts($user) >= DRAFTS_MAX) {
+        return [0, 'You already have ' . DRAFTS_MAX . ' saved drafts. Send or delete some first.'];
+    }
+    db()->prepare('INSERT INTO ticket_drafts (support_group, request_type, category_id, subcategory_id, department_id,
+                   subject, description, priority, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute(array_merge($values, [(int) $user['id']]));
+    return [(int) db()->lastInsertId(), null];
+}
+
+function delete_own_draft(array $user, int $id): bool
+{
+    $st = db()->prepare('DELETE FROM ticket_drafts WHERE id = ? AND user_id = ?');
+    $st->execute([$id, (int) $user['id']]);
+    return $st->rowCount() > 0;
+}
+
 // Employee dashboard cards, one query over the person's own tickets.
 // Open = not started yet (incl. waiting for approval); Resolved card = resolved + closed;
 // Rejected = not approved by the IT Manager/Admin. Cancelled tickets only count in the total and the chart.
