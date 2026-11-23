@@ -29,6 +29,16 @@ $page_title = 'Home';
 $nav = 'home';
 require __DIR__ . '/includes/header.php';
 ?>
+<?php if ($isEmployee): ?>
+<div class="page-head dash-head">
+  <div>
+    <p class="page-eyebrow"><time datetime="<?= e(date('Y-m-d')) ?>"><?= e(date('l, F j')) ?></time></p>
+    <h1><?= e($greeting) ?>, <?= e($firstName) ?></h1>
+    <p class="sub">Track your tickets and requests in one place.</p>
+  </div>
+  <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a>
+</div>
+<?php else: ?>
 <div class="page-head">
   <div>
     <h1><?= e($greeting) ?>, <?= e($firstName) ?></h1>
@@ -36,6 +46,7 @@ require __DIR__ . '/includes/header.php';
   </div>
   <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> New ticket</a>
 </div>
+<?php endif; ?>
 
 <?php
 // One stat card as in Figma: icon, number, label, optional detail line.

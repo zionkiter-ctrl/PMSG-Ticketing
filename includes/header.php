@@ -176,7 +176,11 @@ if ($shell) {
   <nav class="crumbs" aria-label="Breadcrumb">
     <span><?= e($navPortal[0]) ?></span><?= icon('chevron-right', 13) ?><b aria-current="page"><?= e($navCrumb) ?></b>
   </nav>
-  <form class="gsearch" method="get" action="<?= e(url($navSearchAction)) ?>" role="search">
+  <?php /* Phones (≤ 820px): only this icon shows; it opens the search box below the top bar (app.js).
+           Without JavaScript it goes to the ticket list, which has its own search box. */ ?>
+  <a class="icon-btn gsearch-toggle" href="<?= e(url_with($navSearchAction, $navSearchKeep)) ?>" data-search-toggle
+     aria-label="Search tickets" aria-controls="gsearch" aria-expanded="false"><?= icon('search', 18) ?></a>
+  <form class="gsearch" id="gsearch" method="get" action="<?= e(url($navSearchAction)) ?>" role="search">
     <?php foreach ($navSearchKeep as $navK => $navV): ?><input type="hidden" name="<?= e($navK) ?>" value="<?= e($navV) ?>"><?php endforeach; ?>
     <?= icon('search', 16) ?>
     <label for="gsearch-q" class="visually-hidden">Search tickets</label>

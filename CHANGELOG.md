@@ -1,5 +1,15 @@
 # Changelog
 
+## Phone search and dashboard heading (2026-11-23)
+
+No database changes.
+
+### Changed
+- Phones (≤ 820px), every page: the top bar shows a search icon instead of a squeezed box; it opens a full-width
+  search box under the bar (Esc or a tap outside closes it). Without JavaScript it links to the ticket list.
+- Employee dashboard heading: date line ("Monday, November 23"), shorter subtitle, button "Create New Ticket"
+  (same as the menu), centred on the heading block.
+
 ## Employee dashboard, phase 2 (2026-11-23)
 
 No database changes. Staff and admin dashboards are unchanged.

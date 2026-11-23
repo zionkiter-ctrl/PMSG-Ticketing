@@ -453,6 +453,30 @@
     showState();
   }
 
+  // ---- Phones: the search icon in the top bar opens the search box below the bar ----
+  var searchToggle = $('[data-search-toggle]'), searchForm = $('#gsearch');
+  if (searchToggle && searchForm) {
+    var searchInput = $('input[type=search]', searchForm);
+    var setSearch = function (open, refocus) {
+      document.body.classList.toggle('search-open', open);
+      searchToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open && searchInput) searchInput.focus();
+      if (!open && refocus) searchToggle.focus();
+    };
+    searchToggle.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      setSearch(!document.body.classList.contains('search-open'), true);
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && document.body.classList.contains('search-open')) setSearch(false, true);
+    });
+    document.addEventListener('click', function (ev) {
+      if (document.body.classList.contains('search-open') && !searchForm.contains(ev.target) && !searchToggle.contains(ev.target)) {
+        setSearch(false, false);
+      }
+    });
+  }
+
   // ---- Drop-down menus (<details data-dropdown>): close on outside click or Escape ----
   $$('details[data-dropdown]').forEach(function (dd) {
     document.addEventListener('click', function (ev) { if (dd.open && !dd.contains(ev.target)) dd.open = false; });
