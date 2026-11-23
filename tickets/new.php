@@ -57,6 +57,11 @@ if ($draftId > 0) {
         $draftId = 0;   // deleted meanwhile: saving makes a new draft, sending works as usual
     }
 }
+// Coming from a team card on the dashboard (?team=ITG): that team is already chosen.
+$preTeam = (string) ($_GET['team'] ?? '');
+if (!$draft && $_SERVER['REQUEST_METHOD'] !== 'POST' && isset(GROUP_REQUEST_TYPES[$preTeam])) {
+    $form = read_request_chain($catalog, ['support_group' => $preTeam]) + $form;
+}
 if ($draft && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $saved = draft_to_form($draft);
     $form = read_request_chain($catalog, $saved) + [

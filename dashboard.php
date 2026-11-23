@@ -110,6 +110,36 @@ $plural = static fn (int $n, string $word): string => $n . ' ' . $word . ($n ===
 <?php endif; ?>
 </div>
 
+<?php if ($isEmployee):
+    // Quick access: a card per support team (opens Create New Ticket with that team chosen), Help center, My requests.
+    $quickTeams = [
+        'ITG' => ['IT Support', 'Devices, systems, access'],
+        'CCG' => ['Cost Control Group', 'Rates, vendors, documents'],
+        'TSG' => ['Technical Services', 'Drawings, reviews, site support'],
+        'IMS' => ['Integrated Management', 'Documents, audits, safety'],
+    ];
+?>
+<nav class="quick-grid" aria-label="Quick access">
+  <?php foreach ($quickTeams as $qTeam => [$qTitle, $qText]): ?>
+    <a class="quick-card quick-<?= e(strtolower($qTeam)) ?>" href="<?= e(url_with('tickets/new.php', ['team' => $qTeam])) ?>">
+      <span class="quick-icon"><?= icon('ticket', 22) ?></span>
+      <span class="quick-text"><strong><span class="visually-hidden">New ticket for </span><?= e($qTitle) ?></strong><span><?= e($qText) ?></span></span>
+      <span class="quick-arrow"><?= icon('arrow-right', 18) ?></span>
+    </a>
+  <?php endforeach; ?>
+  <a class="quick-card quick-tinted quick-help" href="<?= e(url('help.php')) ?>">
+    <span class="quick-icon"><?= icon('book-open', 22) ?></span>
+    <span class="quick-text"><strong>Help center</strong><span>Browse FAQs and answers</span></span>
+    <span class="quick-arrow"><?= icon('arrow-right', 18) ?></span>
+  </a>
+  <a class="quick-card quick-tinted quick-mine" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>">
+    <span class="quick-icon"><?= icon('ticket', 22) ?></span>
+    <span class="quick-text"><strong>My requests</strong><span>View statuses and updates</span></span>
+    <span class="quick-arrow"><?= icon('arrow-right', 18) ?></span>
+  </a>
+</nav>
+<?php endif; ?>
+
 <?php if ($attention): ?>
 <section class="attention-panel" aria-labelledby="attention-title">
   <div class="attention-head">
@@ -191,14 +221,6 @@ $plural = static fn (int $n, string $word): string => $n . ' ' . $word . ($n ===
     </div>
   </section>
 
-  <section class="panel help-card" aria-labelledby="help-title">
-    <span class="help-icon"><?= icon('info', 20) ?></span>
-    <div>
-      <h2 id="help-title">Need help?</h2>
-      <p>Tell a support team what you need and follow the answer here.</p>
-      <a class="panel-link" href="<?= e(url('tickets/new.php')) ?>">Create New Ticket<?= icon('chevron-right', 15) ?></a>
-    </div>
-  </section>
 </div>
 </div>
 <?php endif; ?>

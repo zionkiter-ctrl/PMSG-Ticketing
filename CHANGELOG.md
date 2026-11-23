@@ -1,5 +1,19 @@
 # Changelog
 
+## Quick access cards and Help center (2026-11-23)
+
+No database changes.
+
+### Added
+- Employee dashboard: six quick-access cards below the stat cards (IT Support, Cost Control Group, Technical
+  Services, Integrated Management, Help center, My requests). Team cards open Create New Ticket with that team
+  already chosen (`tickets/new.php?team=ITG`). Order: cards → quick access → Needs your attention → recent + chart.
+- Help center page (`help.php`): FAQs, who does what, what the statuses mean, tips for a good ticket.
+- "← Back" button (`back_button()` in helpers.php): returns to the previous page of the app, or a fallback page.
+
+### Removed
+- The "Need help?" card (replaced by the Help center card).
+
 ## Saved drafts (2026-11-23)
 
 **Upgrade:** back up the database first, then run `database/migrations/008_ticket_drafts.sql` in phpMyAdmin

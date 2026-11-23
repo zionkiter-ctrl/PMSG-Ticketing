@@ -453,6 +453,24 @@
     showState();
   }
 
+  // ---- "← Back": go to the previous page when it was a page of this app (keeps filters and scroll);
+  // otherwise (link opened directly, new tab) the normal link to a sensible page is used. ----
+  $$('[data-back]').forEach(function (link) {
+    link.addEventListener('click', function (ev) {
+      var ref = document.referrer;
+      if (!ref || window.history.length < 2) return;
+      try {
+        var from = new URL(ref);
+        var appBase = new URL(document.querySelector('link[rel=stylesheet]').getAttribute('href').replace(/assets\/.*$/, ''), location.href).pathname;
+        var sameApp = from.origin === location.origin && from.pathname.indexOf(appBase) === 0;
+        if (sameApp && from.href !== location.href && !/\/(login|logout|theme)\.php$/.test(from.pathname)) {
+          ev.preventDefault();
+          window.history.back();
+        }
+      } catch (e) { /* old browser: keep the normal link */ }
+    });
+  });
+
   // ---- Phones: the search icon in the top bar opens the search box below the bar ----
   var searchToggle = $('[data-search-toggle]'), searchForm = $('#gsearch');
   if (searchToggle && searchForm) {

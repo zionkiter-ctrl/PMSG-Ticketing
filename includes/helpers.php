@@ -71,6 +71,15 @@ function time_ago(?string $value): string
     return '';
 }
 
+// "← Back" above the title of pages you open by clicking into something (ticket, form, help).
+// The link goes to $fallback; app.js turns it into "previous page" when that page is part of this app,
+// so you land back on the exact list or filter you came from. Needs includes/icons.php (loaded by header.php).
+function back_button(string $fallback, string $label = 'Back'): string
+{
+    return '<a class="back-btn" href="' . e(url($fallback)) . '" data-back>' . icon('arrow-left', 16)
+         . '<span>' . e($label) . '</span></a>';
+}
+
 // Relative time with the full date on hover, for lists.
 function time_tag(?string $value, string $empty = '—'): string
 {
