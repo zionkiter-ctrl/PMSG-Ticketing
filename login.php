@@ -4,14 +4,16 @@
 // where the person lands (home_for()) and which colours they see (theme_code()).
 require __DIR__ . '/includes/bootstrap.php';
 require __DIR__ . '/includes/icons.php';
+require __DIR__ . '/includes/auth_alert.php';
 
 if ($signedIn = current_user()) {
     redirect(home_for($signedIn));
 }
 
-$error    = '';
-$email    = remembered_email();
-$remember = true;   // ticked by default, as in the design; it only ever remembers the email address
+$error       = '';
+$fieldErrors = [];   // 'email' / 'password' => message shown under that box
+$email       = remembered_email();
+$remember    = $email !== '';   // ticked only if the person chose "Remember me" last time; it only remembers the email
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
@@ -20,10 +22,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $remember = ($_POST['remember'] ?? '') === '1';
     $lockMsg  = 'Too many failed attempts. Please wait ' . (int) cfg('lockout_minutes') . ' minutes and try again.';
 
-    if ($email === '' || $password === '') {
-        $error = 'Enter your email and password.';
+    if ($email === '') {
+        $fieldErrors['email'] = 'Enter your work email.';
     } elseif (!valid_company_email($email)) {
-        $error = 'Please use your @' . cfg('company_domain') . ' email.';
+        $fieldErrors['email'] = 'Use your @' . cfg('company_domain') . ' email.';
+    }
+    if ($password === '') {
+        $fieldErrors['password'] = 'Enter your password.';
+    }
+    if ($fieldErrors) {
+        // Shown under the boxes; nothing is checked against accounts yet.
     } elseif (recent_failed_from_ip(client_ip()) >= (int) cfg('max_failed_per_ip')) {
         audit('login_locked_ip', null, $email);
         $error = $lockMsg;
@@ -92,9 +100,9 @@ require __DIR__ . '/includes/header.php';
     </div>
 
     <?php if ($error): ?>
-      <div class="notice notice-error" role="alert"><?= e($error) ?></div>
+      <?= auth_alert('error', $error) ?>
     <?php elseif ($notice): ?>
-      <div class="notice notice-<?= e($notice['type']) ?>" role="status"><?= e($notice['message']) ?></div>
+      <?= auth_alert((string) $notice['type'], (string) $notice['message'], $notice['title'] ?? null) ?>
     <?php endif; ?>
 
     <form method="post" action="<?= e(url('login.php')) ?>" class="login-form" novalidate data-busy-form data-login-form>
@@ -103,17 +111,25 @@ require __DIR__ . '/includes/header.php';
         <label for="email">Username (work email)</label>
         <input id="email" name="email" type="email" autocomplete="username" inputmode="email" maxlength="255"
                placeholder="name@<?= e(cfg('company_domain')) ?>" value="<?= e($email) ?>" required
-               <?= $email === '' ? 'autofocus' : '' ?>>
+               aria-describedby="email-error"
+               <?= isset($fieldErrors['email']) ? 'class="is-invalid" aria-invalid="true"' : '' ?>
+               <?= $email === '' || isset($fieldErrors['email']) ? 'autofocus' : '' ?>>
+        <p class="field-error" id="email-error"<?= isset($fieldErrors['email']) ? '' : ' hidden' ?>
+           data-empty-msg="Enter your work email."><?= icon('alert-triangle', 13) ?><span><?= e($fieldErrors['email'] ?? '') ?></span></p>
       </div>
 
       <div class="field">
         <label for="password">Password</label>
         <div class="password-field">
           <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required
-                 placeholder="Enter your password" <?= $email !== '' ? 'autofocus' : '' ?>>
+                 placeholder="Enter your password" aria-describedby="password-error caps-warning"
+                 <?= isset($fieldErrors['password']) ? 'class="is-invalid" aria-invalid="true"' : '' ?>
+                 <?= $email !== '' && !isset($fieldErrors['email']) ? 'autofocus' : '' ?>>
           <button type="button" class="reveal reveal-icon" data-reveal="password" aria-controls="password"
-                  aria-pressed="false" aria-label="Show password"><?= icon('eye', 17, 'when-hidden') ?><?= icon('eye-off', 17, 'when-shown') ?></button>
+                  aria-pressed="false" aria-label="Show password"><?= icon('eye', 18, 'when-hidden') ?><?= icon('eye-off', 18, 'when-shown') ?></button>
         </div>
+        <p class="field-error" id="password-error"<?= isset($fieldErrors['password']) ? '' : ' hidden' ?>
+           data-empty-msg="Enter your password."><?= icon('alert-triangle', 13) ?><span><?= e($fieldErrors['password'] ?? '') ?></span></p>
         <p class="hint caps-warning" id="caps-warning" hidden>Caps Lock is on.</p>
       </div>
 
@@ -131,7 +147,7 @@ require __DIR__ . '/includes/header.php';
       </button>
     </form>
 
-    <p class="security-note"><?= icon('lock', 12) ?> Protected by enterprise-grade security</p>
+    <p class="security-note"><?= icon('lock', 12) ?> Secure access to your workspace</p>
   </section>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>

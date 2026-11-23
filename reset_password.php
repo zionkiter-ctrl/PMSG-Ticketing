@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($_SESSION['reset']);
         }
         session_regenerate_id(true);
-        flash_set('ok', 'Your password has been updated. Sign in with your new password.');
+        flash_set('ok', 'Sign in with your new password.', 'Password updated');
         redirect('login.php');
     }
 }

@@ -20,22 +20,48 @@
     });
   });
 
-  // ---- Sign in: the button looks pale until email and password are both filled (as in the design).
-  // It stays clickable; the server gives the real message if something is missing.
+  // ---- Sign in: check for empty boxes before sending (the server checks again) ----
   var loginForm = $('[data-login-form]');
   if (loginForm) {
-    var loginBtn = $('.login-submit', loginForm);
     var loginFields = $$('#email, #password', loginForm);
-    var loginIdle = function () {
-      loginBtn.classList.toggle('is-idle', loginFields.some(function (f) { return !f.value; }));
+    var setFieldError = function (input, show) {
+      var box = document.getElementById(input.id + '-error');
+      input.classList.toggle('is-invalid', show);
+      if (show) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+      if (box) {
+        if (show) $('span', box).textContent = box.getAttribute('data-empty-msg');
+        box.hidden = !show;
+      }
     };
-    loginFields.forEach(function (f) {
-      f.addEventListener('input', loginIdle);
-      f.addEventListener('change', loginIdle);
+    loginForm.addEventListener('submit', function (ev) {
+      var firstEmpty = null;
+      loginFields.forEach(function (f) {
+        var empty = f.value.trim() === '';
+        setFieldError(f, empty);
+        if (empty && !firstEmpty) firstEmpty = f;
+      });
+      if (firstEmpty) { ev.preventDefault(); firstEmpty.focus(); }
     });
-    loginIdle();
-    setTimeout(loginIdle, 600);   // browsers may fill saved passwords a moment after load
+    loginFields.forEach(function (f) {
+      f.addEventListener('input', function () { if (f.value !== '') setFieldError(f, false); });
+    });
   }
+
+  // ---- Sign-in messages: a close button, and success messages close by themselves ----
+  $$('.auth-alert').forEach(function (box) {
+    var close = $('[data-dismiss-alert]', box);
+    var hide = function () {
+      box.classList.add('is-leaving');
+      setTimeout(function () { box.hidden = true; }, 250);
+    };
+    if (close) { close.hidden = false; close.addEventListener('click', hide); }
+    if (box.hasAttribute('data-autodismiss')) {
+      var timer = setTimeout(hide, 6000);
+      // Keep it while the person is reading it with the mouse or keyboard.
+      box.addEventListener('mouseenter', function () { clearTimeout(timer); });
+      box.addEventListener('focusin', function () { clearTimeout(timer); });
+    }
+  });
 
   // ---- Caps Lock warning on sign-in ----
   var pw = $('#password'), caps = $('#caps-warning');
@@ -88,14 +114,35 @@
       return;
     }
     if (form.hasAttribute('data-busy-form')) {
+      if (ev.defaultPrevented) return;   // e.g. the sign-in check found an empty box
       if (form.getAttribute('data-busy') === '1') { ev.preventDefault(); return; }
       form.setAttribute('data-busy', '1');
       var btn = $('button[type=submit]', form);
       if (btn && btn.getAttribute('data-busy-label')) {
-        btn.textContent = btn.getAttribute('data-busy-label');
+        var label = $('span', btn);   // buttons with an icon keep their layout; CSS shows a spinner
+        if (label) {
+          btn.setAttribute('data-idle-label', label.textContent);
+          label.textContent = btn.getAttribute('data-busy-label');
+        } else {
+          btn.textContent = btn.getAttribute('data-busy-label');
+        }
+        btn.classList.add('is-busy');
         btn.setAttribute('aria-disabled', 'true');
       }
     }
+  });
+
+  // ---- Coming back with the browser's Back button: un-freeze buttons left in the "busy" state ----
+  window.addEventListener('pageshow', function (ev) {
+    if (!ev.persisted) return;
+    $$('form[data-busy="1"]').forEach(function (form) {
+      form.removeAttribute('data-busy');
+      var btn = $('button.is-busy', form), label = btn && $('span', btn);
+      if (!btn) return;
+      if (label && btn.getAttribute('data-idle-label')) label.textContent = btn.getAttribute('data-idle-label');
+      btn.classList.remove('is-busy');
+      btn.removeAttribute('aria-disabled');
+    });
   });
 
   // ---- Table rows that open a page when clicked anywhere (the link inside still works by keyboard) ----

@@ -1,5 +1,24 @@
 # Changelog
 
+## Sign-in page polish (2026-11-23)
+
+No database changes.
+
+### Changed
+- Sign-in pages (login, forgot password, reset, first password) are always light, also in dark mode.
+- Left panel: no decorative circles; smoother blue-to-navy gradient; smaller title with even line spacing;
+  logo, system name and description laid out as three clear sections.
+- Right panel: form centred and at most 560px wide; even spacing; smaller heading.
+- Email and password boxes: same 56px white boxes, light-grey border, blue focus ring, red when there is a problem.
+- Remember me is unticked unless it was chosen before; larger click area. Forgot password has hover/focus states.
+- Bottom line reads "Secure access to your workspace".
+
+### Added
+- Empty or wrong-domain boxes show a message under the box (checked in the browser and again on the server).
+- Sign in button shows "Signing in…" with a spinner and cannot be pressed twice.
+- Messages on the sign-in page are compact boxes with an icon, a bold title and a close button.
+  "Signed out successfully" closes by itself after 6 seconds; errors and "Session ended" stay.
+
 ## Step C: Figma app layout (2026-11-23)
 
 No database changes.

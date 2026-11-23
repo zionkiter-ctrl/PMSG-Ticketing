@@ -202,9 +202,10 @@ function reset_csrf_check(): void
 
 // ---------- One-time messages ----------
 
-function flash_set(string $type, string $message): void
+// $title is optional: the sign-in page shows it in bold above the message.
+function flash_set(string $type, string $message, ?string $title = null): void
 {
-    $_SESSION['flash'] = ['type' => $type, 'message' => $message];
+    $_SESSION['flash'] = ['type' => $type, 'message' => $message, 'title' => $title];
 }
 
 function flash_get(): ?array
@@ -338,12 +339,12 @@ function logout_session(): void
 }
 
 // Signs out, then starts a clean session just to carry a message to the login page.
-function end_session_with_message(string $message): void
+function end_session_with_message(string $message, string $type = 'info', ?string $title = null): void
 {
     logout_session();
     session_start();
     session_regenerate_id(true);
-    flash_set('info', $message);
+    flash_set($type, $message, $title);
 }
 
 // Re-reads the user from the database on every request, so a deactivated
@@ -361,11 +362,11 @@ function current_user(): ?array
 
     $now = time();
     if ($now - (int) ($_SESSION['last_seen_at'] ?? 0) > (int) cfg('session_idle_minutes') * 60) {
-        end_session_with_message('You were signed out after a period of inactivity.');
+        end_session_with_message('You were signed out after a period of inactivity.', 'info', 'Session ended');
         return null;
     }
     if ($now - (int) ($_SESSION['signed_in_at'] ?? 0) > (int) cfg('session_max_hours') * 3600) {
-        end_session_with_message('Your session has ended. Please sign in again.');
+        end_session_with_message('Your session has ended. Please sign in again.', 'info', 'Session ended');
         return null;
     }
 
@@ -379,11 +380,11 @@ function current_user(): ?array
     $row = $st->fetch();
 
     if (!$row || (int) $row['is_active'] !== 1) {
-        end_session_with_message('Your account is not active. Please contact your administrator.');
+        end_session_with_message('Your account is not active. Please contact your administrator.', 'error', 'Account not active');
         return null;
     }
     if ((int) $row['session_version'] !== (int) ($_SESSION['session_version'] ?? -1)) {
-        end_session_with_message('Your password was changed, so you were signed out. Please sign in again.');
+        end_session_with_message('Your password was changed, so you were signed out. Please sign in again.', 'info', 'Signed out');
         return null;
     }
 

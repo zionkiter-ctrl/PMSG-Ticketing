@@ -8,6 +8,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!empty($_SESSION['user_id'])) {
         audit('logout', (int) $_SESSION['user_id']);
     }
-    end_session_with_message('You have signed out.');
+    end_session_with_message('You have been securely signed out of your account.', 'ok', 'Signed out successfully');
 }
 redirect('login.php');
