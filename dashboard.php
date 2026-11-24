@@ -132,67 +132,15 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
 </div>
 
 <?php if ($isEmployee):
-    // Quick access: a card per support team (opens Create New Ticket with that team chosen), FAQs, My requests.
+    // Option B (layout system, 2026-11-24): stats -> 8/4 (attention + recent | start a request + status) -> 6/6.
     $quickTeams = [
         'ITG' => ['IT Support', 'Devices, systems, access'],
         'CCG' => ['Cost Control Group', 'Rates, vendors, documents'],
         'TSG' => ['Technical Services', 'Drawings, reviews, site support'],
         'IMS' => ['Integrated Management', 'Documents, audits, safety'],
     ];
-?>
-<nav class="quick-grid" aria-label="Quick access">
-  <?php foreach ($quickTeams as $qTeam => [$qTitle, $qText]): ?>
-    <a class="quick-card quick-<?= e(strtolower($qTeam)) ?>" href="<?= e(url_with('tickets/new.php', ['team' => $qTeam])) ?>">
-      <span class="quick-icon"><?= icon('ticket', 22) ?></span>
-      <span class="quick-text"><strong><span class="visually-hidden">New ticket for </span><?= e($qTitle) ?></strong><span><?= e($qText) ?></span></span>
-      <span class="quick-arrow"><?= icon('arrow-right', 18) ?></span>
-    </a>
-  <?php endforeach; ?>
-  <a class="quick-card quick-tinted quick-help" href="<?= e(url('help.php')) ?>">
-    <span class="quick-icon"><?= icon('book-open', 22) ?></span>
-    <span class="quick-text"><strong>FAQs</strong><span>Answers to common questions</span></span>
-    <span class="quick-arrow"><?= icon('arrow-right', 18) ?></span>
-  </a>
-  <a class="quick-card quick-tinted quick-mine" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>">
-    <span class="quick-icon"><?= icon('ticket', 22) ?></span>
-    <span class="quick-text"><strong>My requests</strong><span>View statuses and updates</span></span>
-    <span class="quick-arrow"><?= icon('arrow-right', 18) ?></span>
-  </a>
-</nav>
-<?php endif; ?>
-
-<?php if ($isEmployee) { require __DIR__ . '/includes/attention_panel.php'; } ?>
-
-<?php if ($isEmployee): ?>
-<div class="dash-grid">
-<section class="panel recent-panel" aria-labelledby="recent-title">
-  <div class="panel-head">
-    <h2 id="recent-title">My recent tickets</h2>
-    <a class="panel-link" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>">View all<?= icon('chevron-right', 15) ?></a>
-  </div>
-  <?php if (!$recent): ?>
-    <p class="recent-empty">No tickets yet. <a href="<?= e(url('tickets/new.php')) ?>">Create a ticket →</a></p>
-  <?php else: ?>
-    <ul class="recent-list">
-      <?php foreach ($recent as $t): ?>
-        <li>
-          <a class="recent-row" href="<?= e(ticket_url($t['reference'])) ?>">
-            <span class="recent-ref ref"><?= e($t['reference']) ?></span>
-            <span class="recent-subject"><?= e($t['subject']) ?></span>
-            <span class="recent-team"><?= team_badge($t['support_group']) ?></span>
-            <span class="recent-status"><?= status_badge($t['status'], true) ?></span>
-            <span class="recent-time small muted"><span class="visually-hidden">Last update </span><?= time_tag($t['updated_at']) ?></span>
-          </a>
-        </li>
-      <?php endforeach; ?>
-    </ul>
-  <?php endif; ?>
-</section>
-
-<div class="dash-side">
-  <section class="panel ring-panel" aria-labelledby="ring-title">
-    <div class="panel-head"><h2 id="ring-title">Ticket status overview</h2></div>
-    <?php
+    require_once __DIR__ . '/includes/notification_ui.php';
+    $dashNotes = own_notifications((int) $me['id'], false, 1, 4);
     $ringSlices = [
         'open'     => ['Open', $emp['open']],
         'progress' => ['In progress', $emp['in_progress']],
@@ -201,20 +149,65 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
         'rejected' => ['Rejected', $emp['rejected']],
         'closed'   => ['Closed / cancelled', $emp['closed'] + $emp['cancelled']],
     ];
-    ?>
-    <div class="ring-body">
-      <?= status_ring($ringSlices) ?>
-      <ul class="ring-legend">
-        <?php foreach ($ringSlices as $rKey => [$rLabel, $rCount]): ?>
-          <li><span class="ring-key ring-key-<?= e($rKey) ?>" aria-hidden="true"></span>
-              <span class="ring-label"><?= e($rLabel) ?></span><span class="ring-count"><?= (int) $rCount ?></span></li>
+?>
+<div class="split-8-4 dash-main">
+  <div class="stack">
+    <?php require __DIR__ . '/includes/attention_panel.php'; ?>
+
+    <section class="panel recent-panel" aria-labelledby="recent-title">
+      <div class="panel-head">
+        <h2 id="recent-title">My recent tickets</h2>
+        <a class="panel-link" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>">View all<?= icon('chevron-right', 15) ?></a>
+      </div>
+      <?php if (!$recent): ?>
+        <p class="recent-empty">No tickets yet. <a href="<?= e(url('tickets/new.php')) ?>">Create a ticket →</a></p>
+      <?php else: ?>
+        <ul class="recent-list">
+          <?php foreach ($recent as $t): ?>
+            <li>
+              <a class="recent-row" href="<?= e(ticket_url($t['reference'])) ?>">
+                <span class="recent-ref ref"><?= e($t['reference']) ?></span>
+                <span class="recent-subject"><?= e($t['subject']) ?></span>
+                <span class="recent-team"><?= team_badge($t['support_group']) ?></span>
+                <span class="recent-status"><?= status_badge($t['status'], true) ?></span>
+                <span class="recent-time small muted"><span class="visually-hidden">Last update </span><?= time_tag($t['updated_at']) ?></span>
+              </a>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+      <?php endif; ?>
+    </section>
+  </div>
+
+  <div class="stack">
+    <nav class="panel" aria-labelledby="start-title">
+      <div class="panel-head"><h2 id="start-title">Start a request</h2></div>
+      <ul class="link-list">
+        <?php foreach ($quickTeams as $qTeam => [$qTitle, $qText]): ?>
+          <li><a class="link-row quick-<?= e(strtolower($qTeam)) ?>" href="<?= e(url_with('tickets/new.php', ['team' => $qTeam])) ?>">
+            <span class="link-icon"><?= icon('ticket', 18) ?></span>
+            <span class="link-text"><strong><span class="visually-hidden">New ticket for </span><?= e($qTitle) ?></strong><span><?= e($qText) ?></span></span>
+            <span class="link-arrow"><?= icon('chevron-right', 16) ?></span></a></li>
         <?php endforeach; ?>
       </ul>
-    </div>
-  </section>
-  <?php /* Recent notifications (Figma employee dashboard): the latest 4; opening one marks it read. */
-        require_once __DIR__ . '/includes/notification_ui.php';
-        $dashNotes = own_notifications((int) $me['id'], false, 1, 4); ?>
+    </nav>
+
+    <section class="panel ring-panel" aria-labelledby="ring-title">
+      <div class="panel-head"><h2 id="ring-title">Ticket status overview</h2></div>
+      <div class="ring-body">
+        <?= status_ring($ringSlices) ?>
+        <ul class="ring-legend">
+          <?php foreach ($ringSlices as $rKey => [$rLabel, $rCount]): ?>
+            <li><span class="ring-key ring-key-<?= e($rKey) ?>" aria-hidden="true"></span>
+                <span class="ring-label"><?= e($rLabel) ?></span><span class="ring-count"><?= (int) $rCount ?></span></li>
+          <?php endforeach; ?>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="split-6-6">
   <section class="panel notes-dash" aria-labelledby="notes-title">
     <div class="panel-head">
       <h2 id="notes-title">Recent notifications</h2>
@@ -229,7 +222,21 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
     <?php endif; ?>
   </section>
 
-</div>
+  <nav class="panel" aria-labelledby="help-title">
+    <div class="panel-head"><h2 id="help-title">Help &amp; shortcuts</h2></div>
+    <ul class="link-list">
+      <li><a class="link-row quick-help" href="<?= e(url('help.php')) ?>"><span class="link-icon"><?= icon('book-open', 18) ?></span>
+        <span class="link-text"><strong>FAQs</strong><span>Answers to common questions</span></span><span class="link-arrow"><?= icon('chevron-right', 16) ?></span></a></li>
+      <li><a class="link-row quick-mine" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>"><span class="link-icon"><?= icon('ticket-check', 18) ?></span>
+        <span class="link-text"><strong>My requests</strong><span>All your tickets and their status</span></span><span class="link-arrow"><?= icon('chevron-right', 16) ?></span></a></li>
+      <?php if ($draftCount !== null): ?>
+      <li><a class="link-row quick-brand" href="<?= e(url_with('tickets/mine.php', ['show' => 'drafts'])) ?>"><span class="link-icon"><?= icon('file-pen', 18) ?></span>
+        <span class="link-text"><strong>Saved drafts</strong><span><?= $draftCount === 0 ? 'Nothing saved' : $plural($draftCount, 'draft') . ' not sent yet' ?></span></span><span class="link-arrow"><?= icon('chevron-right', 16) ?></span></a></li>
+      <?php endif; ?>
+      <li><a class="link-row quick-ok" href="<?= e(url('profile.php')) ?>"><span class="link-icon"><?= icon('user', 18) ?></span>
+        <span class="link-text"><strong>My profile</strong><span>Your details, password and appearance</span></span><span class="link-arrow"><?= icon('chevron-right', 16) ?></span></a></li>
+    </ul>
+  </nav>
 </div>
 <?php endif; ?>
 <?php endif; /* $noTickets */ ?>
@@ -257,15 +264,23 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
     $quick[] = ['quick-tinted quick-help', 'book-open', 'FAQs', 'Answers to common questions', url('help.php')];
     $quick[] = ['quick-tinted quick-mine', 'ticket', 'My requests', 'Tickets you raised yourself', url_with('tickets/mine.php', ['show' => 'all'])];
 ?>
-<nav class="quick-grid" aria-label="Quick access">
-  <?php foreach ($quick as [$qClass, $qIcon, $qTitle, $qText, $qHref]): ?>
-    <a class="quick-card <?= e($qClass) ?>" href="<?= e($qHref) ?>">
-      <span class="quick-icon"><?= icon($qIcon, 22) ?></span>
-      <span class="quick-text"><strong><?= e($qTitle) ?></strong><span><?= e($qText) ?></span></span>
-      <span class="quick-arrow"><?= icon('arrow-right', 18) ?></span>
-    </a>
-  <?php endforeach; ?>
-</nav>
-<?php if ($staff) { require __DIR__ . '/includes/attention_panel.php'; } ?>
+<div class="split-8-4 dash-main">
+  <div class="stack">
+    <?php if ($staff) { require __DIR__ . '/includes/attention_panel.php'; } ?>
+  </div>
+  <div class="stack">
+    <nav class="panel" aria-labelledby="quick-title">
+      <div class="panel-head"><h2 id="quick-title">Quick access</h2></div>
+      <ul class="link-list">
+        <?php foreach ($quick as [$qClass, $qIcon, $qTitle, $qText, $qHref]): ?>
+          <li><a class="link-row <?= e(str_replace('quick-tinted ', '', $qClass)) ?>" href="<?= e($qHref) ?>">
+            <span class="link-icon"><?= icon($qIcon, 18) ?></span>
+            <span class="link-text"><strong><?= e($qTitle) ?></strong><span><?= e($qText) ?></span></span>
+            <span class="link-arrow"><?= icon('chevron-right', 16) ?></span></a></li>
+        <?php endforeach; ?>
+      </ul>
+    </nav>
+  </div>
+</div>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>
