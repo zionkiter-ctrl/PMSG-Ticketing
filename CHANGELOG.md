@@ -1,5 +1,20 @@
 # Changelog
 
+## Layout system (2026-11-24)
+
+No database changes. One set of layout and type values for every signed-in page (`assets/style.css`, "LAYOUT SYSTEM").
+
+### Changed
+- Tokens: 4/8 spacing scale, page max 1320 px, page padding 32 / 24 / 16, gutters 24 / 20 / 16, card padding
+  24 / 20 / 16, section gap 32 (24 on phones), radius 12 (cards) / 8 (inputs, buttons); dark mode uses borders, no shadow.
+- Type: title 28/36 (24/32 phones), section 20/28, card title 16/24, body 14/22, reading text 15/24, meta 13/20,
+  stat numbers 30/36 tabular; weights 400/500/600 only; nothing readable under 13 px; long text max ~70 characters.
+- Page shell: sections spaced by the page's gap (no outer margins on components); page header with the title and the
+  main button centred on one row and the subtitle directly under the title.
+- Layout parts: `.split-8-4` (7/5 on tablets, stacked on phones), `.split-6-6`, `.grid-12` with `.span-*`, `.stack`;
+  stat cards with the number full width and the icon top-right, fixed counts per row so no row is half empty.
+- Tables: header 13/20 medium, dates right-aligned and tabular.
+
 ## UI/UX polish and employee interface pass (2026-11-24)
 
 No database changes. All UI-REVIEW.md items are done (see the file).
