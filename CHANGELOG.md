@@ -1,16 +1,5 @@
 # Changelog
 
-## Dashboard layout (2026-11-24)
-
-No database changes. Same data and links; only placement.
-
-### Changed
-- Employee (option B): stat row, then 8/4 with "Needs your attention" and "My recent tickets" on the left and
-  "Start a request" (the four teams) and the status chart on the right, then 6/6 with Recent notifications and
-  "Help & shortcuts" (FAQs, My requests, Saved drafts, My profile). Columns end level; phones stack attention first.
-- Staff and admin: stat row, then 8/4 with "Needs your attention" and a "Quick access" list (replaces the shortcut
-  card grid that left a half-empty row).
-
 ## Layout system (2026-11-24)
 
 No database changes. One set of layout and type values for every signed-in page (`assets/style.css`, "LAYOUT SYSTEM").
