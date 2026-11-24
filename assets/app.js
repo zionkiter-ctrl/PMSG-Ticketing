@@ -234,26 +234,161 @@
     });
   });
 
-  // ---- Attachment limits: warn before upload (the server checks again) ----
-  $$('input[type=file][data-max-files]').forEach(function (input) {
-    var problem = input.parentNode.querySelector('.file-problem');
+  // ---- Attachments: picker + drag-and-drop + paste (Ctrl+V), listed with a remove button (Part C) ----
+  // The chosen files live in the normal <input type=file>, so the form posts them exactly as before and the server
+  // checks type and size again. Without JavaScript (or an old browser) the plain picker is used.
+  var canSetFiles = (function () {
+    try { var dt = new DataTransfer(); return !!dt.items; } catch (err) { return false; }
+  })();
+  var fmtSize = function (b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b >= 1024 ? Math.round(b / 1024) + ' KB' : b + ' bytes'); };
+  $$('[data-file-field]').forEach(function (field) {
+    var input = $('input[type=file]', field);
+    var problem = $('.file-problem', field), list = $('[data-file-list]', field), status = $('[data-file-status]', field);
+    var drop = $('[data-file-drop]', field);
     var maxFiles = parseInt(input.getAttribute('data-max-files'), 10);
     var maxBytes = parseInt(input.getAttribute('data-max-mb'), 10) * 1048576;
-    input.addEventListener('change', function () {
+    var allowed = (input.getAttribute('accept') || '').toLowerCase().split(',');
+    var files = [];          // what will be sent
+    var setting = false;     // true while this script changes input.files itself
+
+    var check = function () {
       var msg = '';
-      var files = Array.prototype.slice.call(input.files || []);
       if (files.length > maxFiles) {
-        msg = 'You can attach up to ' + maxFiles + ' files at a time.';
+        msg = 'You can attach up to ' + maxFiles + ' files at a time. Remove ' + (files.length - maxFiles) + '.';
       } else {
         files.some(function (f) {
+          var ext = '.' + (f.name.split('.').pop() || '').toLowerCase();
+          if (allowed.indexOf(ext) < 0) { msg = '"' + f.name + '" is not a file type you can attach.'; return true; }
           if (f.size > maxBytes) { msg = '"' + f.name + '" is larger than ' + (maxBytes / 1048576) + ' MB.'; return true; }
           return false;
         });
       }
       input.setCustomValidity(msg);
       if (problem) { problem.textContent = msg; problem.hidden = !msg; }
+    };
+    var render = function () {
+      if (!list) return;
+      list.innerHTML = '';
+      files.forEach(function (f, i) {
+        var li = document.createElement('li');
+        var name = document.createElement('span');
+        name.className = 'file-name';
+        name.textContent = f.name;
+        var size = document.createElement('span');
+        size.className = 'muted small';
+        size.textContent = fmtSize(f.size);
+        var rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'file-remove';
+        rm.setAttribute('aria-label', 'Remove ' + f.name);
+        rm.textContent = '×';
+        rm.addEventListener('click', function () {
+          files.splice(i, 1);
+          sync();
+          if (status) status.textContent = f.name + ' removed.';
+          input.focus();
+        });
+        li.appendChild(name); li.appendChild(size); li.appendChild(rm);
+        list.appendChild(li);
+      });
+      list.hidden = files.length === 0;
+    };
+    var sync = function () {     // files[] -> the real input, then check and list
+      if (canSetFiles) {
+        var dt = new DataTransfer();
+        files.forEach(function (f) { dt.items.add(f); });
+        setting = true;
+        input.files = dt.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        setting = false;
+      }
+      check();
+      render();
+    };
+    var add = function (newFiles, how) {
+      var added = [];
+      Array.prototype.forEach.call(newFiles, function (f) {
+        var dupe = files.some(function (g) { return g.name === f.name && g.size === f.size; });
+        if (!dupe) { files.push(f); added.push(f.name); }
+      });
+      sync();
+      if (status && added.length) status.textContent = added.join(', ') + ' added' + (how ? ' (' + how + ')' : '') + '.';
+    };
+
+    input.addEventListener('change', function () {
+      if (setting) return;
+      if (canSetFiles) {
+        add(input.files, '');            // the picker adds to the files already chosen
+      } else {
+        files = Array.prototype.slice.call(input.files || []);
+        check(); render();
+      }
     });
+    if (!canSetFiles) return;            // old browser: plain picker with the limits check only
+
+    var hint = $('[data-drop-hint]', field);
+    if (hint) hint.hidden = false;
+    field.classList.add('file-field-enhanced');
+    ['dragenter', 'dragover'].forEach(function (type) {
+      drop.addEventListener(type, function (ev) {
+        if (!ev.dataTransfer || Array.prototype.indexOf.call(ev.dataTransfer.types || [], 'Files') < 0) return;
+        ev.preventDefault();
+        drop.classList.add('is-dragover');
+      });
+    });
+    ['dragleave', 'dragend', 'drop'].forEach(function (type) {
+      drop.addEventListener(type, function () { drop.classList.remove('is-dragover'); });
+    });
+    drop.addEventListener('drop', function (ev) {
+      if (!ev.dataTransfer || !ev.dataTransfer.files.length) return;
+      ev.preventDefault();
+      add(ev.dataTransfer.files, 'dropped');
+    });
+
+    // Paste anywhere in this form (e.g. in the message box): pasted files and screenshots are attached.
+    var form = input.form;
+    if (form) {
+      form.addEventListener('paste', function (ev) {
+        var cd = ev.clipboardData;
+        if (!cd || !cd.files || !cd.files.length) return;
+        var stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+        var pasted = Array.prototype.map.call(cd.files, function (f, i) {
+          if (/^image\//.test(f.type) && (!f.name || /^image\.\w+$/i.test(f.name))) {   // a screenshot has no real name
+            var ext = (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+            return new File([f], 'screenshot-' + stamp + (i ? '-' + (i + 1) : '') + '.' + ext, { type: f.type });
+          }
+          return f;
+        });
+        if (!(cd.getData && cd.getData('text/plain'))) ev.preventDefault();   // keep pasted text working
+        add(pasted, 'pasted');
+      });
+    }
   });
+
+  // ---- Warn before leaving a page with text that was not sent (Part C) ----
+  // Forms with data-warn-unsaved: new ticket, reply, reopen. No warning once the form is sent or saved as a draft.
+  // data-warn-unsaved="dirty": the page came back with a mistake, so its text is not sent yet either.
+  var unsavedForms = $$('form[data-warn-unsaved]');
+  if (unsavedForms.length) {
+    var leaving = false;
+    var isDirty = function (form) {
+      if (form.getAttribute('data-warn-unsaved') === 'dirty') return true;
+      return $$('textarea, input[type=text], input[type=search], input[type=file]', form).some(function (el) {
+        if (el.type === 'file') return el.files && el.files.length > 0;
+        return el.value.trim() !== el.defaultValue.trim();
+      });
+    };
+    window.addEventListener('beforeunload', function (ev) {
+      if (leaving) return;
+      if (unsavedForms.some(isDirty)) {
+        ev.preventDefault();
+        ev.returnValue = '';    // the browser shows its own "Leave site? Changes may not be saved" box
+      }
+    });
+    document.addEventListener('submit', function (ev) {
+      if (!ev.defaultPrevented && unsavedForms.indexOf(ev.target) >= 0) leaving = true;
+    });
+  }
 
   // ---- New ticket: team → request type → category → sub-category ----
   // Each step only lists what fits the step above it; changing a step clears everything below it.

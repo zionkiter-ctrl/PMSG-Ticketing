@@ -1,5 +1,21 @@
 # Changelog
 
+## Paste and drag-and-drop attachments, warning before leaving unsent text (2026-11-24)
+
+No database changes.
+
+### Added
+- **Attachments** (Create New Ticket, Reply, Reopen): paste a screenshot with **Ctrl+V** anywhere in the form (named
+  `screenshot-YYYYMMDD-HHMMSS.png`), **drag files** onto the attachment box, and "Choose Files" now adds to the files
+  already chosen. Chosen files are listed with size and a remove button; wrong type, too large or more than 5 files
+  are shown at once (the server checks again). Without JavaScript the plain file picker works as before.
+- **Leave warning**: the browser asks "Leave site?" when a new ticket, reply or reopen box has text or files that were
+  not sent. No warning after sending or saving a draft, or when nothing was typed. After a validation error the
+  returned text counts as unsent.
+
+### Not built
+- Help & Support contact card (waiting for real phone numbers and contacts).
+
 ## Unread updates, My Profile, progress tracker (2026-11-24)
 
 No database changes.

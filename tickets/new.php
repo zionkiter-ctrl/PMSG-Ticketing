@@ -216,7 +216,8 @@ require __DIR__ . '/../includes/header.php';
 
 <form method="post" action="<?= e(url('tickets/new.php')) ?>" enctype="multipart/form-data" class="panel form-narrow request-form"
       data-busy-form data-request-form data-catalog="<?= e($catalogJson) ?>" data-group-types="<?= e($groupTypesJson) ?>"
-      data-priority-matrix="<?= e($matrixJson) ?>">
+      data-priority-matrix="<?= e($matrixJson) ?>"
+      data-warn-unsaved="<?= $error !== '' && ($form['subject'] !== '' || $form['description'] !== '') ? 'dirty' : '1' ?>">
   <?= csrf_field() ?>
   <?php if ($draftId > 0): ?><input type="hidden" name="draft_id" value="<?= (int) $draftId ?>"><?php endif; ?>
 

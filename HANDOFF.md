@@ -48,8 +48,13 @@ The user said: **add features now, polish the UI later** from UI-REVIEW.md. Cand
 3. ~~Phase 4~~ — **done** (migration **009**, run by the user 2026-11-23): rating, auto-close + clean-up,
    office-hours SLA, Impact × Urgency, Location, Justification, Escalated / Reopened, Service Levels page, and
    **Reports** (`admin/reports.php`, CSV).
-4. Candidates next: Phase 5 (admin screens, audit log viewer, 2FA, backups), UI-REVIEW polish, live bell count,
-   employee sidebar gaps vs Figma: **My Profile** page and **Messages** (not in PLAN; ask), Knowledge Base (Phase 7).
+4. ~~Employee helpers (2026-11-24)~~ — **done**: Part B `fa4ddd4` (unread updates on My Tickets, **My Profile**
+   `profile.php` read-only, **progress tracker** on the ticket page) and Part C (attachments by drag-and-drop and
+   Ctrl+V paste with a file list, warning before leaving unsent text on new ticket / reply / reopen).
+   **Help & Support contact card: NOT built** — waiting for real phone numbers / contacts from the user.
+5. Candidates next (ask): UI-REVIEW polish (E1, E3–E11, 1–3, 6–10), Phase 5 (admin screens, audit log viewer, 2FA,
+   backups), live bell count, Knowledge Base (Phase 7). Figma "Messages" (chat) was not wanted so far: ticket
+   replies keep the record.
 
 ## 3. How the user wants to work (important)
 
@@ -81,6 +86,12 @@ The user said: **add features now, polish the UI later** from UI-REVIEW.md. Cand
   decided but not built. TSG/IMS categories are a draft until their heads confirm.
 
 ## 5. Code map
+
+Added 2026-11-24: `profile.php` (My Profile); `includes/ticket_ui.php` → `ticket_progress_steps()` /
+`progress_tracker()` and the new `file_field()` (drop area + file list); `lib/notifications.php` →
+`unread_ticket_counts()`; `assets/app.js` → attachments manager (`[data-file-field]`, uses DataTransfer, plain picker
+without JS) and the unsaved-text warning (`form[data-warn-unsaved]`, value `dirty` after a validation error).
+
 
 | File | Notes |
 | --- | --- |

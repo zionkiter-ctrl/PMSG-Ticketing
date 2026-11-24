@@ -167,14 +167,25 @@ function category_options(array $groups, int $selected, bool $prefixed = false):
     return $html;
 }
 
+// The attachment field. Without JavaScript: a plain file picker. With JavaScript (app.js, Part C): files can also be
+// dragged onto the box or pasted with Ctrl+V (screenshots), the chosen files are listed with a remove button, and
+// adding files keeps the ones already chosen. The same type and size rules apply; the server checks them again.
 function file_field(string $id = 'attachments'): string
 {
-    return '<label for="' . e($id) . '">Attachments <span class="muted">(optional)</span></label>'
+    return '<div class="file-field" data-file-field>'
+         . '<label for="' . e($id) . '">Attachments <span class="muted">(optional)</span></label>'
+         . '<div class="file-drop" data-file-drop>'
          . '<input id="' . e($id) . '" name="attachments[]" type="file" multiple accept="' . e(upload_accept_attr()) . '"'
-         . ' aria-describedby="' . e($id) . '-hint" data-max-files="' . (int) cfg('upload_max_files') . '"'
+         . ' aria-describedby="' . e($id) . '-hint ' . e($id) . '-drop" data-max-files="' . (int) cfg('upload_max_files') . '"'
          . ' data-max-mb="' . (int) cfg('upload_max_mb') . '">'
+         . '<p class="file-drop-hint" id="' . e($id) . '-drop" data-drop-hint hidden>' . icon('file-plus', 16)
+         . ' Drag files here, or paste a screenshot with <kbd>Ctrl</kbd> + <kbd>V</kbd></p>'
+         . '</div>'
+         . '<ul class="file-list" data-file-list hidden aria-label="Files to attach"></ul>'
          . '<p class="hint" id="' . e($id) . '-hint">' . e(upload_hint()) . '</p>'
-         . '<p class="hint file-problem" role="alert" hidden></p>';
+         . '<p class="hint file-problem" role="alert" hidden></p>'
+         . '<p class="visually-hidden" role="status" data-file-status></p>'
+         . '</div>';
 }
 
 function attachment_list(array $attachments): string

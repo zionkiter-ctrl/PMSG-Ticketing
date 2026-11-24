@@ -272,7 +272,8 @@ require __DIR__ . '/../includes/header.php';
     </ol>
 
     <?php if ($canReply): ?>
-      <form method="post" action="<?= e(url($self)) ?>" enctype="multipart/form-data" class="panel reply-form" data-busy-form id="reply">
+      <form method="post" action="<?= e(url($self)) ?>" enctype="multipart/form-data" class="panel reply-form" data-busy-form id="reply"
+            data-warn-unsaved="<?= $error !== '' && $replyBody !== '' ? 'dirty' : '1' ?>">
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="reply">
         <h2 class="no-top">Reply</h2>
@@ -301,7 +302,8 @@ require __DIR__ . '/../includes/header.php';
       <?php /* Folded until "Still a problem?" is clicked; stays open after a failed reopen so the text is not hidden. */ ?>
       <details class="panel reply-form reopen-box" id="reopen"<?= $error !== '' && $openBox === '' ? ' open' : '' ?>>
         <summary><h2 class="inline-heading">Still a problem? Reopen this ticket</h2></summary>
-        <form method="post" action="<?= e(url($self)) ?>" enctype="multipart/form-data" data-busy-form>
+        <form method="post" action="<?= e(url($self)) ?>" enctype="multipart/form-data" data-busy-form
+              data-warn-unsaved="<?= $error !== '' && $replyBody !== '' && $openBox === '' ? 'dirty' : '1' ?>">
           <?= csrf_field() ?>
           <input type="hidden" name="action" value="reopen">
           <label for="body">Tell <?= e($supportName) ?> what is still wrong</label>

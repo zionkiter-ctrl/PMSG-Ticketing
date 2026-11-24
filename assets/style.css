@@ -1581,3 +1581,32 @@ body.auth .login-submit { height: 54px; padding: 0 20px; border-radius: 10px; ma
   .profile-layout { grid-template-columns: 1fr; }
   .profile-row { flex-wrap: wrap; }
 }
+
+
+/* ---------- Part C: attachments with drag-and-drop and paste ---------- */
+/* With JavaScript the dashed box is the drop area: picker on top, the hint below it. */
+.file-field-enhanced .file-drop {
+  padding: 10px; background: var(--surface-2); border: 1px dashed var(--border); border-radius: var(--radius-sm);
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.file-field-enhanced .file-drop input[type=file] { padding: 0; background: none; border: 0; }
+.file-drop-hint { display: flex; align-items: center; gap: 6px; margin: 8px 2px 0; color: var(--muted); font-size: 13px; }
+.file-drop-hint kbd {
+  padding: 1px 6px; font: 600 12px var(--font); color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px;
+}
+.file-drop.is-dragover { border-color: var(--brand); border-style: solid; background: var(--brand-soft); }
+.file-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.file-list li {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 4px 4px 10px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 99px; font-size: 13.5px;
+}
+.file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+.file-remove {
+  display: grid; place-items: center; width: 28px; height: 28px; flex: none; padding: 0; cursor: pointer;
+  font-size: 18px; line-height: 1; color: var(--muted); background: none; border: 0; border-radius: 50%;
+}
+.file-remove:hover { color: var(--error); background: var(--error-bg); }
+@media (max-width: 420px) {
+  .file-name { max-width: 170px; }
+}
