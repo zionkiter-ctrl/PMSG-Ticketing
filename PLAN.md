@@ -222,6 +222,28 @@ Each phase ends with its **exit criteria** met, a manual test pass, and a short 
 - **Result:** ✅ 39/39 Phase 4 checks and 15/15 report numbers equal to an independent SQL count (throwaway copy).
   Not in this phase: root cause / solution on resolve (Figma "Resolution reports"), Excel/PDF export.
 
+### Phase 4b — Remaining modules (agreed 2026-11-24)
+
+One module at a time (build → test on a throwaway copy → review → commit → user review). Order, as in HANDOFF.md §1c:
+
+| # | Module | Roles | Database | Size | State |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Move a ticket to another team; resolve with a solution note | Agents, Admin → Employee | No | M | ✅ 2026-11-25 |
+| 2 | Design pass on the staff pages | Agents, Admin | No | M | |
+| 3 | Live bell count | All | No | S | |
+| 4 | Categories + departments admin | Admin | No | M–L | |
+| 5 | User management polish | Admin | No | S–M | |
+| 6 | Audit log viewer | Admin | No | M | |
+| 7 | Settings page (SLA targets, office hours, auto-close) | Admin | Yes | M | |
+| 8 | Two-factor sign-in for staff | Agents, Admin | Yes | L | |
+| 9 | Backups + tested restore | Admin | No | S–M | |
+| 10 | Merge duplicates, canned replies | Agents | Yes | M each | |
+| 11 | Quality pass (Phase 6) | All | No | L | |
+
+Module 1 result: 52/52 rule checks (good, wrong and stale input, every movable state, approval path), browser checks
+for agent / employee / admin at 1440, 1024 and 390 px light and dark, notification suite 23/23 and Phase 4 suite
+38/39 (the one difference is the customised live priority matrix), no PHP warnings.
+
 ### Phase 5 — Administration & security hardening II (≈ 1.5 weeks)
 - Admin screens: categories, departments, SLA targets, settings, **audit log viewer** with filters.
 - **TOTP two-factor authentication** (authenticator app) — mandatory for admins and agents.

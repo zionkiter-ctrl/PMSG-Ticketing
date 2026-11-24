@@ -1,4 +1,4 @@
-# Handoff — PMSG Ticketing (state at end of 2026-11-23)
+# Handoff — PMSG Ticketing (updated 2026-11-25)
 
 Read this first, then PLAN.md (§6 phases, §8 open items), RULES.md, the top of CHANGELOG.md and **UI-REVIEW.md**.
 
@@ -35,6 +35,37 @@ Working tree clean after this handoff commit.
   (`ticketing-storage\last_cleanup.txt`), sent 2 "Overdue" notices (PMSG-2026-000030).
   Turn off: `Disable-ScheduledTask -TaskName 'PMSG cron'` (back on: `Enable-ScheduledTask`).
   Remove: `Unregister-ScheduledTask -TaskName 'PMSG cron' -Confirm:$false`.
+
+## 1c. Remaining modules (agreed 2026-11-24, one module at a time, stop for review after each)
+
+The user's brief: every role does its whole job from sign-in to closed ticket. Inventory and lifecycle were checked
+against the code: the agent queue, ticket handling, approvals, dashboards, users, reports and service levels already
+work. Remaining modules in the agreed order (PLAN.md §6b keeps the same list with sizes):
+
+| # | Module | State |
+| --- | --- | --- |
+| 1 | Move a ticket to another team + resolve with a solution note | **Done** (see CHANGELOG "Module 1") |
+| 2 | Design pass on the staff pages (Queue first, Approvals, Users, Reports, Service levels, Notifications, staff dashboard) | Next |
+| 3 | Live bell count (passive poll, like the chat) | |
+| 4 | Categories + departments admin | |
+| 5 | User management polish (edit name/email, search) | |
+| 6 | Audit log viewer | |
+| 7 | Settings page (SLA targets, office hours, auto-close) — **migration**, show first | |
+| 8 | Two-factor sign-in for staff — **migration**, show first | |
+| 9 | Backups + tested restore | |
+| 10 | Merge duplicates, canned replies — **migrations** | |
+| 11 | Quality pass (tests, static analysis, security, accessibility) | |
+
+Module 1 rules (lib/tickets.php): `resolve_ticket()` — resolving always needs a public solution note (10+ characters);
+`change_status(..., 'resolved')` refuses without it; `add_reply(..., 'resolved')` is the note (never internal); the
+note is recorded by a `solution_note` event (comment id) and found by `resolution_note()`. `transfer_ticket()` —
+moves to the team of the chosen category, New and unassigned, keeps due times, reason as an internal note, clears
+escalation; into an approval category that was never approved it goes to Waiting for approval (clock starts again)
+and the mover may not approve it (`moved_into_approval_by()`). Notification type `transferred`.
+
+Testing note: the throwaway copy needs extra test-only agents for the older suites (`itg2` ITG, `tsg1` TSG,
+`allteams` all teams). The live priority matrix was customised on 2026-11-23 (high + high = High), so the old
+Phase 4 check "high + high = critical" no longer applies to the live data.
 
 ## 2. What is next (the user decides — ask first)
 

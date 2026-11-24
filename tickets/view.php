@@ -27,6 +27,9 @@ $p4 = phase4_ready();          // Phase 4 (migration 009): rating, escalation, o
 $openBox = '';                 // a folded form to show open again after a mistake ('confirm-fixed', 'escalate')
 $replyBody = '';
 $replyInternal = false;
+$resolutionText = '';          // the solution note typed in the Manage box (kept after a mistake)
+$transferReason = '';
+$transferCategory = (int) ($_POST['to_category'] ?? 0);
 $approvalComment = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -72,8 +75,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             case 'status':
                 $to = (string) ($_POST['status'] ?? '');
-                $error = (string) change_status($me, $ticket, $to);
-                $done = 'Status changed to ' . status_label($to) . '.';
+                if ($to === 'resolved') {   // resolving needs the solution note (module 1)
+                    $resolutionText = clean_text((string) ($_POST['resolution'] ?? ''));
+                    $error = (string) resolve_ticket($me, $ticket, $resolutionText);
+                    $openBox = 'resolve';
+                    $done = 'Ticket resolved. ' . ($ticket['requester_name'] ?? 'The requester') . ' was asked to confirm the fix.';
+                } else {
+                    $error = (string) change_status($me, $ticket, $to);
+                    $done = 'Status changed to ' . status_label($to) . '.';
+                }
+                break;
+
+            case 'transfer':
+                $transferReason = clean_text((string) ($_POST['transfer_reason'] ?? ''));
+                $error = (string) transfer_ticket($me, $ticket, (int) ($_POST['to_category'] ?? 0), $transferReason);
+                $openBox = 'transfer';
+                if ($error === '') {
+                    $movedTicket = find_ticket($ref);
+                    $toTeam = support_group_label((string) ($movedTicket['support_group'] ?? ''), true);
+                    flash_set('ok', "Ticket {$ref} was moved to {$toTeam} support. The requester and the team were told.");
+                    // Agents of the old team can no longer open it: back to the queue.
+                    redirect($movedTicket && can_view_ticket($me, $movedTicket) ? $self : 'tickets/queue.php');
+                }
                 break;
 
             case 'priority':
@@ -134,6 +157,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $forRequester = is_requester($me, $ticket);
 $timeline = ticket_timeline($me, $ticket);
+$solution = resolution_note($ticket);   // what was done (shown with "Is it fixed?" and marked in the thread)
 $attachments = ticket_attachments($me, $ticket);
 $canEdit = can_edit_ticket($me, $ticket);
 $canReply = can_reply($me, $ticket);
@@ -216,6 +240,13 @@ $teamShort = support_group_label($ticket['support_group'], true);
     <div>
       <strong>Is it fixed?</strong> <?= e(ucfirst($supportName)) ?> marked this as resolved<?= $ticket['resolved_at'] ? ' ' . time_tag($ticket['resolved_at']) : '' ?>.
       If everything works again, confirm it to close the ticket.
+      <?php if ($solution): ?>
+        <blockquote class="solution-quote">
+          <span class="solution-quote-label"><?= icon('check-circle', 14) ?> What was done</span>
+          <span class="solution-quote-text"><?= nl2br(e($solution['body'])) ?></span>
+          <span class="solution-quote-by">— <?= e($solution['author_name']) ?></span>
+        </blockquote>
+      <?php endif; ?>
     </div>
     <div class="resolve-actions">
       <?php if ($p4): ?>
@@ -294,7 +325,7 @@ $teamShort = support_group_label($ticket['support_group'], true);
       <div class="chat-log" data-chat-log tabindex="0" role="log" aria-labelledby="chat-h"
            <?php if ($livePoll): ?>data-chat-poll="<?= e(url_with('tickets/messages.php', ['ref' => $ref])) ?>" data-status="<?= e($ticket['status']) ?>"<?php endif; ?>>
         <ol class="chat-list" data-chat-list>
-          <?= chat_thread_html($me, $ticket, $timeline, $attachments, $forRequester) ?>
+          <?= chat_thread_html($me, $ticket, $timeline, $attachments, $forRequester, $solution ? (int) $solution['id'] : null) ?>
         </ol>
         <button type="button" class="chat-new-pill" data-chat-new hidden><?= icon('arrow-down', 14) ?> New messages</button>
       </div>
@@ -310,6 +341,10 @@ $teamShort = support_group_label($ticket['support_group'], true);
             <textarea id="body" name="body" rows="2" maxlength="<?= TEXT_MAX ?>" required data-autogrow data-send-shortcut
                       placeholder="<?= $staff ? 'Write to the requester, or add an internal note…' : ($ticket['status'] === 'pending_approval' ? 'Add details for the IT Manager/Admin…' : 'Write a message to ' . e($supportName) . '…') ?>"><?= e($replyBody) ?></textarea>
             <?= file_field() ?>
+            <?php if ($staff): ?>
+              <p class="composer-resolve-hint" data-composer-resolve hidden><?= icon('check-circle', 14) ?>
+                This message is the solution note: the requester reads it before confirming the fix. It cannot be an internal note.</p>
+            <?php endif; ?>
             <div class="composer-bar">
               <div class="composer-tools">
                 <label for="attachments" class="composer-attach" title="Attach files (or paste a screenshot)">
@@ -321,7 +356,7 @@ $teamShort = support_group_label($ticket['support_group'], true);
                   </label>
                   <?php if ($canEdit && $transitions): ?>
                     <label for="set_status" class="visually-hidden">Then set status to</label>
-                    <select id="set_status" name="set_status" class="composer-status">
+                    <select id="set_status" name="set_status" class="composer-status" data-composer-status>
                       <option value="">Keep as <?= e(status_label($ticket['status'])) ?></option>
                       <?php foreach ($transitions as $s): ?>
                         <option value="<?= e($s) ?>">Then: <?= e(status_label($s)) ?></option>
@@ -474,14 +509,23 @@ $teamShort = support_group_label($ticket['support_group'], true);
           <input type="hidden" name="action" value="status">
           <label for="status">Status</label>
           <div class="row-form">
-            <select id="status" name="status">
+            <select id="status" name="status" data-resolve-select>
               <?php foreach ($transitions as $s): ?>
-                <option value="<?= e($s) ?>"><?= e(status_label($s)) ?></option>
+                <option value="<?= e($s) ?>" <?= $openBox === 'resolve' && $s === 'resolved' ? 'selected' : '' ?>><?= e(status_label($s)) ?></option>
               <?php endforeach; ?>
             </select>
             <button type="submit" class="btn btn-quiet">Change</button>
           </div>
           <p class="hint">Now: <?= e(status_label($ticket['status'])) ?></p>
+          <?php if (in_array('resolved', $transitions, true)): ?>
+            <div class="resolve-note-field" data-resolve-note>
+              <label for="resolution">Solution note <span class="muted">(shown to the requester)</span></label>
+              <textarea id="resolution" name="resolution" rows="3" maxlength="<?= TEXT_MAX ?>"
+                        placeholder="What was done to fix it…"<?= $openBox === 'resolve' && $error !== '' ? ' aria-invalid="true" aria-describedby="resolution-err"' : '' ?>><?= e($resolutionText) ?></textarea>
+              <?php if ($openBox === 'resolve' && $error !== ''): ?><p class="field-error" id="resolution-err"><?= e($error) ?></p><?php endif; ?>
+              <p class="hint">Needed when you resolve: the requester reads it before confirming the fix.</p>
+            </div>
+          <?php endif; ?>
         </form>
         <?php endif; ?>
 
@@ -510,6 +554,35 @@ $teamShort = support_group_label($ticket['support_group'], true);
             <button type="submit" class="btn btn-quiet">Save</button>
           </div>
         </form>
+
+        <?php if (in_array($ticket['status'], TRANSFER_STATUSES, true)):
+              $transferOptions = '';
+              foreach (array_keys(SUPPORT_GROUPS) as $g) {
+                  if ($g !== $ticket['support_group']) {
+                      $transferOptions .= category_options(category_groups(['support_group' => $g]), $transferCategory, true);
+                  }
+              } ?>
+          <details class="escalate-box transfer-box"<?= $openBox === 'transfer' ? ' open' : '' ?>>
+            <summary><?= icon('layers', 15) ?> Move to another team</summary>
+            <form method="post" action="<?= e(url($self)) ?>" data-busy-form
+                  data-confirm="Move ticket <?= e($ref) ?> to another team? It leaves <?= e($teamShort) ?> and goes to that team unassigned (or to the IT Manager/Admin first if the new category needs approval).">
+              <?= csrf_field() ?>
+              <input type="hidden" name="action" value="transfer">
+              <label for="to_category">New team and category</label>
+              <select id="to_category" name="to_category" required<?= $openBox === 'transfer' && $error !== '' ? ' aria-invalid="true" aria-describedby="transfer-err"' : '' ?>>
+                <option value="">Choose…</option>
+                <?= $transferOptions ?>
+              </select>
+              <label for="transfer_reason">Why it belongs there</label>
+              <textarea id="transfer_reason" name="transfer_reason" rows="3" minlength="<?= TRANSFER_REASON_MIN ?>" maxlength="1000" required><?= e($transferReason) ?></textarea>
+              <?php if ($openBox === 'transfer' && $error !== ''): ?><p class="field-error" id="transfer-err"><?= e($error) ?></p><?php endif; ?>
+              <p class="hint">The requester is told which team has it now. Your reason is an internal note for that team.
+                The due times stay the same, except for categories that need approval: then it goes to the IT
+                Manager/Admin first and the due times start again once it is approved.</p>
+              <p class="form-actions"><button type="submit" class="btn btn-quiet" data-busy-label="Moving…"><?= icon('arrow-right', 15) ?> Move ticket</button></p>
+            </form>
+          </details>
+        <?php endif; ?>
 
         <?php if (can_escalate_ticket($me, $ticket)): ?>
           <details class="escalate-box"<?= $openBox === 'escalate' ? ' open' : '' ?>>

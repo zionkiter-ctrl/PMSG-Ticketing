@@ -34,7 +34,8 @@ $timeline = ticket_timeline($me, $ticket);
 $count = chat_message_count($timeline);
 
 echo json_encode([
-    'html'        => chat_thread_html($me, $ticket, $timeline, ticket_attachments($me, $ticket), $forRequester),
+    'html'        => chat_thread_html($me, $ticket, $timeline, ticket_attachments($me, $ticket), $forRequester,
+                                      ($solution = resolution_note($ticket)) ? (int) $solution['id'] : null),
     'count'       => $count,
     'countText'   => $count . ' message' . ($count === 1 ? '' : 's'),
     'status'      => (string) $ticket['status'],

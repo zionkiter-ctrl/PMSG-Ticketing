@@ -234,6 +234,8 @@ function event_text(array $ev, bool $forRequester): string
         'escalated'        => $who . ' escalated the ticket to <strong>' . e($new) . '</strong> (' . e($old) . ')',
         'rated'            => $who . ' rated the help ' . (int) $new . ' out of 5',
         'auto_closed'      => 'The ticket was closed automatically: no reply after it was resolved',
+        'transferred'      => $who . ' moved the ticket from ' . e(support_group_label($old, true)) . ' support to <strong>'
+                              . e(support_group_label($new, true)) . ' support</strong>',
         default            => $who . ' updated the ticket',
     };
 }
@@ -369,7 +371,8 @@ function progress_tracker(array $steps): string
 // ---------- Ticket conversation (tickets/view.php and the live poll tickets/messages.php) ----------
 // The thread as <li> items: the original request, then replies and events, with a separator when the day changes.
 // Every item has a stable data-key, so the page can add only what is new when it polls.
-function chat_thread_html(array $me, array $ticket, array $timeline, array $attachments, bool $forRequester): string
+function chat_thread_html(array $me, array $ticket, array $timeline, array $attachments, bool $forRequester,
+                          ?int $solutionId = null): string
 {
     $clock = static fn(string $d): string => '<time datetime="' . e(date('c', (int) strtotime($d))) . '" title="'
         . e(fmt_datetime($d)) . '">' . e(date('g:i A', (int) strtotime($d))) . '</time>';
@@ -403,7 +406,7 @@ function chat_thread_html(array $me, array $ticket, array $timeline, array $atta
     foreach ($timeline as $item) {
         $row = $item['row'];
         if ($item['kind'] === 'event') {
-            if ($row['event'] === 'created') {
+            if ($row['event'] === 'created' || $row['event'] === 'solution_note') {
                 continue;
             }
             $html .= $dayBreak((string) $row['created_at'])
@@ -416,8 +419,13 @@ function chat_thread_html(array $me, array $ticket, array $timeline, array $atta
         $byManager = in_array($row['author_role'], APPROVER_ROLES, true);
         $mine = (int) $row['author_id'] === (int) $me['id'];
         $tag = $byManager ? '<span class="msg-tag">IT Manager/Admin</span> ' : ($byStaff ? '<span class="msg-tag">Support team</span> ' : '');
+        $isSolution = $solutionId !== null && (int) $row['id'] === $solutionId;
+        if ($isSolution) {
+            $tag .= '<span class="msg-tag msg-tag-solution">' . icon('check-circle', 12) . ' Solution</span> ';
+        }
         $html .= $dayBreak((string) $row['created_at'])
                . '<li class="msg ' . ($mine ? 'msg-mine' : 'msg-theirs') . ($internal ? ' msg-internal' : '') . ($byStaff ? ' msg-staff' : '')
+               . ($isSolution ? ' msg-solution' : '')
                . '" data-key="c' . (int) $row['id'] . '"' . ($mine ? ' data-mine' : '') . '>'
                . (!$mine ? '<span class="avatar" aria-hidden="true">' . $initial($row['author_name']) . '</span>' : '')
                . '<div class="msg-stack"><div class="msg-meta"><strong>' . ($mine ? 'You' : e($row['author_name'])) . '</strong> '

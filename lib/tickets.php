@@ -90,6 +90,14 @@ const STAFF_TRANSITIONS = [
 ];
 
 const TICKET_CONFLICT = 'Someone else changed this ticket a moment ago. Check the latest details and try again.';
+
+// Resolving needs a short note for the requester: what was done (module 1, 2026-11-24).
+const RESOLUTION_MIN = 10;
+const RESOLUTION_NEEDED = 'Write what was done (at least ' . RESOLUTION_MIN . ' characters). The requester reads it before confirming the fix.';
+
+// Teams a ticket can be moved to, and the statuses in which it can be moved (still being worked on).
+const TRANSFER_STATUSES = ['new', 'open', 'in_progress', 'waiting', 'escalated', 'reopened'];
+const TRANSFER_REASON_MIN = 10;
 const SUBJECT_MAX = 150;
 const TEXT_MAX    = 10000;
 
@@ -222,7 +230,18 @@ function can_edit_ticket(array $user, array $ticket): bool
 function can_approve_ticket(array $user, array $ticket): bool
 {
     return is_approver($user) && !is_requester($user, $ticket)
-        && $ticket['status'] === 'pending_approval' && $ticket['approval_status'] === 'pending';
+        && $ticket['status'] === 'pending_approval' && $ticket['approval_status'] === 'pending'
+        && !moved_into_approval_by($user, $ticket);
+}
+
+// True when this person moved the ticket to another team and that move sent it to approval: they may not approve
+// their own move (another IT Manager/Admin decides), just as nobody approves their own request.
+function moved_into_approval_by(array $user, array $ticket): bool
+{
+    $st = db()->prepare("SELECT actor_id FROM ticket_events WHERE ticket_id = ? AND event = 'transferred' ORDER BY id DESC LIMIT 1");
+    $st->execute([(int) $ticket['id']]);
+    $mover = $st->fetchColumn();
+    return $mover !== false && (int) $mover === (int) $user['id'];
 }
 
 function can_reply(array $user, array $ticket): bool
@@ -639,8 +658,11 @@ function create_ticket(array $user, array $form, array $leaf, array $files): str
 function decide_approval(array $actor, array $ticket, bool $approve, string $comment): ?string
 {
     if (!can_approve_ticket($actor, $ticket)) {
-        return is_requester($actor, $ticket)
-            ? 'You cannot approve your own request. Another IT Manager/Admin has to decide.'
+        if (is_requester($actor, $ticket)) {
+            return 'You cannot approve your own request. Another IT Manager/Admin has to decide.';
+        }
+        return moved_into_approval_by($actor, $ticket) && $ticket['status'] === 'pending_approval'
+            ? 'You moved this ticket into a category that needs approval, so another IT Manager/Admin has to decide.'
             : 'This request is no longer waiting for approval.';
     }
     if (!$approve && mb_strlen($comment) < 5) {
@@ -734,6 +756,9 @@ function change_status(array $actor, array $ticket, string $to): ?string
     $from = (string) $ticket['status'];
     if (!in_array($to, STAFF_TRANSITIONS[$from] ?? [], true)) {
         return 'A ticket that is ' . status_label($from) . ' cannot be moved to ' . status_label($to) . '.';
+    }
+    if ($to === 'resolved') {
+        return RESOLUTION_NEEDED;   // resolving goes through resolve_ticket(), with the note
     }
     return ticket_transaction(function () use ($actor, $ticket, $to): ?string {
         $assignee = $ticket['assignee_id'] !== null ? (int) $ticket['assignee_id'] : (int) $actor['id'];
@@ -867,7 +892,7 @@ function change_category(array $actor, array $ticket, int $categoryId): ?string
 // Inserts a comment and its files. Runs inside a caller's transaction.
 // $isSupportReply false = an approval comment, which must not stop the support team's response clock.
 function insert_comment(array $author, array $ticket, string $body, bool $internal, array $files, array &$moved,
-                        bool $isSupportReply = true): void
+                        bool $isSupportReply = true): int
 {
     db()->prepare('INSERT INTO ticket_comments (ticket_id, author_id, body, is_internal) VALUES (?, ?, ?, ?)')
         ->execute([(int) $ticket['id'], (int) $author['id'], $body, $internal ? 1 : 0]);
@@ -881,6 +906,7 @@ function insert_comment(array $author, array $ticket, string $body, bool $intern
                 . ($firstResponse ? ', first_response_at = COALESCE(first_response_at, NOW())' : '')
                 . ' WHERE id = ?')
         ->execute([(int) $ticket['id']]);
+    return $commentId;
 }
 
 // A reply or internal note. Staff may also move the status in the same step ($setStatus '' = keep).
@@ -894,17 +920,28 @@ function add_reply(array $author, array $ticket, string $body, bool $internal, a
                               || $setStatus === 'closed')) {
         return 'Choose a valid status, or keep the current one.';
     }
+    if ($setStatus === 'resolved') {   // the reply is the solution note: the requester must be able to read it
+        if ($internal) {
+            return 'The solution note goes to the requester, so it cannot be an internal note. Untick "Internal note".';
+        }
+        if (mb_strlen(trim($body)) < RESOLUTION_MIN) {
+            return RESOLUTION_NEEDED;
+        }
+    }
     if ($error = comment_problem($body)) {
         return $error;
     }
     return ticket_transaction(function (array &$moved) use ($author, $ticket, $body, $internal, $files, $setStatus): ?string {
-        insert_comment($author, $ticket, $body, $internal, $files, $moved);
+        $commentId = insert_comment($author, $ticket, $body, $internal, $files, $moved);
         notify_reply($ticket, $author, $internal, $setStatus);
         $actorId = (int) $author['id'];
         if ($setStatus !== '') {
             $assignee = $ticket['assignee_id'] !== null ? (int) $ticket['assignee_id'] : $actorId;
             if (!write_status($ticket, $setStatus, $actorId, $assignee)) {
                 return TICKET_CONFLICT;
+            }
+            if ($setStatus === 'resolved') {   // which reply is the solution note (not shown as a line in the thread)
+                add_event((int) $ticket['id'], $actorId, 'solution_note', null, (string) $commentId);
             }
             if ($ticket['assignee_id'] === null) {
                 add_event((int) $ticket['id'], $actorId, 'assigned', null, $author['full_name']);
@@ -915,6 +952,131 @@ function add_reply(array $author, array $ticket, string $body, bool $internal, a
             // The requester answered: hand the ticket back to IT. If someone already moved it, keep their change.
             write_status($ticket, 'in_progress', $actorId, $ticket['assignee_id'] !== null ? (int) $ticket['assignee_id'] : null);
         }
+        return null;
+    });
+}
+
+// Staff resolve a ticket with a solution note (what was done). The note is a normal public reply in the same step,
+// so the timeline, the "resolved" notification and the SLA work exactly as for any other status change.
+function resolve_ticket(array $actor, array $ticket, string $note, array $files = []): ?string
+{
+    if (!can_edit_ticket($actor, $ticket)) {
+        return 'This ticket can no longer be changed.';
+    }
+    if (!in_array('resolved', STAFF_TRANSITIONS[$ticket['status']] ?? [], true)) {
+        return 'A ticket that is ' . status_label((string) $ticket['status']) . ' cannot be resolved.';
+    }
+    return add_reply($actor, $ticket, $note, false, $files, 'resolved');
+}
+
+// The solution note of a resolved (or later closed) ticket: the reply recorded by the 'solution_note' event that
+// resolve_ticket() / add_reply() saves right after the latest change to Resolved. Null when there is none (tickets
+// resolved before notes existed, or reopened since: a newer change to Resolved has no note yet).
+function resolution_note(array $ticket): ?array
+{
+    if (!in_array($ticket['status'], ['resolved', 'closed'], true)) {
+        return null;
+    }
+    $st = db()->prepare(
+        "SELECT c.id, c.body, c.created_at, u.full_name AS author_name
+         FROM ticket_events e
+         JOIN ticket_comments c ON c.id = CAST(e.new_value AS UNSIGNED) AND c.ticket_id = e.ticket_id AND c.is_internal = 0
+         JOIN users u ON u.id = c.author_id
+         WHERE e.ticket_id = ? AND e.event = 'solution_note'
+           AND e.id > (SELECT COALESCE(MAX(r.id), 0) FROM ticket_events r
+                       WHERE r.ticket_id = ? AND r.event = 'status_changed' AND r.new_value = 'resolved')
+         ORDER BY e.id DESC LIMIT 1"
+    );
+    $st->execute([(int) $ticket['id'], (int) $ticket['id']]);
+    return $st->fetch() ?: null;
+}
+
+// ---------- B1: move a ticket to another support team (it was raised under the wrong team) ----------
+// Allowed for whoever may edit the ticket (its team's agents, the IT Manager/Admin) while it is still being worked
+// on. The ticket gets the new team's category (and that category's request type), lands UNASSIGNED in the new
+// team's queue as New, keeps its due times and history; escalation details belong to the old team and are cleared.
+// The reason is kept as an internal note for the new team. If the new category needs approval and the ticket was
+// never approved, it goes to the IT Manager/Admin first (the due times start again when approved).
+// The new team is the team of the chosen category.
+function transfer_ticket(array $actor, array $ticket, int $categoryId, string $reason): ?string
+{
+    if (!can_edit_ticket($actor, $ticket)) {
+        return 'This ticket can no longer be changed.';
+    }
+    if (!in_array($ticket['status'], TRANSFER_STATUSES, true)) {
+        return 'A ticket that is ' . status_label((string) $ticket['status']) . ' cannot be moved to another team.';
+    }
+    $category = find_selectable_category($categoryId);
+    if (!$category || !isset(SUPPORT_GROUPS[(string) $category['support_group']])) {
+        return 'Choose the new team and category from the list.';
+    }
+    $toGroup = (string) $category['support_group'];
+    if ($toGroup === $ticket['support_group']) {
+        return 'That category belongs to the same team. Use "Category" above to change it.';
+    }
+    $reason = trim($reason);
+    if (mb_strlen($reason) < TRANSFER_REASON_MIN) {
+        return 'Say why the ticket belongs to ' . support_group_label($toGroup, true) . ' (at least ' . TRANSFER_REASON_MIN . ' characters).';
+    }
+    if (mb_strlen($reason) > 1000) {
+        return 'Keep the reason under 1000 characters.';
+    }
+    $fromGroup = (string) $ticket['support_group'];
+    $needsApproval = (int) $category['requires_approval'] === 1 && $ticket['approval_status'] !== 'approved';
+
+    return ticket_transaction(function (array &$moved) use ($actor, $ticket, $toGroup, $fromGroup, $category, $reason, $needsApproval): ?string {
+        $id = (int) $ticket['id'];
+        $actorId = (int) $actor['id'];
+        $from = (string) $ticket['status'];
+        $clearEscalation = phase4_ready()
+            ? ', escalation_level = NULL, escalation_reason = NULL, escalated_to = NULL, escalated_at = NULL, escalation_target = NULL' : '';
+        $st = db()->prepare(
+            "UPDATE tickets SET support_group = ?, category_id = ?, request_type = ?{$clearEscalation}
+             WHERE id = ? AND status = ? AND support_group <=> ?"
+        );
+        $st->execute([$toGroup, (int) $category['id'], $category['request_type'], $id, $from, $ticket['support_group']]);
+        if ($st->rowCount() !== 1) {
+            return TICKET_CONFLICT;
+        }
+        add_event($id, $actorId, 'transferred', $fromGroup, $toGroup);
+        add_event($id, $actorId, 'category_changed',
+            category_display($ticket['category_name'], $ticket['parent_category_name']),
+            category_display($category['name'], $category['parent_name']));
+        insert_comment($actor, $ticket, 'Moved from ' . support_group_label($fromGroup, true) . ' to '
+            . support_group_label($toGroup, true) . ' support: ' . $reason, true, [], $moved, false);
+        $movedTicket = ['support_group' => $toGroup] + $ticket;   // notifications go to the NEW team
+
+        if ($needsApproval) {
+            // Approval first: the clock starts again when it is approved (decide_approval()), so everything the old
+            // team's clock had (first response, pause time, warnings) starts over too.
+            $set = "status = 'pending_approval', requires_approval = 1, approval_status = 'pending', assignee_id = NULL,
+                    due_response_at = NULL, due_resolution_at = NULL, first_response_at = NULL"
+                 . (phase4_ready() ? ', sla_paused_at = NULL, sla_paused_minutes = 0, sla_warned_at = NULL, sla_breached_at = NULL' : '');
+            $st = db()->prepare("UPDATE tickets SET {$set} WHERE id = ? AND status = ?");
+            $st->execute([$id, $from]);
+            if ($st->rowCount() !== 1) {
+                return TICKET_CONFLICT;
+            }
+            add_event($id, $actorId, 'status_changed', $from, 'pending_approval');
+            audit('ticket_status', null, "{$ticket['reference']}: {$from} -> pending_approval", $actorId);
+            add_event($id, null, 'approval_requested', null, $toGroup);
+            notify_transferred($movedTicket, $fromGroup, $reason, $actor, true);
+        } else {
+            // Back to the new team's queue: unassigned and New. write_status() also ends an SLA pause properly.
+            if ($from !== 'new') {
+                if (!write_status(['support_group' => $toGroup] + $ticket, 'new', $actorId, null)) {
+                    return TICKET_CONFLICT;
+                }
+            } elseif ($ticket['assignee_id'] !== null) {   // already New: only the owner goes (no "New to New" line)
+                db()->prepare('UPDATE tickets SET assignee_id = NULL WHERE id = ?')->execute([$id]);
+            }
+            if ($ticket['assignee_id'] !== null) {
+                add_event($id, $actorId, 'assigned', $ticket['assignee_name'] ?? null, null);
+            }
+            notify_transferred($movedTicket, $fromGroup, $reason, $actor, false);
+        }
+        audit('ticket_transferred', null, "{$ticket['reference']}: {$fromGroup} -> {$toGroup}"
+            . ($needsApproval ? ' (needs approval)' : ''), $actorId);
         return null;
     });
 }

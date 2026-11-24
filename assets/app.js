@@ -520,6 +520,12 @@
         if (wasBottom || mine) toBottom(added[added.length - 1]);
         else if (pill) pill.hidden = false;
       }
+      if (data.status && data.status !== 'resolved' && data.status !== 'closed') {   // reopened: no solution any more
+        $$('.msg-solution', list).forEach(function (li) {
+          li.classList.remove('msg-solution');
+          $$('.msg-tag-solution', li).forEach(function (tag) { tag.remove(); });
+        });
+      }
       if (updated && data.status && data.status !== status) {
         var txt = $('[data-chat-updated-text]', updated);
         if (txt) txt.textContent = 'This ticket is now "' + data.statusLabel + '". Reload to see the latest options.';
@@ -546,6 +552,37 @@
     });
     schedule(EVERY);
   });
+  // Ticket page, staff (module 1): resolving needs a solution note. In the Manage box the note opens (and becomes
+  // required) when "Resolved" is chosen; in the message box a hint says the reply is the solution note. Without
+  // JavaScript the note field is simply always shown, and the server checks it either way.
+  $$('[data-resolve-select]').forEach(function (sel) {
+    var box = $('[data-resolve-note]', sel.form);
+    if (!box) return;
+    var ta = $('textarea', box);
+    var sync = function () {
+      var on = sel.value === 'resolved';
+      box.hidden = !on;
+      if (ta) ta.required = on;
+      if (on && ta && document.activeElement === sel) ta.focus();
+    };
+    sel.addEventListener('change', sync);
+    sync();
+  });
+  $$('[data-composer-status]').forEach(function (sel) {
+    var form = sel.form, hint = $('[data-composer-resolve]', form), body = $('textarea[name="body"]', form);
+    var internal = $('input[name="internal"]', form);
+    var original = body ? body.getAttribute('placeholder') : '';
+    var sync = function () {
+      var on = sel.value === 'resolved';
+      if (hint) hint.hidden = !on;
+      if (body) body.setAttribute('placeholder', on ? 'What was done to fix it… (the requester reads this)' : original);
+      if (on && internal && internal.checked) internal.checked = false;   // a solution note is never internal
+    };
+    sel.addEventListener('change', sync);
+    if (internal) internal.addEventListener('change', function () { if (internal.checked && sel.value === 'resolved') sel.value = ''; sync(); });
+    sync();
+  });
+
   $$('textarea[data-autogrow]').forEach(function (ta) {
     var grow = function () {
       ta.style.height = 'auto';

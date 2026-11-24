@@ -1,5 +1,25 @@
 # Changelog
 
+## Module 1: move a ticket to another team, resolve with a solution note (2026-11-25)
+
+No database changes (the notification type and history events are free text).
+
+### Added
+- Ticket page, staff: **Move to another team** (Manage card). Pick the new team's category and say why. The ticket
+  goes to that team as New and unassigned, keeps its due times and history; the reason is an internal note for the
+  new team; escalation details are cleared. The requester, the new team, the previous owner and the escalation
+  contact are told (new notification "Ticket moved to another team"). The history shows "moved the ticket from ITG
+  support to CCG support". Agents of the old team can no longer open it and land on the queue. Into a category that
+  needs approval (never approved before): it waits for the IT Manager/Admin first and the clock starts again; the
+  person who moved it cannot approve it.
+- **Resolve with a solution note**: resolving (Manage → Status → Resolved, or a reply with "Then: Resolved") needs a
+  short public note of what was done (10+ characters, never an internal note). The requester sees it as **What was
+  done** in "Is it fixed?", and the reply carries a green **Solution** tag in the conversation (live chat too).
+
+### Changed
+- `change_status(..., 'resolved')` refuses without a note; use `resolve_ticket()`. `insert_comment()` returns the
+  new comment id. `can_approve_ticket()` also blocks the person who moved a ticket into approval.
+
 ## Round 4: attention buttons, employee menu, back trail, tab numbers (2026-11-24)
 
 No database changes.

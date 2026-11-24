@@ -34,6 +34,7 @@ const NOTIFICATION_TYPES = [
     'confirmed'        => 'Fix confirmed',
     'closed'           => 'Ticket closed',
     'escalated'        => 'Ticket escalated',          // Phase 4
+    'transferred'      => 'Ticket moved to another team',   // module 1, 2026-11-24
     'sla_at_risk'      => 'Due soon',
     'sla_breached'     => 'Overdue',
 ];
@@ -50,7 +51,7 @@ const NOTIFICATION_ICONS = [
     'assigned_to_you' => 'user-check', 'reply' => 'message', 'info_needed' => 'alert-circle',
     'requester_reply' => 'message', 'priority_changed' => 'activity', 'resolved' => 'check-circle',
     'reopened' => 'alert-triangle', 'confirmed' => 'ticket-check', 'closed' => 'ticket-check',
-    'escalated' => 'arrow-up', 'sla_at_risk' => 'clock', 'sla_breached' => 'alert-triangle',
+    'escalated' => 'arrow-up', 'sla_at_risk' => 'clock', 'sla_breached' => 'alert-triangle', 'transferred' => 'layers',
 ];
 
 function notification_icon(string $type): string
@@ -372,6 +373,38 @@ function notify_escalated(array $ticket, string $level, array $responsible, arra
         "{$actor['full_name']} escalated {$subject} to {$responsible['full_name']} ({$levelLabel}).", $actorId);
     notify([(int) $ticket['requester_id']], $id, 'escalated',
         "Your ticket {$subject} was passed to a specialist for more help.", $actorId);
+}
+
+// A ticket was moved to another team ($ticket already carries the NEW team). The requester hears where it went;
+// the new team sees it in its queue with the reason; the person who had it (if not the mover) is told it left.
+// If it now needs approval, the IT Manager/Admin is asked first (the new team hears once it is approved).
+function notify_transferred(array $ticket, string $fromGroup, string $reason, array $actor, bool $needsApproval): void
+{
+    $id = (int) $ticket['id'];
+    $subject = notify_subject($ticket);
+    $actorId = (int) $actor['id'];
+    $to = notify_team_name($ticket);
+    $fromName = support_group_label($fromGroup, true) . ' support';
+    if ($needsApproval) {
+        notify([(int) $ticket['requester_id']], $id, 'transferred',
+            "Your ticket {$subject} was moved to {$to}. It needs IT Manager/Admin approval before {$to} can start.", $actorId);
+        $askable = array_diff(manager_ids(true), [(int) $ticket['requester_id']]);   // not the requester, not the mover
+        notify($askable, $id, 'approval_needed',
+            "{$actor['full_name']} moved {$subject} to {$to}; it needs approval first.", $actorId);
+    } else {
+        notify([(int) $ticket['requester_id']], $id, 'transferred',
+            "Your ticket {$subject} was moved to {$to}, the right team for it.", $actorId);
+        notify(team_agent_ids($ticket['support_group']), $id, 'transferred',
+            "{$actor['full_name']} moved {$subject} from {$fromName} to you: {$reason}", $actorId);
+    }
+    if (!empty($ticket['assignee_id'])) {
+        notify([(int) $ticket['assignee_id']], $id, 'transferred',
+            "{$actor['full_name']} moved {$subject} to {$to}. It is no longer assigned to you.", $actorId);
+    }
+    if (!empty($ticket['escalated_to']) && (int) $ticket['escalated_to'] !== (int) ($ticket['assignee_id'] ?? 0)) {
+        notify([(int) $ticket['escalated_to']], $id, 'transferred',
+            "{$actor['full_name']} moved {$subject} to {$to}. The escalation to you has ended.", $actorId);
+    }
 }
 
 // Phase 4, cron/sla_check.php: due soon (assigned agent, or the team while unassigned) or overdue (also admins).
