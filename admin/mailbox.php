@@ -34,6 +34,7 @@ $page_title = $open ? $open['subject'] : 'Test mailbox';
 $nav = 'mailbox';
 require __DIR__ . '/../includes/header.php';
 ?>
+<?= back_button('dashboard.php') ?>
 <div class="page-head">
   <div class="page-head-text">
     <h1>Test mailbox</h1>

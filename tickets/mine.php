@@ -69,12 +69,15 @@ $page_title = 'My tickets';
 $nav = 'mine';
 require __DIR__ . '/../includes/header.php';
 ?>
-<div class="page-head">
+<?= back_button('dashboard.php') ?>
+<div class="page-head dash-hero">
   <div>
     <h1>My tickets</h1>
     <p class="sub">Everything you have sent to the support teams, newest activity first.</p>
   </div>
-  <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a>
+  <div class="hero-actions">
+    <a class="btn btn-hero" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a>
+  </div>
 </div>
 
 <?php if ($counts['waiting'] > 0 && $show !== 'waiting'): ?>
@@ -154,7 +157,7 @@ require __DIR__ . '/../includes/header.php';
   </div>
 <?php else: ?>
   <div class="table-wrap">
-    <table class="ticket-table">
+    <table class="ticket-table mine-table">
       <thead>
         <tr><th scope="col">Ticket</th><th scope="col">Status</th><th scope="col">Priority</th>
             <th scope="col">Category</th><th scope="col">Last update</th></tr>

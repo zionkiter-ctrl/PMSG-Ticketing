@@ -66,6 +66,7 @@ $page_title = 'Service levels';
 $nav = 'service';
 require __DIR__ . '/../includes/header.php';
 ?>
+<?= back_button('dashboard.php') ?>
 <div class="page-head">
   <div>
     <p class="eyebrow">System administration</p>

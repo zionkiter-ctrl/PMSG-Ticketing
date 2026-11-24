@@ -45,6 +45,7 @@ $page_title = 'My profile';
 $nav = 'profile';
 require __DIR__ . '/includes/header.php';
 ?>
+<?= back_button('dashboard.php') ?>
 <div class="page-head">
   <div>
     <p class="eyebrow">Account</p>

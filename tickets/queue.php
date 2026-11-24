@@ -94,6 +94,7 @@ $page_title = 'Ticket queue';
 $nav = 'queue-' . $view;   // highlights "Unassigned" / "Assigned to me" / "All tickets" in the sidebar
 require __DIR__ . '/../includes/header.php';
 ?>
+<?= back_button('dashboard.php') ?>
 <div class="page-head">
   <div>
     <h1>Ticket queue<?= $myGroup !== null ? ' · ' . e($myGroup) : '' ?></h1>

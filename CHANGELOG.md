@@ -1,5 +1,19 @@
 # Changelog
 
+## Phase 2: back buttons, My Tickets banner, toolbar and table (2026-11-24)
+
+No database changes.
+
+### Changed
+- Back button on Notifications, Profile, Queue, Approvals, Users, Reports, Service levels and Mailbox (every page
+  except the dashboard now has one); it lights up in the portal colour on hover.
+- My Tickets header on the same portal-colour banner as the dashboard, with a white "Create New Ticket" button.
+- Dashboard: 6 recent tickets and 5 FAQs; both cards are the same height.
+- List toolbar (My Tickets, Approvals): pill tabs, active tab filled in the portal colour, counts as pills,
+  pill-shaped search field and Search button; pills wrap inside the bar on wide screens.
+- Ticket tables: header row tinted in the portal colour.
+- My Tickets rows: fixed column widths, 15 px titles, "Last update" right-aligned, unread bar on wide screens.
+
 ## Dashboard phase 1: banner, clock, coloured hovers, FAQs card (2026-11-24)
 
 No database changes.

@@ -69,6 +69,7 @@ $card = static function (string $value, string $label, string $ico, string $tone
          . '<span class="stat-detail">' . e($detail) . '</span></span></div>';
 };
 ?>
+<?= back_button('dashboard.php') ?>
 <div class="page-head">
   <div>
     <p class="eyebrow">Reports &amp; analytics</p>

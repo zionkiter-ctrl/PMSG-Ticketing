@@ -47,6 +47,7 @@ $page_title = 'Approvals';
 $nav = 'approvals';
 require __DIR__ . '/../includes/header.php';
 ?>
+<?= back_button('dashboard.php') ?>
 <div class="page-head">
   <div>
     <h1>Approvals</h1>

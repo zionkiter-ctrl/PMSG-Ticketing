@@ -49,6 +49,7 @@ $page_title = 'Notifications';
 $nav = 'notifications';
 require __DIR__ . '/includes/header.php';
 ?>
+<?= back_button('dashboard.php') ?>
 <div class="page-head">
   <div>
     <p class="eyebrow">Activity center</p>

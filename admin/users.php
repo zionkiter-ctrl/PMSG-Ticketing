@@ -202,6 +202,7 @@ $page_title = 'Users';
 $nav = 'users';
 require __DIR__ . '/../includes/header.php';
 ?>
+<?= back_button('dashboard.php') ?>
 <div class="page-head">
   <div>
     <h1>Users</h1>
