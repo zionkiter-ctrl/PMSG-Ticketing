@@ -315,7 +315,17 @@
     window.addEventListener('resize', update);
     update();
     var cur = $('[aria-current="page"]', tabs);
-    if (cur && tabs.scrollWidth > tabs.clientWidth) { tabs.scrollLeft = Math.max(0, cur.offsetLeft - 16); update(); }
+    // Bring the current tab fully into view (only when it is not), measured inside the tab row; again once the
+    // web font has loaded, because the tab widths change then.
+    var showCurrent = function () {
+      if (!cur || tabs.scrollWidth <= tabs.clientWidth) return;
+      var tr = tabs.getBoundingClientRect(), cr = cur.getBoundingClientRect();
+      if (cr.right > tr.right) tabs.scrollLeft += cr.right - tr.right + 16;
+      else if (cr.left < tr.left) tabs.scrollLeft -= tr.left - cr.left + 16;
+      update();
+    };
+    showCurrent();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(showCurrent);
   });
 
   // ---- Form mistakes: go to the field that needs fixing (message under the field, UI-REVIEW E5) ----
@@ -1030,23 +1040,42 @@
     showState();
   }
 
-  // ---- "← Back": go to the previous page when it was a page of this app (keeps filters and scroll);
-  // otherwise (link opened directly, new tab) the normal link to a sensible page is used. ----
-  $$('[data-back]').forEach(function (link) {
-    link.addEventListener('click', function (ev) {
-      var ref = document.referrer;
-      if (!ref || window.history.length < 2) return;
-      try {
-        var from = new URL(ref);
-        var appBase = new URL(document.querySelector('link[rel=stylesheet]').getAttribute('href').replace(/assets\/.*$/, ''), location.href).pathname;
-        var sameApp = from.origin === location.origin && from.pathname.indexOf(appBase) === 0;
-        if (sameApp && from.href !== location.href && !/\/(login|logout|theme)\.php$/.test(from.pathname)) {
-          ev.preventDefault();
-          window.history.back();
+  // ---- "← Back": one step back along the pages visited in this tab, ending at home (the dashboard).
+  // A trail is kept in sessionStorage. Going back removes the page you leave, so Back never bounces between two pages;
+  // the same page twice in a row (e.g. after sending a reply) counts once. With an empty trail Back goes home.
+  // Without JavaScript the link goes to the sensible page it names. ----
+  (function () {
+    var home = document.body.getAttribute('data-home');
+    if (!home) return;                       // sign-in pages: no trail
+    var KEY = 'pmsg-trail', FLAG = 'pmsg-going-back';
+    var norm = function (href) { var u = new URL(href, location.href); return u.pathname + u.search; };
+    var here = norm(location.href), homePath = norm(home), trail = [];
+    try { trail = JSON.parse(sessionStorage.getItem(KEY) || '[]'); if (!Array.isArray(trail)) trail = []; } catch (e) { trail = []; }
+    var goingBack = false;
+    try { goingBack = sessionStorage.getItem(FLAG) === '1'; sessionStorage.removeItem(FLAG); } catch (e) {}
+    if (here === homePath) {
+      trail = [here];                        // home starts the trail again
+    } else if (goingBack && trail.lastIndexOf(here) >= 0) {
+      trail = trail.slice(0, trail.lastIndexOf(here) + 1);
+    } else if (trail[trail.length - 1] !== here) {
+      trail.push(here);
+    }
+    if (trail.length > 30) trail = trail.slice(-30);
+    try { sessionStorage.setItem(KEY, JSON.stringify(trail)); } catch (e) {}
+
+    $$('[data-back]').forEach(function (link) {
+      link.addEventListener('click', function (ev) {
+        if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;   // new tab etc.: the plain link
+        ev.preventDefault();
+        var target = home;
+        for (var i = trail.length - 2; i >= 0; i--) {
+          if (trail[i] !== here) { target = trail[i]; break; }
         }
-      } catch (e) { /* old browser: keep the normal link */ }
+        try { sessionStorage.setItem(FLAG, '1'); } catch (e) {}
+        location.href = target;
+      });
     });
-  });
+  })();
 
   // ---- Phones: the search icon in the top bar opens the search box below the bar ----
   var searchToggle = $('[data-search-toggle]'), searchForm = $('#gsearch');

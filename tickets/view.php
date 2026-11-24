@@ -203,9 +203,12 @@ $teamShort = support_group_label($ticket['support_group'], true);
   <div class="notice notice-warn" role="status">This request is waiting for IT Manager/Admin approval. Once approved it goes to
     <?= e($teamShort) ?> support. You can add details below, or cancel it if you no longer need it.</div>
 <?php elseif ($ticket['status'] === 'rejected'): ?>
-  <div class="notice notice-error" role="status"><strong>Not approved</strong><?= $ticket['approver_name'] ? ' by ' . e($ticket['approver_name']) : '' ?>.
-    <?= $ticket['approval_comment'] ? 'Reason: ' . e($ticket['approval_comment']) : '' ?>
-    <?php if ($forRequester): ?><a href="<?= e(url('tickets/new.php')) ?>">Raise a new ticket</a> if you need to ask again.<?php endif; ?></div>
+  <div class="notice notice-error notice-action" role="status">
+    <span><strong>Not approved</strong><?= $ticket['approver_name'] ? ' by ' . e($ticket['approver_name']) : '' ?>.
+      <?= $ticket['approval_comment'] ? 'Reason: ' . e($ticket['approval_comment']) : '' ?>
+      <?php if ($forRequester): ?>You can raise a new ticket if you need to ask again.<?php endif; ?></span>
+    <?php if ($forRequester): ?><a class="btn btn-sm notice-btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 15) ?> Raise a new ticket</a><?php endif; ?>
+  </div>
 <?php elseif ($forRequester && $ticket['status'] === 'waiting'): ?>
   <div class="notice notice-warn" role="status"><?= e(ucfirst($supportName)) ?> is waiting for your answer. Reply below to continue.</div>
 <?php elseif ($forRequester && $ticket['status'] === 'resolved'): ?>
@@ -256,8 +259,10 @@ $teamShort = support_group_label($ticket['support_group'], true);
 <?php elseif ($forRequester && $ticket['status'] === 'escalated'): ?>
   <div class="notice notice-info" role="status">Your ticket was passed to a specialist for more help. You can still reply below.</div>
 <?php elseif (in_array($ticket['status'], FINAL_STATUSES, true)): ?>
-  <div class="notice notice-info" role="status">This ticket is <?= e(strtolower(status_label($ticket['status']))) ?> and can no longer be changed.
-    <a href="<?= e(url('tickets/new.php')) ?>">Raise a new ticket</a> if you need more help.</div>
+  <div class="notice notice-info notice-action" role="status">
+    <span>This ticket is <?= e(strtolower(status_label($ticket['status']))) ?> and can no longer be changed. Need more help? Raise a new ticket.</span>
+    <a class="btn btn-sm notice-btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 15) ?> Raise a new ticket</a>
+  </div>
 <?php endif; ?>
 
 <div class="ticket-layout">

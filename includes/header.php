@@ -71,9 +71,10 @@ if ($shell) {
             'My Requests' => $navMine,
             'Account' => $navAccount,
         ],
+        // Employees: FAQs sit under Create New Ticket; Change Password is reached from My Profile / the profile menu.
         default => [
-            '' => ['home' => ['Dashboard', 'dashboard.php', 'dashboard', 0]] + $navMine,
-            'Account' => $navAccount,
+            '' => ['home' => ['Dashboard', 'dashboard.php', 'dashboard', 0]] + $navMine + ['help' => $navAccount['help']],
+            'Account' => ['profile' => $navAccount['profile']],
         ],
     };
     $navMenu = array_filter($navMenu);   // drop empty sections
@@ -123,7 +124,8 @@ if ($shell) {
 <script src="<?= e(url('assets/app.js')) ?>" defer></script>
 </head>
 <body class="<?= e($body_class) ?>"<?php if ($viewer): ?>
-      data-idle-minutes="<?= (int) cfg('session_idle_minutes') ?>" data-keepalive="<?= e(url('keepalive.php')) ?>"<?php endif; ?>>
+      data-idle-minutes="<?= (int) cfg('session_idle_minutes') ?>" data-keepalive="<?= e(url('keepalive.php')) ?>"
+      data-home="<?= e(url(home_for($viewer))) ?>"<?php endif; ?>>
 <a class="skip-link" href="#main">Skip to content</a>
 <?php if ($shell): ?>
 <aside class="sidebar" id="app-sidebar" aria-label="Main navigation">

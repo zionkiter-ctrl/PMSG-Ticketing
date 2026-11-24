@@ -61,8 +61,14 @@ $st = db()->prepare('SELECT COUNT(DISTINCT n.ticket_id) FROM notifications n JOI
                      WHERE n.user_id = ? AND n.is_read = 0 AND t.requester_id = ?');
 $st->execute([(int) $me['id'], (int) $me['id']]);
 $unreadCount = (int) $st->fetchColumn();
+// Resolved / Closed / All counts too, so every tab shows a number.
+$st = db()->prepare("SELECT COALESCE(SUM(status = 'resolved'), 0), COALESCE(SUM(status IN ('closed','cancelled','rejected')), 0), COUNT(*)
+                     FROM tickets WHERE requester_id = ?");
+$st->execute([(int) $me['id']]);
+[$resolvedCount, $closedCount, $allCount] = array_map('intval', $st->fetch(PDO::FETCH_NUM) ?: [0, 0, 0]);
 $tabCounts = ['active' => $counts['in_hand'] + $counts['waiting'], 'unread' => $unreadCount, 'approval' => $counts['pending_approval'],
-              'waiting' => $counts['waiting']] + ($draftsOn ? ['drafts' => count_own_drafts($me)] : []);
+              'waiting' => $counts['waiting'], 'resolved' => $resolvedCount, 'closed' => $closedCount, 'all' => $allCount]
+           + ($draftsOn ? ['drafts' => count_own_drafts($me)] : []);
 $keep = ['q' => $q];
 
 $page_title = 'My tickets';

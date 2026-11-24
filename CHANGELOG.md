@@ -1,5 +1,25 @@
 # Changelog
 
+## Round 4: attention buttons, employee menu, back trail, tab numbers (2026-11-24)
+
+No database changes.
+
+### Changed
+- Needs your attention: black Review request / Open ticket buttons; hover fills them black (smooth); dark mode
+  uses a solid black button.
+- Employee sidebar: FAQs under Create New Ticket; Change Password removed (still in My Profile and the profile
+  menu). Staff and admin menus unchanged.
+- Ticket page: Raise a new ticket is a button at the side of the closed / cancelled / not-approved notice.
+- Back button: 1px border in the portal colour. Behaviour: a trail of the pages visited in the tab
+  (sessionStorage); Back goes one step back along it and ends at home (the dashboard), never bounces between two
+  pages, and counts the same page twice in a row once. No trail: home. body[data-home] gives home.
+- My Tickets tabs: a number on every tab (Resolved, Closed, All too); spread across the bar on wide screens,
+  a 2 x 4 grid on medium screens, swipe row on phones.
+
+### Fixed
+- Tab rows that scroll on phones: the current tab is brought fully into view (measured inside the row, again
+  after the web font loads) and the last tab is no longer cut off.
+
 ## Live ticket chat and team icons on the dashboard (2026-11-24)
 
 No database changes.
