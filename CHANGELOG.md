@@ -1,5 +1,33 @@
 # Changelog
 
+## UI round 3: new ticket, review step, ticket chat, profile, change password, motion (2026-11-24)
+
+No database changes.
+
+### Changed
+- List toolbar (My Tickets, Approvals): all tabs on one row, full-width search row underneath.
+- Create New Ticket: banner header; full-width form (the "Your request" side card is gone); team cards 2 x 2,
+  larger, with an icon per team (ITG monitor, CCG calculator, TSG wrench, IMS shield) and the dashboard-style
+  coloured hover and a check badge; request types share the row equally; Category and Sub-category side by side;
+  every step after the team behind a divider with one heading style; send / draft / cancel on their own bar;
+  full-width stepper with a line between the numbers (green once done).
+- Create New Ticket review step: "Proceed" checks the form, then shows "Review your request" (team, subject,
+  badges, all answers, description, justification, attached files, where it goes) with Send ticket / Cancel /
+  Edit details. Same form, so attachments are kept. Browser Back and the page Back return to editing; Enter no
+  longer reloads the form. Without JavaScript the button stays "Send ticket".
+- Ticket page: banner with reference, team, status, priority and the next step; conversation as a messaging
+  thread (original request card, your messages on the right in the portal colour, others on the left with avatar,
+  amber internal notes, day separators, centred event lines, scrolls to the newest); composer docked under it
+  (growing box, paperclip, drag-drop and paste, Ctrl+Enter sends; staff: internal-note toggle and "then set
+  status"); side column grouped into Request / People / Timing plus Approval, Manage and Cancel cards.
+- My profile: centred column; profile card with portal-colour cover, avatar, badges and stats (tickets raised,
+  member since, last sign-in); Account details with icon rows; Security and appearance; activity timeline.
+- Change password: centred card, tips on the portal colour, live rule checklist (also on the first sign-in screen).
+- Motion: page-to-page cross-fade (Chrome/Edge View Transitions; fade-in elsewhere) with sidebar and top bar
+  standing still; softer sidebar rail; menu sections fold smoothly; phone drawer dims the page smoothly; bell and
+  profile menus and folding boxes fade in. All off with the device's "reduce motion" setting.
+- app.js: the "Sending…" label goes on the button that was pressed.
+
 ## Phase 2: back buttons, My Tickets banner, toolbar and table (2026-11-24)
 
 No database changes.

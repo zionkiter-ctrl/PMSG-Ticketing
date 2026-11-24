@@ -45,50 +45,69 @@ $page_title = 'My profile';
 $nav = 'profile';
 require __DIR__ . '/includes/header.php';
 ?>
-<?= back_button('dashboard.php') ?>
-<div class="page-head">
-  <div>
-    <p class="eyebrow">Account</p>
-    <h1>My profile</h1>
-    <p class="sub">Your account in the ticketing system. To change your name, department or role, ask the IT Manager/Admin.</p>
-  </div>
-</div>
+<?php
+// Activity icons: what kind of event, at a glance (sign-in, sign-out, password, a failure).
+$activityLook = static fn(string $a): array => match (true) {
+    $a === 'login_success'                   => ['check-circle', 'ok'],
+    $a === 'logout'                          => ['log-out', 'muted'],
+    $a === 'password_reset_requested'        => ['mail', 'info'],
+    str_ends_with($a, '_failed')             => ['alert-triangle', 'bad'],
+    default                                  => ['key', 'info'],
+};
+$initial = e(mb_strtoupper(mb_substr((string) $p['full_name'], 0, 1)));
+?>
+<div class="profile-page">
+  <?= back_button('dashboard.php') ?>
 
-<div class="profile-layout">
-  <section class="panel profile-card" aria-labelledby="pc-name">
-    <span class="profile-avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr((string) $p['full_name'], 0, 1))) ?></span>
-    <h2 id="pc-name"><?= e($p['full_name']) ?></h2>
-    <p class="muted"><?= email_html((string) $p['email']) ?></p>
-    <p class="profile-badges"><span class="badge badge-admin"><?= e(role_label((string) $p['role'])) ?></span> <?= $unitBadge ?></p>
-    <a class="btn btn-quiet" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>"><?= icon('ticket-check', 15) ?>
-      <?= $ticketCount ?> ticket<?= $ticketCount === 1 ? '' : 's' ?> raised</a>
+  <section class="panel profile-hero" aria-labelledby="pc-name">
+    <div class="profile-cover" aria-hidden="true"></div>
+    <div class="profile-hero-body">
+      <span class="profile-avatar" aria-hidden="true"><?= $initial ?></span>
+      <p class="eyebrow">My profile</p>
+      <h1 id="pc-name"><?= e($p['full_name']) ?></h1>
+      <p class="profile-hero-email"><?= icon('mail', 15) ?> <?= email_html((string) $p['email']) ?></p>
+      <p class="profile-badges"><span class="badge badge-admin"><?= e(role_label((string) $p['role'])) ?></span> <?= $unitBadge ?></p>
+      <ul class="profile-stats">
+        <li>
+          <a href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>">
+            <strong><?= $ticketCount ?></strong><span>Ticket<?= $ticketCount === 1 ? '' : 's' ?> raised</span>
+          </a>
+        </li>
+        <li><strong><?= $p['created_at'] ? e(date('M Y', (int) strtotime((string) $p['created_at']))) : '—' ?></strong><span>Member since</span></li>
+        <li><strong><?= $p['last_login_at'] ? time_tag($p['last_login_at']) : '—' ?></strong><span>Last sign-in</span></li>
+      </ul>
+    </div>
   </section>
 
-  <div class="profile-main">
-    <section class="panel" aria-labelledby="pd-h">
-      <h2 id="pd-h" class="no-top">Account details</h2>
-      <dl class="meta">
-        <dt>Full name</dt><dd><?= e($p['full_name']) ?></dd>
-        <dt>Work email</dt><dd><?= email_html((string) $p['email']) ?></dd>
-        <dt>Role</dt><dd><?= e(role_label((string) $p['role'])) ?></dd>
-        <dt><?= $isEmployee ? 'Department' : 'Support team' ?></dt><dd><?= $unitBadge !== '' ? $unitBadge . ' ' : '' ?><?= e($unitName) ?></dd>
-        <dt>Account created</dt><dd><?= e($fmt($p['created_at'])) ?></dd>
-        <dt>Last sign-in</dt><dd><?= e($fmt($p['last_login_at'])) ?></dd>
-        <dt>Password changed</dt><dd><?= e($fmt($p['password_changed_at'])) ?></dd>
-      </dl>
-      <p class="hint">Details are managed by the IT Manager/Admin. Ask them if something is wrong.</p>
+  <div class="profile-grid">
+    <section class="panel profile-section" aria-labelledby="pd-h">
+      <h2 id="pd-h" class="profile-section-title"><?= icon('user', 18) ?> Account details</h2>
+      <ul class="profile-facts">
+        <li><span class="fact-icon"><?= icon('user', 16) ?></span><span class="fact-text"><span>Full name</span><strong><?= e($p['full_name']) ?></strong></span></li>
+        <li><span class="fact-icon"><?= icon('mail', 16) ?></span><span class="fact-text"><span>Work email</span><strong><?= email_html((string) $p['email']) ?></strong></span></li>
+        <li><span class="fact-icon"><?= icon('user-check', 16) ?></span><span class="fact-text"><span>Role</span><strong><?= e(role_label((string) $p['role'])) ?></strong></span></li>
+        <li><span class="fact-icon"><?= icon('layers', 16) ?></span><span class="fact-text"><span><?= $isEmployee ? 'Department' : 'Support team' ?></span>
+          <strong><?= $unitBadge !== '' ? $unitBadge . ' ' : '' ?><?= e($unitName) ?></strong></span></li>
+        <li><span class="fact-icon"><?= icon('clock', 16) ?></span><span class="fact-text"><span>Account created</span><strong><?= e($fmt($p['created_at'])) ?></strong></span></li>
+        <li><span class="fact-icon"><?= icon('lock', 16) ?></span><span class="fact-text"><span>Password changed</span><strong><?= e($fmt($p['password_changed_at'])) ?></strong></span></li>
+      </ul>
+      <p class="profile-note"><?= icon('info', 15) ?> Details are managed by the IT Manager/Admin. Ask them if something is wrong.</p>
     </section>
 
-    <section class="panel" aria-labelledby="ps-h">
-      <h2 id="ps-h" class="no-top">Password and appearance</h2>
-      <div class="profile-row">
-        <div><strong>Password</strong><p class="muted small">Change it any time; you stay signed in here and other devices are signed out.</p></div>
-        <a class="btn btn-quiet" href="<?= e(url('change_password.php')) ?>"><?= icon('key', 15) ?> Change password</a>
+    <div class="profile-side">
+    <section class="panel profile-section" aria-labelledby="ps-h">
+      <h2 id="ps-h" class="profile-section-title"><?= icon('key', 18) ?> Security and appearance</h2>
+      <div class="setting-row">
+        <span class="fact-icon"><?= icon('key', 16) ?></span>
+        <div class="setting-text"><strong>Password</strong>
+          <p>Change it any time. You stay signed in here; other devices are signed out.</p></div>
+        <a class="btn btn-quiet setting-action" href="<?= e(url('change_password.php')) ?>">Change</a>
       </div>
-      <div class="profile-row">
-        <div><strong id="pf-theme-label" data-theme-label><?= $isDark ? 'Dark mode' : 'Light mode' ?></strong>
-          <p class="muted small">Switch between light and dark. Saved on this device.</p></div>
-        <form method="post" action="<?= e(url('theme.php')) ?>" data-theme-toggle-form>
+      <div class="setting-row">
+        <span class="fact-icon theme-fact"><span class="tf-sun"><?= icon('sun', 16) ?></span><span class="tf-moon"><?= icon('moon-star', 16) ?></span></span>
+        <div class="setting-text"><strong id="pf-theme-label" data-theme-label><?= $isDark ? 'Dark mode' : 'Light mode' ?></strong>
+          <p>Switch between light and dark. Saved on this device.</p></div>
+        <form method="post" action="<?= e(url('theme.php')) ?>" data-theme-toggle-form class="setting-action">
           <?= csrf_field() ?>
           <input type="hidden" name="back" value="<?= e($here) ?>">
           <button type="submit" name="theme" value="toggle" class="theme-switch" role="switch" data-theme-toggle
@@ -99,21 +118,29 @@ require __DIR__ . '/includes/header.php';
           </button>
         </form>
       </div>
+      <div class="profile-tip">
+        <?= icon('alert-circle', 16) ?>
+        <p>Never share your password. The IT Manager/Admin will never ask for it.</p>
+      </div>
     </section>
-
-    <section class="panel" aria-labelledby="pa-h">
-      <h2 id="pa-h" class="no-top">Recent account activity</h2>
+    <section class="panel profile-section" aria-labelledby="pa-h">
+      <h2 id="pa-h" class="profile-section-title"><?= icon('activity', 18) ?> Recent account activity</h2>
       <?php if (!$activity): ?>
-        <p class="muted">No recent activity recorded.</p>
+        <p class="muted profile-empty">No recent activity recorded.</p>
       <?php else: ?>
-        <ul class="activity-list">
-          <?php foreach ($activity as $a): ?>
-            <li><span><?= e(PROFILE_ACTIVITY[$a['action']] ?? $a['action']) ?></span><?= time_tag($a['created_at']) ?></li>
+        <ol class="activity-timeline">
+          <?php foreach ($activity as $a): [$aIcon, $aTone] = $activityLook((string) $a['action']); ?>
+            <li>
+              <span class="activity-dot activity-<?= e($aTone) ?>" aria-hidden="true"><?= icon($aIcon, 14) ?></span>
+              <span class="activity-what"><?= e(PROFILE_ACTIVITY[$a['action']] ?? $a['action']) ?></span>
+              <span class="activity-when"><?= time_tag($a['created_at']) ?></span>
+            </li>
           <?php endforeach; ?>
-        </ul>
-        <p class="hint">If you see a sign-in you do not recognise, change your password and tell the IT Manager/Admin.</p>
+        </ol>
+        <p class="profile-note"><?= icon('info', 15) ?> If you see a sign-in you do not recognise, change your password and tell the IT Manager/Admin.</p>
       <?php endif; ?>
     </section>
+    </div>
   </div>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>

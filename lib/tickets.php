@@ -57,6 +57,8 @@ const SUPPORT_GROUPS = [
     'TSG' => 'TSG – Technical Services Group',
     'IMS' => 'IMS – Integrated Management System',
 ];
+// Icon for each team on the Create New Ticket cards (includes/icons.php).
+const TEAM_ICONS = ['ITG' => 'monitor', 'CCG' => 'calculator', 'TSG' => 'wrench', 'IMS' => 'shield-check'];
 const SUPPORT_GROUP_HELP = [
     'ITG' => 'Hardware, software, network, Microsoft, security and other IT services.',
     'CCG' => 'Unit rates, vendor lists, terms of reference and contract support.',

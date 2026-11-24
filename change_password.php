@@ -86,6 +86,11 @@ ob_start();   // the form is the same in both layouts
     <input id="confirm" name="confirm" type="password" autocomplete="new-password" maxlength="128" required data-match="new">
     <p class="hint" id="match-hint" hidden>The passwords do not match yet.</p>
   </div>
+  <ul class="pw-rules" data-pw-rules data-min="<?= (int) cfg('min_password_len') ?>" aria-label="Password rules">
+    <li data-rule="length"><span class="pw-rule-mark" aria-hidden="true"><?= icon('check', 12) ?></span>At least <?= (int) cfg('min_password_len') ?> characters</li>
+    <li data-rule="different"><span class="pw-rule-mark" aria-hidden="true"><?= icon('check', 12) ?></span>Different from your current password</li>
+    <li data-rule="match"><span class="pw-rule-mark" aria-hidden="true"><?= icon('check', 12) ?></span>Both new passwords match</li>
+  </ul>
   <button type="submit" class="login-submit" data-busy-label="Saving…"><span>Save password</span><?= icon('arrow-right', 17) ?></button>
 </form>
 <?php
@@ -107,16 +112,25 @@ if ($forced): ?>
   </section>
 </div>
 <?php else: ?>
-<?= back_button(home_for($me)) ?>
-<div class="page-head">
-  <div>
-    <h1>Change password</h1>
-    <p class="sub">Enter your current password, then choose a new one. You stay signed in here; any other devices are signed out.</p>
-  </div>
+<div class="pw-page">
+  <?= back_button(home_for($me)) ?>
+  <section class="panel pw-card" aria-labelledby="pw-h">
+    <div class="pw-aside">
+      <span class="pw-shield" aria-hidden="true"><?= icon('lock', 28) ?></span>
+      <p class="pw-eyebrow">Account security</p>
+      <h1 id="pw-h">Change password</h1>
+      <p class="pw-lead">Enter your current password, then choose a new one.</p>
+      <ul class="pw-tips">
+        <li><?= icon('check-circle', 16) ?><span>A phrase of 3 or 4 unrelated words is strong and easy to remember.</span></li>
+        <li><?= icon('check-circle', 16) ?><span>Don't reuse a password from another website or app.</span></li>
+        <li><?= icon('check-circle', 16) ?><span>You stay signed in here; any other devices are signed out.</span></li>
+      </ul>
+    </div>
+    <div class="pw-main account-panel">
+      <?= $form ?>
+      <p class="pw-cancel"><a href="<?= e(url(home_for($me))) ?>">Cancel and go back</a></p>
+    </div>
+  </section>
 </div>
-<section class="panel form-narrow account-panel">
-  <?= $form ?>
-  <p class="hint center"><a href="<?= e(url(home_for($me))) ?>">Cancel</a></p>
-</section>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

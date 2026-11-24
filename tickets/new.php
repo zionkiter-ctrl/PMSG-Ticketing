@@ -220,7 +220,7 @@ $invalid = static fn(string $f, string $hint = ''): string => $errorField === $f
     : ($hint !== '' ? ' aria-describedby="' . e($hint) . '"' : '');
 $errClass = static fn(string $f): string => $errorField === $f ? ' has-error' : '';
 
-// Step indicator and "Your request" summary (E8). app.js keeps both up to date as choices change.
+// Step indicator (E7). app.js keeps it up to date as choices change.
 $typeKnown = $type !== '';
 $formSteps = [
     'team'     => ['Team', $group !== '' ? 'done' : 'current'],
@@ -228,23 +228,13 @@ $formSteps = [
     'category' => ['Category', $leafApproval !== null ? 'done' : ($typeKnown ? 'current' : 'todo')],
     'details'  => ['Details', $leafApproval !== null ? 'current' : 'todo'],
 ];
-$sumCategory = '';
-if ($category) {
-    $sumCategory = $category['name'];
-    foreach ($category['children'] as $child) {
-        if ($child['id'] === $form['subcategory']) {
-            $sumCategory .= ' › ' . $child['name'];
-        }
-    }
-}
-$notYet = '<span class="muted">Not chosen yet</span>';
 
 $page_title = 'Create New Ticket';
 $nav = 'new';
 require __DIR__ . '/../includes/header.php';
 ?>
 <?= back_button('dashboard.php') ?>
-<div class="page-head">
+<div class="page-head dash-hero">
   <div>
     <h1>Create New Ticket</h1>
     <p class="sub">Choose the team and the kind of request, then tell us the details. Requests that need approval go to the IT Manager/Admin first.</p>
@@ -263,7 +253,6 @@ require __DIR__ . '/../includes/header.php';
   </div>
 <?php endif; ?>
 
-<div class="new-layout">
 <form method="post" action="<?= e(url('tickets/new.php')) ?>" enctype="multipart/form-data" class="panel form-narrow request-form"
       data-busy-form data-request-form data-catalog="<?= e($catalogJson) ?>" data-group-types="<?= e($groupTypesJson) ?>"
       data-priority-matrix="<?= e($matrixJson) ?>"
@@ -283,9 +272,12 @@ require __DIR__ . '/../includes/header.php';
     <legend>Which team can help?</legend>
     <?= $fieldErr('support_group') ?>
     <?php foreach (SUPPORT_GROUPS as $g => $label): ?>
+      <?php $gName = trim((string) (explode('–', $label, 2)[1] ?? $label)); ?>
       <label class="role-option team-option team-option-<?= e(strtolower($g)) ?>">
         <input type="radio" name="support_group" value="<?= e($g) ?>" <?= $group === $g ? 'checked' : '' ?> required>
-        <span><strong><?= e($label) ?></strong><small><?= e(SUPPORT_GROUP_HELP[$g]) ?></small></span>
+        <span class="team-icon" aria-hidden="true"><?= icon(TEAM_ICONS[$g] ?? 'ticket', 22) ?></span>
+        <span class="team-body"><strong><span class="team-code"><?= e($g) ?></span><span class="visually-hidden"> – </span><?= e($gName) ?></strong><small><?= e(SUPPORT_GROUP_HELP[$g]) ?></small></span>
+        <span class="team-check" aria-hidden="true"><?= icon('check', 14) ?></span>
       </label>
     <?php endforeach; ?>
   </fieldset>
@@ -301,35 +293,37 @@ require __DIR__ . '/../includes/header.php';
     <?php endforeach; ?>
   </fieldset>
 
-  <div data-step="category" <?= $categories ? '' : 'hidden' ?>>
-    <label for="category"><span data-category-label><?= e($categoryLabel) ?></span></label>
-    <select id="category" name="category"<?= $invalid('category', 'category-hint') ?>>
-      <option value="0">Choose a category…</option>
-      <?php foreach ($categories as $c): ?>
-        <option value="<?= (int) $c['id'] ?>" <?= $c['id'] === $form['category'] ? 'selected' : '' ?>><?= e($c['name']) ?></option>
-      <?php endforeach; ?>
-    </select>
-    <?= $fieldErr('category') ?>
-    <p class="hint" id="category-hint" data-category-hint <?= ($category['description'] ?? '') === '' ? 'hidden' : '' ?>><?= e($category['description'] ?? '') ?></p>
-  </div>
-
-  <div data-step="subcategory" <?= ($category && $category['children']) ? '' : 'hidden' ?>>
-    <label for="subcategory">Sub-category</label>
-    <select id="subcategory" name="subcategory"<?= $invalid('subcategory') ?>>
-      <option value="0">Choose a sub-category…</option>
-      <?php if ($category): ?>
-        <?php foreach ([false => 'No approval needed', true => 'IT Manager/Admin approval required'] as $needs => $heading):
-              $opts = array_filter($category['children'], fn($ch) => $ch['approval'] === (bool) $needs);
-              if (!$opts) continue; ?>
-          <optgroup label="<?= e($heading) ?>">
-            <?php foreach ($opts as $ch): ?>
-              <option value="<?= (int) $ch['id'] ?>" <?= $ch['id'] === $form['subcategory'] ? 'selected' : '' ?>><?= e($ch['name']) ?></option>
-            <?php endforeach; ?>
-          </optgroup>
+  <div class="cat-row">
+    <div data-step="category" <?= $categories ? '' : 'hidden' ?>>
+      <label for="category"><span data-category-label><?= e($categoryLabel) ?></span></label>
+      <select id="category" name="category"<?= $invalid('category', 'category-hint') ?>>
+        <option value="0">Choose a category…</option>
+        <?php foreach ($categories as $c): ?>
+          <option value="<?= (int) $c['id'] ?>" <?= $c['id'] === $form['category'] ? 'selected' : '' ?>><?= e($c['name']) ?></option>
         <?php endforeach; ?>
-      <?php endif; ?>
-    </select>
-    <?= $fieldErr('subcategory') ?>
+      </select>
+      <?= $fieldErr('category') ?>
+      <p class="hint" id="category-hint" data-category-hint <?= ($category['description'] ?? '') === '' ? 'hidden' : '' ?>><?= e($category['description'] ?? '') ?></p>
+    </div>
+
+    <div data-step="subcategory" <?= ($category && $category['children']) ? '' : 'hidden' ?>>
+      <label for="subcategory">Sub-category</label>
+      <select id="subcategory" name="subcategory"<?= $invalid('subcategory') ?>>
+        <option value="0">Choose a sub-category…</option>
+        <?php if ($category): ?>
+          <?php foreach ([false => 'No approval needed', true => 'IT Manager/Admin approval required'] as $needs => $heading):
+                $opts = array_filter($category['children'], fn($ch) => $ch['approval'] === (bool) $needs);
+                if (!$opts) continue; ?>
+            <optgroup label="<?= e($heading) ?>">
+              <?php foreach ($opts as $ch): ?>
+                <option value="<?= (int) $ch['id'] ?>" <?= $ch['id'] === $form['subcategory'] ? 'selected' : '' ?>><?= e($ch['name']) ?></option>
+              <?php endforeach; ?>
+            </optgroup>
+          <?php endforeach; ?>
+        <?php endif; ?>
+      </select>
+      <?= $fieldErr('subcategory') ?>
+    </div>
   </div>
 
   <p class="form-actions" data-nojs>
@@ -432,13 +426,49 @@ require __DIR__ . '/../includes/header.php';
     <?= $fieldErr('attachments') ?>
 
     <p class="form-actions">
-      <button type="submit" class="btn btn-send" data-busy-label="Sending…"><?= icon('arrow-right', 16) ?><span>Send ticket</span></button>
+      <button type="submit" class="btn btn-send" data-busy-label="Sending…" data-review-open><?= icon('arrow-right', 16) ?><span>Send ticket</span></button>
       <?php if ($draftsOn): ?>
         <button type="submit" name="save_draft" value="1" class="btn btn-quiet" formnovalidate><?= icon('file-pen', 15) ?> Save as draft</button>
       <?php endif; ?>
       <a class="btn btn-quiet" href="<?= e(url('tickets/mine.php')) ?>">Cancel</a>
     </p>
   </div>
+
+  <?php /* Review screen ("Your request"): app.js fills it from the form after "Proceed" and shows it instead of
+           the form. It is part of the same form, so "Send ticket" sends everything, attachments included. */ ?>
+  <section class="request-review" data-request-review hidden tabindex="-1" aria-labelledby="review-h">
+    <header class="review-head">
+      <div>
+        <h2 id="review-h">Your request</h2>
+        <p class="hint">Check everything below. Nothing is sent until you press <strong>Send ticket</strong>.</p>
+      </div>
+      <button type="button" class="btn btn-quiet btn-sm" data-review-edit><?= icon('file-pen', 14) ?> Edit details</button>
+    </header>
+    <div class="review-hero">
+      <span class="team-icon" data-rv-icon aria-hidden="true"></span>
+      <div class="review-hero-text">
+        <p class="review-team" data-rv="team"></p>
+        <h3 class="review-subject" data-rv="subject"></h3>
+        <p class="review-badges"><span data-rv-badge="approval"></span><span data-rv-badge="priority"></span></p>
+      </div>
+    </div>
+    <dl class="review-grid">
+      <div data-rv-row="type"><dt>Request type</dt><dd data-rv="type"></dd></div>
+      <div><dt>Category</dt><dd data-rv="category"></dd></div>
+      <div data-rv-row="department"><dt>Your department</dt><dd data-rv="department"></dd></div>
+      <div data-rv-row="location"><dt>Location</dt><dd data-rv="location"></dd></div>
+      <div data-rv-row="impact"><dt>People affected</dt><dd data-rv="impact"></dd></div>
+      <div data-rv-row="urgency"><dt>Effect on your work</dt><dd data-rv="urgency"></dd></div>
+    </dl>
+    <div class="review-block"><h4>Description</h4><p class="review-text" data-rv="description"></p></div>
+    <div class="review-block" data-rv-row="justification"><h4>Business justification</h4><p class="review-text" data-rv="justification"></p></div>
+    <div class="review-block"><h4>Attachments</h4><ul class="review-files" data-rv-files></ul></div>
+    <div class="notice notice-info review-route" data-rv="route"></div>
+    <p class="form-actions review-actions">
+      <button type="submit" class="btn btn-send" data-busy-label="Sending…"><?= icon('arrow-right', 16) ?><span>Send ticket</span></button>
+      <a class="btn btn-quiet" href="<?= e(url('tickets/mine.php')) ?>">Cancel</a>
+    </p>
+  </section>
   <?php if ($draftsOn): /* before the details step is shown: save what is chosen so far */ ?>
     <p class="form-actions early-draft">
       <button type="submit" name="save_draft" value="1" class="btn btn-quiet" formnovalidate><?= icon('file-pen', 15) ?> Save as draft</button>
@@ -446,19 +476,4 @@ require __DIR__ . '/../includes/header.php';
     </p>
   <?php endif; ?>
 </form>
-
-<aside class="panel request-summary" aria-labelledby="sum-h" data-request-summary>
-  <h2 id="sum-h" class="no-top">Your request</h2>
-  <dl class="meta">
-    <dt>Team</dt><dd data-sum="team"><?= $group !== '' ? e(SUPPORT_GROUPS[$group]) : $notYet ?></dd>
-    <dt>Request type</dt><dd data-sum="type"><?= $type !== '' ? e(REQUEST_TYPES[$type]) : $notYet ?></dd>
-    <dt>Category</dt><dd data-sum="category"><?= $sumCategory !== '' ? e($sumCategory) : $notYet ?></dd>
-    <dt>Approval</dt><dd data-sum="approval"><?= $leafApproval === null ? $notYet
-        : ($leafApproval ? '<span class="badge badge-warn">Needed first</span>' : '<span class="badge badge-ok">Not needed</span>') ?></dd>
-    <dt>Priority</dt><dd data-sum="priority"><?= ($p4 ? ($form['impact'] && $form['urgency']) : true) && $leafApproval !== null
-        ? priority_badge($form['priority']) : $notYet ?></dd>
-  </dl>
-  <p class="hint">Fills in as you answer. Nothing is sent until you press <strong>Send ticket</strong>.</p>
-</aside>
-</div>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

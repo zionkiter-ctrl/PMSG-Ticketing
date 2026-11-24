@@ -103,6 +103,21 @@
     other.addEventListener('input', check);
   });
 
+  // ---- Change password: tick each rule as it is met (guidance only; the server checks again) ----
+  $$('[data-pw-rules]').forEach(function (list) {
+    var form = list.closest('form'), min = parseInt(list.getAttribute('data-min'), 10) || 0;
+    var cur = $('#current', form), nw = $('#new', form), conf = $('#confirm', form);
+    if (!nw || !conf) return;
+    var mark = function (rule, met) { var li = $('[data-rule="' + rule + '"]', list); if (li) li.classList.toggle('is-met', met); };
+    var update = function () {
+      mark('length', nw.value.length >= min);
+      mark('different', !!nw.value && (!cur || nw.value !== cur.value));
+      mark('match', !!conf.value && conf.value === nw.value);
+    };
+    [cur, nw, conf].forEach(function (el) { if (el) el.addEventListener('input', update); });
+    update();
+  });
+
   // ---- Reports: the From / To dates only matter for "Custom dates" (without JavaScript they stay visible) ----
   var periodSelect = $('[data-period-select]');
   if (periodSelect) {
@@ -155,7 +170,7 @@
       if (ev.defaultPrevented) return;   // e.g. the sign-in check found an empty box
       if (form.getAttribute('data-busy') === '1') { ev.preventDefault(); return; }
       form.setAttribute('data-busy', '1');
-      var btn = $('button[type=submit]', form);
+      var btn = (ev.submitter && ev.submitter.tagName === 'BUTTON') ? ev.submitter : $('button[type=submit]', form);
       if (btn && btn.getAttribute('data-busy-label')) {
         var label = $('span', btn);   // buttons with an icon keep their layout; CSS shows a spinner
         if (label) {
@@ -413,6 +428,7 @@
     var hint = $('[data-drop-hint]', field);
     if (hint) hint.hidden = false;
     field.classList.add('file-field-enhanced');
+    drop = field.closest('[data-drop-zone]') || drop;   // chat composer: drop files anywhere on it
     ['dragenter', 'dragover'].forEach(function (type) {
       drop.addEventListener(type, function (ev) {
         if (!ev.dataTransfer || Array.prototype.indexOf.call(ev.dataTransfer.types || [], 'Files') < 0) return;
@@ -447,6 +463,28 @@
         add(pasted, 'pasted');
       });
     }
+  });
+
+  // ---- Ticket conversation (tickets/view.php): newest message in view, a message box that grows as you type,
+  // Ctrl/Cmd + Enter sends ----
+  $$('[data-chat-log]').forEach(function (log) {
+    if (!location.hash || location.hash === '#reply') log.scrollTop = log.scrollHeight;
+  });
+  $$('textarea[data-autogrow]').forEach(function (ta) {
+    var grow = function () {
+      ta.style.height = 'auto';
+      ta.style.height = Math.min(ta.scrollHeight + 2, 260) + 'px';
+    };
+    ta.addEventListener('input', grow);
+    grow();
+  });
+  $$('textarea[data-send-shortcut]').forEach(function (ta) {
+    ta.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' || !(ev.ctrlKey || ev.metaKey) || !ta.form) return;
+      ev.preventDefault();
+      var btn = $('button[type=submit].btn-send', ta.form);
+      if (ta.form.requestSubmit) ta.form.requestSubmit(btn || undefined); else if (btn) btn.click();
+    });
   });
 
   // ---- Warn before leaving a page with text that was not sent (Part C) ----
@@ -662,6 +700,141 @@
     $$('input[name="impact"], input[name="urgency"], input[name="priority"]', requestForm).forEach(function (r) {
       r.addEventListener('change', function () { showPriority(); });
     });
+
+    // ---- Review screen ("Your request"): "Proceed" checks the form, then shows everything entered in place of
+    // the form, with "Send ticket" and "Cancel". It is part of the same form, so the attachments go with it.
+    // Without JavaScript the button stays "Send ticket" and sends at once. ----
+    var review = $('[data-request-review]', requestForm);
+    var proceedBtn = $('[data-review-open]', requestForm);
+    if (review && proceedBtn) {
+      var reviewing = false, pushed = false;
+      var hero = $('.page-head h1'), heroSub = $('.page-head p.sub');
+      var heroText = hero ? hero.textContent : '', heroSubText = heroSub ? heroSub.textContent : '';
+      proceedBtn.type = 'button';
+      var pLabel = $('span', proceedBtn);
+      if (pLabel) pLabel.textContent = 'Proceed';
+      proceedBtn.removeAttribute('data-busy-label');
+
+      var rv = function (key) { return $('[data-rv="' + key + '"]', review); };
+      var row = function (key, show) { var r = $('[data-rv-row="' + key + '"]', review); if (r) r.hidden = !show; };
+      var choiceTitle = function (name) {
+        var r = $('input[name="' + name + '"]:checked', requestForm);
+        var s = r ? $('strong', r.closest('label')) : null;
+        return s ? s.textContent.trim() : '';
+      };
+      var val = function (sel) { var el = $(sel, requestForm); return el ? el.value.trim() : ''; };
+      var badge = function (slot, text, cls) {
+        var el = $('[data-rv-badge="' + slot + '"]', review);
+        el.innerHTML = '';
+        if (!text) return;
+        var b = document.createElement('span');
+        b.className = 'badge ' + cls;
+        b.textContent = text;
+        el.appendChild(b);
+      };
+      var size = function (n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : (n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' bytes'); };
+
+      var fillReview = function () {
+        var g = currentGroup(), teamInput = $('input[name="support_group"]:checked', requestForm);
+        var teamLabel = teamInput ? teamInput.closest('label') : null;
+        var icon = teamLabel ? $('.team-icon', teamLabel) : null;
+        var iconSlot = $('[data-rv-icon]', review);
+        iconSlot.innerHTML = icon ? icon.innerHTML : '';
+        review.className = 'request-review' + (g ? ' team-option-' + g.toLowerCase() : '');
+        rv('team').textContent = teamLabel ? $('strong', teamLabel).textContent.trim() : '';
+        rv('subject').textContent = val('#subject');
+
+        var typeShown = !step('type').hidden;
+        row('type', typeShown);
+        rv('type').textContent = typeShown ? choiceTitle('request_type') : '';
+        var cat = findCategory(), catText = cat ? cat.name : '';
+        if (cat && cat.children.length && subSelect.value !== '0') catText += ' › ' + subSelect.options[subSelect.selectedIndex].text;
+        rv('category').textContent = catText;
+
+        var dept = $('#department_id', requestForm);
+        row('department', !!dept);
+        if (dept) rv('department').textContent = dept.options[dept.selectedIndex].text;
+        var loc = $('#location', requestForm);
+        row('location', !!loc);
+        if (loc) rv('location').textContent = loc.value.trim() || 'Not given';
+        var hasImpact = !!$('input[name="impact"]', requestForm);
+        row('impact', hasImpact); row('urgency', hasImpact);
+        if (hasImpact) { rv('impact').textContent = choiceTitle('impact'); rv('urgency').textContent = choiceTitle('urgency'); }
+
+        rv('description').textContent = val('#description');
+        var just = $('[data-justification]', requestForm);
+        var justShown = !!just && !just.hidden;
+        row('justification', justShown);
+        rv('justification').textContent = justShown ? val('#justification') : '';
+
+        var list = $('[data-rv-files]', review), files = ($('input[type=file]', requestForm) || {}).files || [];
+        list.innerHTML = '';
+        if (!files.length) {
+          var none = document.createElement('li');
+          none.className = 'muted';
+          none.textContent = 'No files attached';
+          list.appendChild(none);
+        }
+        Array.prototype.forEach.call(files, function (f) {
+          var li = document.createElement('li'), name = document.createElement('span'), sz = document.createElement('span');
+          name.className = 'review-file-name'; name.textContent = f.name;
+          sz.className = 'muted'; sz.textContent = size(f.size);
+          li.appendChild(name); li.appendChild(sz);
+          list.appendChild(li);
+        });
+
+        badge('approval', currentApproval === null ? '' : (currentApproval ? 'Approval needed first' : 'No approval needed'),
+              currentApproval ? 'badge-warn' : 'badge-ok');
+        var p = $('input[name="impact"]', requestForm) ? (matrix[checked('impact')] || {})[checked('urgency')] : checked('priority');
+        badge('priority', p ? p.charAt(0).toUpperCase() + p.slice(1) + ' priority' : '', badgeFor[p] || 'badge-info');
+        rv('route').textContent = note ? note.textContent.trim() : '';
+        rv('route').hidden = !note || !note.textContent.trim();
+      };
+
+      var showReview = function (on) {
+        reviewing = on;
+        requestForm.classList.toggle('is-reviewing', on);
+        review.hidden = !on;
+        if (hero) hero.textContent = on ? 'Review your request' : heroText;
+        if (heroSub) heroSub.textContent = on ? 'One last look before it goes to the support team.' : heroSubText;
+        window.scrollTo(0, 0);
+        if (on) review.focus({ preventScroll: true }); else proceedBtn.focus({ preventScroll: true });
+      };
+      var openReview = function () {
+        if (step('details').hidden) return;
+        var fileProblem = $('.file-problem:not([hidden])', requestForm);
+        if (fileProblem && fileProblem.textContent.trim()) { fileProblem.scrollIntoView({ block: 'center' }); return; }
+        if (!requestForm.reportValidity()) return;
+        fillReview();
+        showReview(true);
+        try { history.pushState({ pmsgReview: 1 }, ''); pushed = true; } catch (err) { pushed = false; }
+      };
+      var closeReview = function () {
+        if (!reviewing) return;
+        if (pushed) { pushed = false; history.back(); return; }   // popstate below shows the form again
+        showReview(false);
+      };
+      window.addEventListener('popstate', function () { pushed = false; if (reviewing) showReview(false); });
+
+      proceedBtn.addEventListener('click', openReview);
+      $$('[data-review-edit]', review).forEach(function (b) { b.addEventListener('click', closeReview); });
+      // The page's "← Back" link returns to the form while reviewing (registered before the generic Back handler)
+      $$('[data-back]').forEach(function (link) {
+        link.addEventListener('click', function (ev) {
+          if (!reviewing) return;
+          ev.preventDefault(); ev.stopImmediatePropagation(); closeReview();
+        });
+      });
+      // Enter in a text box must not skip the review (the browser would press the first submit button, the hidden
+      // no-JS "Continue", which reloads the form). Only "Save as draft" submits from the form itself.
+      requestForm.addEventListener('submit', function (ev) {
+        if (reviewing) return;
+        var s = ev.submitter;
+        if (s && s.name === 'save_draft') return;
+        ev.preventDefault();
+        openReview();
+      });
+    }
 
     $$('[data-nojs]', requestForm).forEach(function (el) { el.hidden = true; });
     $$('input[name="support_group"]', requestForm).forEach(function (r) {

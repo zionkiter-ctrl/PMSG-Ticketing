@@ -160,28 +160,51 @@ require __DIR__ . '/../includes/header.php';
 // The one clear next step for this person and state (UI-REVIEW item 2). Links jump to the form on this page.
 $nextStep = '';
 if ($forRequester && $ticket['status'] === 'waiting' && $canReply) {
-    $nextStep = '<a class="btn" href="#reply" data-focus-target="body">' . icon('message', 16) . ' Reply to ' . e($supportName) . '</a>';
+    $nextStep = '<a class="btn btn-hero" href="#reply" data-focus-target="body">' . icon('message', 16) . ' Reply to ' . e($supportName) . '</a>';
 } elseif ($forRequester && $ticket['status'] === 'resolved' && $p4) {
-    $nextStep = '<a class="btn" href="#confirm-fixed" data-open-details="confirm-fixed">' . icon('check-circle', 16) . ' Confirm the fix</a>';
+    $nextStep = '<a class="btn btn-hero" href="#confirm-fixed" data-open-details="confirm-fixed">' . icon('check-circle', 16) . ' Confirm the fix</a>';
 } elseif ($canApprove) {
-    $nextStep = '<a class="btn" href="#approve" data-focus-target="approval_comment">' . icon('clipboard-check', 16) . ' Review this request</a>';
+    $nextStep = '<a class="btn btn-hero" href="#approve" data-focus-target="approval_comment">' . icon('clipboard-check', 16) . ' Review this request</a>';
 } elseif ($canEdit && $ticket['assignee_id'] === null) {
     $nextStep = '<form method="post" action="' . e(url($self)) . '" class="inline">' . csrf_field()
               . '<input type="hidden" name="action" value="assign"><input type="hidden" name="assignee" value="me">'
-              . '<button type="submit" class="btn">' . icon('user-check', 16) . ' Pick up this ticket</button></form>';
+              . '<button type="submit" class="btn btn-hero">' . icon('user-check', 16) . ' Pick up this ticket</button></form>';
 } elseif ($staff && $assignedToMe && $canReply && in_array($ticket['status'], ['new', 'open', 'in_progress', 'reopened', 'escalated'], true)) {
-    $nextStep = '<a class="btn btn-quiet" href="#reply" data-focus-target="body">' . icon('message', 16) . ' Reply to ' . e($ticket['requester_name']) . '</a>';
+    $nextStep = '<a class="btn btn-hero" href="#reply" data-focus-target="body">' . icon('message', 16) . ' Reply to ' . e($ticket['requester_name']) . '</a>';
 }
+
+// Conversation helpers: clock time on each message, a separator when the day changes.
+$clock = static fn(string $d): string => '<time datetime="' . e(date('c', (int) strtotime($d))) . '" title="' . e(fmt_datetime($d)) . '">'
+    . e(date('g:i A', (int) strtotime($d))) . '</time>';
+$dayLabel = static function (string $d): string {
+    $day = date('Y-m-d', (int) strtotime($d));
+    if ($day === date('Y-m-d')) return 'Today';
+    if ($day === date('Y-m-d', strtotime('-1 day'))) return 'Yesterday';
+    return date($day >= date('Y') . '-01-01' ? 'l, F j' : 'F j, Y', (int) strtotime($d));
+};
+$initial = static fn(?string $name): string => e(mb_strtoupper(mb_substr((string) $name, 0, 1)));
+$lastDay = '';
+$dayBreak = static function (string $d) use (&$lastDay, $dayLabel): string {
+    $day = date('Y-m-d', (int) strtotime($d));
+    if ($day === $lastDay) return '';
+    $lastDay = $day;
+    return '<li class="chat-day" role="presentation"><span>' . e($dayLabel($d)) . '</span></li>';
+};
+$messageCount = 1 + count(array_filter($timeline, fn($i) => $i['kind'] !== 'event'));
+$teamShort = support_group_label($ticket['support_group'], true);
+$mineRequest = (int) $ticket['requester_id'] === (int) $me['id'];
 ?>
-<div class="page-head ticket-head">
-  <div>
+<header class="page-head dash-hero ticket-hero">
+  <div class="ticket-hero-main">
+    <p class="ticket-hero-ref"><span class="ref"><?= e($ref) ?></span><span class="dot" aria-hidden="true">·</span><?= e(support_group_label($ticket['support_group'])) ?></p>
     <h1><?= e($ticket['subject']) ?></h1>
-    <p class="head-badges"><?= status_badge($ticket['status'], $forRequester) ?> <?= priority_badge($ticket['priority']) ?> <?= team_badge($ticket['support_group']) ?></p>
-    <p class="sub"><span class="ref"><?= e($ref) ?></span> · Raised by <?= $forRequester ? '<strong>you</strong>' : e($ticket['requester_name']) ?>
-      · <?= time_tag($ticket['created_at']) ?></p>
+    <p class="ticket-hero-meta">
+      <span class="head-badges"><?= status_badge($ticket['status'], $forRequester) ?> <?= priority_badge($ticket['priority']) ?></span>
+      <span>Raised by <?= $forRequester ? '<strong>you</strong>' : '<strong>' . e($ticket['requester_name']) . '</strong>' ?> · <?= time_tag($ticket['created_at']) ?></span>
+    </p>
   </div>
-  <?php if ($nextStep !== ''): ?><div class="next-step"><?= $nextStep ?></div><?php endif; ?>
-</div>
+  <?php if ($nextStep !== ''): ?><div class="hero-actions next-step"><?= $nextStep ?></div><?php endif; ?>
+</header>
 
 <?php /* Progress tracker (Figma stepsFor): where the ticket is, in plain steps. */ ?>
 <section class="panel progress-panel" aria-label="Progress of this ticket">
@@ -194,7 +217,7 @@ if ($forRequester && $ticket['status'] === 'waiting' && $canReply) {
 
 <?php if ($forRequester && $ticket['status'] === 'pending_approval'): ?>
   <div class="notice notice-warn" role="status">This request is waiting for IT Manager/Admin approval. Once approved it goes to
-    <?= e(support_group_label($ticket['support_group'], true)) ?> support. You can add details below, or cancel it if you no longer need it.</div>
+    <?= e($teamShort) ?> support. You can add details below, or cancel it if you no longer need it.</div>
 <?php elseif ($ticket['status'] === 'rejected'): ?>
   <div class="notice notice-error" role="status"><strong>Not approved</strong><?= $ticket['approver_name'] ? ' by ' . e($ticket['approver_name']) : '' ?>.
     <?= $ticket['approval_comment'] ? 'Reason: ' . e($ticket['approval_comment']) : '' ?>
@@ -255,90 +278,136 @@ if ($forRequester && $ticket['status'] === 'waiting' && $canReply) {
 
 <div class="ticket-layout">
   <div class="ticket-main">
-    <ol class="timeline">
-      <li class="comment comment-original<?= (int) $ticket['requester_id'] === (int) $me['id'] ? ' comment-mine' : '' ?>">
-        <div class="comment-head">
-          <span class="avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($ticket['requester_name'], 0, 1))) ?></span>
-          <span><strong><?= e($ticket['requester_name']) ?></strong> <span class="muted small">· <?= time_tag($ticket['created_at']) ?></span></span>
+    <?php /* Conversation: a messaging-style thread. The request itself is the first card; your messages are on the
+             right, everyone else's on the left; status changes and other events are small centred lines. */ ?>
+    <section class="panel chat" aria-labelledby="chat-h">
+      <header class="chat-head">
+        <div class="chat-head-text">
+          <h2 id="chat-h">Conversation</h2>
+          <p><?= $forRequester ? 'You and ' . e($teamShort) . ' support' : e($ticket['requester_name']) . ' and ' . e($teamShort) . ' support' ?>
+            · <?= $messageCount ?> message<?= $messageCount === 1 ? '' : 's' ?></p>
         </div>
-        <div class="comment-body"><?= nl2br(e($ticket['description'])) ?></div>
-        <?php if (!empty($ticket['justification'])): ?>
-          <div class="justification"><strong>Business justification</strong><p><?= nl2br(e($ticket['justification'])) ?></p></div>
-        <?php endif; ?>
-        <?= attachment_list($attachments[0] ?? []) ?>
-      </li>
-      <?php foreach ($timeline as $item): $row = $item['row']; ?>
-        <?php if ($item['kind'] === 'event'): ?>
-          <?php if ($row['event'] === 'created') continue; ?>
-          <li class="event"><?= event_text($row, $forRequester) ?> <span class="muted">· <?= time_tag($row['created_at']) ?></span></li>
-        <?php else: $internal = (int) $row['is_internal'] === 1; $byStaff = in_array($row['author_role'], STAFF_ROLES, true);
-                    $byManager = in_array($row['author_role'], APPROVER_ROLES, true); ?>
-          <li class="comment<?= $internal ? ' comment-internal' : '' ?><?= $byStaff && !$internal ? ' comment-staff' : '' ?><?= (int) $row['author_id'] === (int) $me['id'] ? ' comment-mine' : '' ?>">
-            <div class="comment-head">
-              <span class="avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($row['author_name'], 0, 1))) ?></span>
-              <span><strong><?= e($row['author_name']) ?></strong>
-                <?php if ($byManager): ?><span class="badge badge-admin">IT Manager/Admin</span>
-                <?php elseif ($byStaff): ?><span class="badge badge-admin">Support team</span><?php endif; ?>
-                <?php if ($internal): ?><span class="badge badge-warn">Internal note</span><?php endif; ?>
-                <span class="muted small">· <?= time_tag($row['created_at']) ?></span></span>
-            </div>
-            <div class="comment-body"><?= nl2br(e($row['body'])) ?></div>
-            <?= attachment_list($attachments[(int) $row['id']] ?? []) ?>
-          </li>
-        <?php endif; ?>
-      <?php endforeach; ?>
-    </ol>
-
-    <?php if ($canReply): ?>
-      <form method="post" action="<?= e(url($self)) ?>" enctype="multipart/form-data" class="panel reply-form" data-busy-form id="reply"
-            data-warn-unsaved="<?= $error !== '' && $replyBody !== '' ? 'dirty' : '1' ?>">
-        <?= csrf_field() ?>
-        <input type="hidden" name="action" value="reply">
-        <h2 class="no-top">Reply</h2>
-        <label for="body" class="visually-hidden">Your message</label>
-        <textarea id="body" name="body" rows="5" maxlength="<?= TEXT_MAX ?>" required
-                  placeholder="<?= $staff ? 'Write to the requester, or add an internal note…' : ($ticket['status'] === 'pending_approval' ? 'Add details for the IT Manager/Admin…' : 'Write your reply to ' . $supportName . '…') ?>"><?= e($replyBody) ?></textarea>
-        <?php if ($staff): ?>
-          <label class="check">
-            <input type="checkbox" name="internal" value="1" <?= $replyInternal ? 'checked' : '' ?>>
-            <span>Internal note <span class="muted">— only support staff can see it</span></span>
-          </label>
-          <?php if ($canEdit && $transitions): ?>
-            <label for="set_status">Then set status to</label>
-            <select id="set_status" name="set_status" class="small">
-              <option value="">Keep as <?= e(status_label($ticket['status'])) ?></option>
-              <?php foreach ($transitions as $s): ?>
-                <option value="<?= e($s) ?>"><?= e(status_label($s)) ?></option>
-              <?php endforeach; ?>
-            </select>
+        <div class="chat-people" aria-label="People in this conversation">
+          <span class="avatar" title="<?= e($ticket['requester_name']) ?> (requester)"><?= $initial($ticket['requester_name']) ?></span>
+          <?php if ($ticket['assignee_name']): ?>
+            <span class="avatar avatar-staff" title="<?= e($ticket['assignee_name']) ?> (support)"><?= $initial($ticket['assignee_name']) ?></span>
+          <?php else: ?>
+            <span class="avatar avatar-team" title="<?= e($teamShort) ?> support"><?= e($teamShort) ?></span>
           <?php endif; ?>
-        <?php endif; ?>
-        <?= file_field() ?>
-        <p class="form-actions composer-actions"><button type="submit" class="btn btn-send" data-busy-label="Sending…"><?= icon('arrow-right', 16) ?><span>Send</span></button></p>
-      </form>
-    <?php elseif (can_reopen_ticket($me, $ticket)): ?>
-      <?php /* Folded until "Still a problem?" is clicked; stays open after a failed reopen so the text is not hidden. */ ?>
-      <details class="panel reply-form reopen-box" id="reopen"<?= $error !== '' && $openBox === '' ? ' open' : '' ?>>
-        <summary><h2 class="inline-heading">Still a problem? Reopen this ticket</h2></summary>
-        <form method="post" action="<?= e(url($self)) ?>" enctype="multipart/form-data" data-busy-form
-              data-warn-unsaved="<?= $error !== '' && $replyBody !== '' && $openBox === '' ? 'dirty' : '1' ?>">
+        </div>
+      </header>
+
+      <div class="chat-log" data-chat-log tabindex="0" role="log" aria-labelledby="chat-h">
+        <ol class="chat-list">
+          <?= $dayBreak((string) $ticket['created_at']) ?>
+          <li class="msg msg-request<?= $mineRequest ? ' msg-mine' : '' ?>">
+            <div class="request-card">
+              <div class="request-card-head">
+                <span class="avatar" aria-hidden="true"><?= $initial($ticket['requester_name']) ?></span>
+                <div>
+                  <strong><?= $mineRequest ? 'You' : e($ticket['requester_name']) ?></strong>
+                  <span class="msg-tag">Original request</span>
+                  <span class="msg-time"><?= $clock((string) $ticket['created_at']) ?></span>
+                </div>
+              </div>
+              <div class="msg-body"><?= nl2br(e($ticket['description'])) ?></div>
+              <?php if (!empty($ticket['justification'])): ?>
+                <div class="justification"><strong>Business justification</strong><p><?= nl2br(e($ticket['justification'])) ?></p></div>
+              <?php endif; ?>
+              <?= attachment_list($attachments[0] ?? []) ?>
+            </div>
+          </li>
+          <?php foreach ($timeline as $item): $row = $item['row']; ?>
+            <?php if ($item['kind'] === 'event'): ?>
+              <?php if ($row['event'] === 'created') continue; ?>
+              <?= $dayBreak((string) $row['created_at']) ?>
+              <li class="chat-event"><span><?= event_text($row, $forRequester) ?> · <?= $clock((string) $row['created_at']) ?></span></li>
+            <?php else: $internal = (int) $row['is_internal'] === 1; $byStaff = in_array($row['author_role'], STAFF_ROLES, true);
+                        $byManager = in_array($row['author_role'], APPROVER_ROLES, true); $mine = (int) $row['author_id'] === (int) $me['id']; ?>
+              <?= $dayBreak((string) $row['created_at']) ?>
+              <li class="msg <?= $mine ? 'msg-mine' : 'msg-theirs' ?><?= $internal ? ' msg-internal' : '' ?><?= $byStaff ? ' msg-staff' : '' ?>">
+                <?php if (!$mine): ?><span class="avatar" aria-hidden="true"><?= $initial($row['author_name']) ?></span><?php endif; ?>
+                <div class="msg-stack">
+                  <div class="msg-meta">
+                    <strong><?= $mine ? 'You' : e($row['author_name']) ?></strong>
+                    <?php if ($byManager): ?><span class="msg-tag">IT Manager/Admin</span>
+                    <?php elseif ($byStaff): ?><span class="msg-tag">Support team</span><?php endif; ?>
+                    <span class="msg-time"><?= $clock((string) $row['created_at']) ?></span>
+                  </div>
+                  <div class="msg-bubble">
+                    <?php if ($internal): ?><p class="msg-internal-tag"><?= icon('lock', 13) ?> Internal note · only support staff see this</p><?php endif; ?>
+                    <div class="msg-body"><?= nl2br(e($row['body'])) ?></div>
+                    <?= attachment_list($attachments[(int) $row['id']] ?? []) ?>
+                  </div>
+                </div>
+              </li>
+            <?php endif; ?>
+          <?php endforeach; ?>
+        </ol>
+      </div>
+
+      <?php if ($canReply): ?>
+        <form method="post" action="<?= e(url($self)) ?>" enctype="multipart/form-data" class="chat-composer reply-form" data-busy-form id="reply"
+              data-drop-zone data-warn-unsaved="<?= $error !== '' && $replyBody !== '' ? 'dirty' : '1' ?>">
           <?= csrf_field() ?>
-          <input type="hidden" name="action" value="reopen">
-          <label for="body">Tell <?= e($supportName) ?> what is still wrong</label>
-          <textarea id="body" name="body" rows="4" maxlength="<?= TEXT_MAX ?>" required><?= e($replyBody) ?></textarea>
-          <?= file_field() ?>
-          <p class="form-actions"><button type="submit" class="btn" data-busy-label="Reopening…">Reopen ticket</button></p>
+          <input type="hidden" name="action" value="reply">
+          <h2 class="visually-hidden">Reply</h2>
+          <div class="composer-box">
+            <label for="body" class="visually-hidden">Your message</label>
+            <textarea id="body" name="body" rows="2" maxlength="<?= TEXT_MAX ?>" required data-autogrow data-send-shortcut
+                      placeholder="<?= $staff ? 'Write to the requester, or add an internal note…' : ($ticket['status'] === 'pending_approval' ? 'Add details for the IT Manager/Admin…' : 'Write a message to ' . e($supportName) . '…') ?>"><?= e($replyBody) ?></textarea>
+            <?= file_field() ?>
+            <div class="composer-bar">
+              <div class="composer-tools">
+                <label for="attachments" class="composer-attach" title="Attach files (or paste a screenshot)">
+                  <?= icon('paperclip', 18) ?><span class="visually-hidden">Attach files</span></label>
+                <?php if ($staff): ?>
+                  <label class="composer-toggle">
+                    <input type="checkbox" name="internal" value="1" <?= $replyInternal ? 'checked' : '' ?>>
+                    <span><?= icon('lock', 14) ?> Internal note</span>
+                  </label>
+                  <?php if ($canEdit && $transitions): ?>
+                    <label for="set_status" class="visually-hidden">Then set status to</label>
+                    <select id="set_status" name="set_status" class="composer-status">
+                      <option value="">Keep as <?= e(status_label($ticket['status'])) ?></option>
+                      <?php foreach ($transitions as $s): ?>
+                        <option value="<?= e($s) ?>">Then: <?= e(status_label($s)) ?></option>
+                      <?php endforeach; ?>
+                    </select>
+                  <?php endif; ?>
+                <?php endif; ?>
+              </div>
+              <span class="composer-hint" aria-hidden="true"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to send</span>
+              <button type="submit" class="btn btn-send" data-busy-label="Sending…"><?= icon('send', 16) ?><span>Send</span></button>
+            </div>
+          </div>
         </form>
-      </details>
-    <?php endif; ?>
+      <?php elseif (can_reopen_ticket($me, $ticket)): ?>
+        <?php /* Folded until "Still a problem?" is clicked; stays open after a failed reopen so the text is not hidden. */ ?>
+        <details class="chat-closed reply-form reopen-box" id="reopen"<?= $error !== '' && $openBox === '' ? ' open' : '' ?>>
+          <summary><span><?= icon('message', 16) ?> Still a problem? Reopen this ticket</span></summary>
+          <form method="post" action="<?= e(url($self)) ?>" enctype="multipart/form-data" data-busy-form
+                data-warn-unsaved="<?= $error !== '' && $replyBody !== '' && $openBox === '' ? 'dirty' : '1' ?>">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="reopen">
+            <label for="body">Tell <?= e($supportName) ?> what is still wrong</label>
+            <textarea id="body" name="body" rows="4" maxlength="<?= TEXT_MAX ?>" required><?= e($replyBody) ?></textarea>
+            <?= file_field() ?>
+            <p class="form-actions"><button type="submit" class="btn" data-busy-label="Reopening…">Reopen ticket</button></p>
+          </form>
+        </details>
+      <?php else: ?>
+        <p class="chat-closed"><?= icon('lock', 15) ?> This conversation is closed.</p>
+      <?php endif; ?>
+    </section>
   </div>
 
   <aside class="ticket-side">
     <?php if ($canApprove): ?>
-      <section class="panel" aria-labelledby="approve-h" id="approve">
-        <h2 id="approve-h" class="no-top">Approval needed</h2>
+      <section class="panel side-card side-approve" aria-labelledby="approve-h" id="approve">
+        <h2 id="approve-h" class="side-title"><?= icon('clipboard-check', 17) ?> Approval needed</h2>
         <p class="hint no-top-margin"><?= e(request_type_label($ticket['request_type'])) ?> · <?= e($category) ?>.
-          If you approve, it goes to <?= e(support_group_label($ticket['support_group'], true)) ?> support and the due times start.</p>
+          If you approve, it goes to <?= e($teamShort) ?> support and the due times start.</p>
         <form method="post" action="<?= e(url($self)) ?>" data-busy-form>
           <?= csrf_field() ?>
           <label for="approval_comment">Comment <span class="muted">(required if not approving)</span></label>
@@ -354,67 +423,80 @@ if ($forRequester && $ticket['status'] === 'waiting' && $canReply) {
       <div class="notice notice-info" role="status">This is your own request, so another IT Manager/Admin has to approve it.</div>
     <?php endif; ?>
 
-    <?php /* Open on wide screens; app.js folds it on phones so the conversation comes first (UI-REVIEW E1). */ ?>
-    <details class="panel details-fold" open data-fold-mobile>
-      <summary><h2 id="details-h" class="inline-heading">Details</h2></summary>
-      <dl class="meta">
-        <dt>Reference</dt><dd class="ref"><?= e($ref) ?></dd>
-        <dt>Status</dt><dd><?= status_badge($ticket['status'], $forRequester) ?></dd>
-        <dt>Priority</dt><dd><?= priority_badge($ticket['priority']) ?></dd>
-        <dt>Team</dt><dd><?= e(support_group_label($ticket['support_group'])) ?></dd>
-        <dt>Request type</dt><dd><?= e(request_type_label($ticket['request_type'])) ?></dd>
-        <dt>Category</dt><dd><?= e($category) ?></dd>
+    <?php /* Open on wide screens; app.js folds it on phones so the conversation comes first (UI-REVIEW E1).
+             Reference, status and priority are in the banner above, so they are not repeated here. */ ?>
+    <details class="panel side-card details-fold" open data-fold-mobile>
+      <summary><h2 id="details-h" class="side-title inline-heading"><?= icon('info', 17) ?> Ticket details</h2></summary>
+
+      <h3 class="side-group">Request</h3>
+      <dl class="side-list">
+        <div><dt>Team</dt><dd><?= team_badge($ticket['support_group']) ?> <?= e(preg_replace('/^\w+\s+–\s+/u', '', support_group_label($ticket['support_group']))) ?></dd></div>
+        <div><dt>Request type</dt><dd><?= e(request_type_label($ticket['request_type'])) ?></dd></div>
+        <div><dt>Category</dt><dd><?= e($category) ?></dd></div>
         <?php if ($ticket['approval_status'] !== 'not_required'): /* E4: only when approval was involved */ ?>
-        <dt>Approval</dt>
-        <dd><?= approval_badge((string) $ticket['approval_status']) ?>
-          <?php if ($ticket['approval_decided_at']): ?>
-            <br><span class="muted small"><?= e($ticket['approver_name'] ?? '') ?> · <?= e(fmt_datetime($ticket['approval_decided_at'])) ?></span>
-          <?php endif; ?></dd>
+          <div><dt>Approval</dt>
+            <dd><?= approval_badge((string) $ticket['approval_status']) ?>
+              <?php if ($ticket['approval_decided_at']): ?>
+                <span class="side-sub"><?= e($ticket['approver_name'] ?? '') ?> · <?= e(fmt_datetime($ticket['approval_decided_at'])) ?></span>
+              <?php endif; ?></dd></div>
         <?php endif; ?>
         <?php if (!empty($ticket['impact'])): ?>
-          <dt>Impact</dt><dd><?= e(IMPACT_CHOICES[$ticket['impact']][0] ?? level_label($ticket['impact'])) ?></dd>
-          <dt>Urgency</dt><dd><?= e(URGENCY_CHOICES[$ticket['urgency']][0] ?? level_label($ticket['urgency'])) ?></dd>
+          <div><dt>Impact</dt><dd><?= e(IMPACT_CHOICES[$ticket['impact']][0] ?? level_label($ticket['impact'])) ?></dd></div>
+          <div><dt>Urgency</dt><dd><?= e(URGENCY_CHOICES[$ticket['urgency']][0] ?? level_label($ticket['urgency'])) ?></dd></div>
         <?php endif; ?>
-        <?php if (!empty($ticket['location'])): ?><dt>Location</dt><dd><?= e($ticket['location']) ?></dd><?php endif; ?>
-        <?php if (!empty($ticket['department_name'])): ?><dt>Department</dt><dd><?= e($ticket['department_name']) ?></dd><?php endif; ?>
+        <?php if (!empty($ticket['location'])): ?><div><dt>Location</dt><dd><?= e($ticket['location']) ?></dd></div><?php endif; ?>
+        <?php if (!empty($ticket['department_name'])): ?><div><dt>Department</dt><dd><?= e($ticket['department_name']) ?></dd></div><?php endif; ?>
+      </dl>
+
+      <h3 class="side-group">People</h3>
+      <dl class="side-list">
         <?php if (!$forRequester): /* E4: the requester does not need their own name and email */ ?>
-          <dt>Requester</dt><dd><?= e($ticket['requester_name']) ?><br><span class="muted small"><?= email_html((string) $ticket['requester_email']) ?></span></dd>
+          <div><dt>Requester</dt><dd class="side-person"><span class="avatar" aria-hidden="true"><?= $initial($ticket['requester_name']) ?></span>
+            <span><?= e($ticket['requester_name']) ?><span class="side-sub"><?= email_html((string) $ticket['requester_email']) ?></span></span></dd></div>
         <?php endif; ?>
-        <dt>Assigned to</dt><dd><?= $ticket['assignee_name'] ? e($ticket['assignee_name']) : '<span class="muted">Not assigned yet</span>' ?></dd>
-        <dt>Raised</dt><dd><?= e(fmt_datetime($ticket['created_at'])) ?></dd>
-        <dt>Last update</dt><dd><?= e(fmt_datetime($ticket['updated_at'])) ?></dd>
-        <?php if ($staff && in_array($ticket['status'], ACTIVE_STATUSES, true)): ?>
-          <dt>First reply due</dt>
-          <dd><?= $ticket['first_response_at'] ? 'Replied ' . e(fmt_datetime($ticket['first_response_at'])) : time_tag($ticket['due_response_at']) ?></dd>
-          <dt>Resolve by</dt>
-          <dd><?= due_tag($ticket) ?></dd>
-        <?php endif; ?>
-        <?php if ($ticket['resolved_at']): ?><dt>Resolved</dt><dd><?= e(fmt_datetime($ticket['resolved_at'])) ?></dd><?php endif; ?>
-        <?php if ($ticket['closed_at']): ?><dt><?= e(status_label($ticket['status'])) ?></dt><dd><?= e(fmt_datetime($ticket['closed_at'])) ?></dd><?php endif; ?>
+        <div><dt>Assigned to</dt><dd class="side-person">
+          <?php if ($ticket['assignee_name']): ?>
+            <span class="avatar avatar-staff" aria-hidden="true"><?= $initial($ticket['assignee_name']) ?></span><span><?= e($ticket['assignee_name']) ?></span>
+          <?php else: ?>
+            <span class="avatar avatar-empty" aria-hidden="true"><?= icon('user', 14) ?></span><span class="muted">Not assigned yet</span>
+          <?php endif; ?></dd></div>
         <?php if (!empty($ticket['escalation_level'])): ?>
-          <dt>Escalated to</dt>
-          <dd><?= e($escalatedName) ?><br><span class="muted small"><?= e(escalation_level_label($ticket['escalation_level'])) ?>
-            <?= $ticket['escalation_target'] ? ' · target ' . e(date('M j, Y', (int) strtotime((string) $ticket['escalation_target']))) : '' ?></span>
-            <?php if ($staff && $ticket['escalation_reason']): ?><br><span class="small"><?= e($ticket['escalation_reason']) ?></span><?php endif; ?></dd>
+          <div><dt>Escalated to</dt>
+            <dd><?= e($escalatedName) ?><span class="side-sub"><?= e(escalation_level_label($ticket['escalation_level'])) ?>
+              <?= $ticket['escalation_target'] ? ' · target ' . e(date('M j, Y', (int) strtotime((string) $ticket['escalation_target']))) : '' ?></span>
+              <?php if ($staff && $ticket['escalation_reason']): ?><span class="side-sub"><?= e($ticket['escalation_reason']) ?></span><?php endif; ?></dd></div>
         <?php endif; ?>
+      </dl>
+
+      <h3 class="side-group">Timing</h3>
+      <dl class="side-list">
+        <div><dt>Raised</dt><dd><?= e(fmt_datetime($ticket['created_at'])) ?></dd></div>
+        <div><dt>Last update</dt><dd><?= e(fmt_datetime($ticket['updated_at'])) ?></dd></div>
+        <?php if ($staff && in_array($ticket['status'], ACTIVE_STATUSES, true)): ?>
+          <div><dt>First reply due</dt>
+            <dd><?= $ticket['first_response_at'] ? 'Replied ' . e(fmt_datetime($ticket['first_response_at'])) : time_tag($ticket['due_response_at']) ?></dd></div>
+          <div><dt>Resolve by</dt><dd><?= due_tag($ticket) ?></dd></div>
+        <?php endif; ?>
+        <?php if ($ticket['resolved_at']): ?><div><dt>Resolved</dt><dd><?= e(fmt_datetime($ticket['resolved_at'])) ?></dd></div><?php endif; ?>
+        <?php if ($ticket['closed_at']): ?><div><dt><?= e(status_label($ticket['status'])) ?></dt><dd><?= e(fmt_datetime($ticket['closed_at'])) ?></dd></div><?php endif; ?>
         <?php if (!empty($ticket['csat_rating'])): ?>
-          <dt>Rating</dt>
-          <dd><?= csat_stars((int) $ticket['csat_rating']) ?>
-            <?php if ($ticket['csat_comment']): ?><br><span class="small">“<?= e($ticket['csat_comment']) ?>”</span><?php endif; ?></dd>
+          <div><dt>Rating</dt>
+            <dd><?= csat_stars((int) $ticket['csat_rating']) ?>
+              <?php if ($ticket['csat_comment']): ?><span class="side-sub">“<?= e($ticket['csat_comment']) ?>”</span><?php endif; ?></dd></div>
         <?php endif; ?>
       </dl>
     </details>
 
     <?php if ($canEdit): $staffList = staff_members($ticket['support_group']); ?>
-      <section class="panel manage" aria-labelledby="manage-h">
-        <h2 id="manage-h" class="no-top">Manage</h2>
+      <section class="panel side-card manage" aria-labelledby="manage-h">
+        <h2 id="manage-h" class="side-title"><?= icon('layers', 17) ?> Manage</h2>
 
         <?php if (!$assignedToMe): ?>
           <form method="post" action="<?= e(url($self)) ?>">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="assign">
             <input type="hidden" name="assignee" value="me">
-            <button type="submit" class="btn btn-wide"><?= $ticket['assignee_id'] ? 'Take over this ticket' : 'Assign to me' ?></button>
+            <button type="submit" class="btn btn-wide"><?= icon('user-check', 16) ?> <?= $ticket['assignee_id'] ? 'Take over this ticket' : 'Assign to me' ?></button>
           </form>
         <?php endif; ?>
 
@@ -520,13 +602,16 @@ if ($forRequester && $ticket['status'] === 'waiting' && $canReply) {
     <?php endif; ?>
 
     <?php if (can_cancel_ticket($me, $ticket)): ?>
-      <section class="panel">
+      <section class="panel side-card side-cancel">
         <form method="post" action="<?= e(url($self)) ?>"
               data-confirm="Cancel ticket <?= e($ref) ?>? <?= e(ucfirst($supportName)) ?> will stop working on it.">
           <?= csrf_field() ?>
           <input type="hidden" name="action" value="cancel">
-          <p class="hint no-top-margin">Fixed it yourself, or sent this by mistake?</p>
-          <button type="submit" class="btn btn-danger">Cancel this ticket</button>
+          <div class="side-cancel-text">
+            <strong>No longer needed?</strong>
+            <span>Fixed it yourself, or sent this by mistake? You can cancel the ticket.</span>
+          </div>
+          <button type="submit" class="btn btn-danger btn-wide"><?= icon('x-circle', 16) ?> Cancel this ticket</button>
         </form>
       </section>
     <?php endif; ?>
