@@ -470,6 +470,72 @@
   $$('[data-chat-log]').forEach(function (log) {
     if (!location.hash || location.hash === '#reply') log.scrollTop = log.scrollHeight;
   });
+  // Live chat: while the page is open and visible, ask every 5 s for the conversation (tickets/messages.php) and
+  // add only the items not shown yet (each has a data-key). Following along at the bottom: it scrolls with the
+  // new message; scrolled up to read: a "New messages" pill instead. Paused while the tab is hidden, slower after
+  // errors, stopped when signed out. The poll is "passive": it does not keep an idle person signed in.
+  $$('[data-chat-poll]').forEach(function (log) {
+    var url = log.getAttribute('data-chat-poll'), status = log.getAttribute('data-status');
+    var list = $('[data-chat-list]', log), pill = $('[data-chat-new]', log), panel = log.closest('.chat');
+    var countEl = panel ? $('[data-chat-count]', panel) : null, updated = panel ? $('[data-chat-updated]', panel) : null;
+    if (!list || !window.fetch) return;
+    var timer = 0, busy = false, stopped = false, fails = 0, EVERY = 5000;
+    var scrolls = function () { return log.scrollHeight > log.clientHeight + 2; };   // phones: the page scrolls instead
+    var atBottom = function () {
+      return scrolls() ? log.scrollHeight - log.clientHeight - log.scrollTop < 80
+                       : log.getBoundingClientRect().bottom <= window.innerHeight + 80;
+    };
+    var toBottom = function (last) {
+      if (scrolls()) log.scrollTo({ top: log.scrollHeight, behavior: 'smooth' });
+      else if (last) last.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      if (pill) pill.hidden = true;
+    };
+    var schedule = function (ms) { clearTimeout(timer); if (!stopped && !document.hidden) timer = setTimeout(poll, ms); };
+    var apply = function (data) {
+      var tpl = document.createElement('template');
+      tpl.innerHTML = data.html || '';
+      var have = {};
+      $$('[data-key]', list).forEach(function (li) { have[li.getAttribute('data-key')] = true; });
+      var wasBottom = atBottom(), added = [], mine = false;
+      Array.prototype.slice.call(tpl.content.children).forEach(function (li) {
+        var key = li.getAttribute('data-key');
+        if (!key || have[key]) return;
+        li.classList.add('is-new');
+        list.appendChild(li);
+        added.push(li);
+        if (li.hasAttribute('data-mine')) mine = true;
+      });
+      if (added.length) {
+        if (countEl && data.countText) countEl.textContent = data.countText;
+        if (wasBottom || mine) toBottom(added[added.length - 1]);
+        else if (pill) pill.hidden = false;
+      }
+      if (updated && data.status && data.status !== status) {
+        var txt = $('[data-chat-updated-text]', updated);
+        if (txt) txt.textContent = 'This ticket is now "' + data.statusLabel + '". Reload to see the latest options.';
+        updated.hidden = false;
+      }
+    };
+    var poll = function () {
+      if (busy || stopped || document.hidden) return;
+      busy = true;
+      fetch(url + '&seen=1', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+        .then(function (r) {
+          if (r.status === 401 || r.status === 404) { stopped = true; return null; }
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        })
+        .then(function (data) { busy = false; fails = 0; if (data) apply(data); schedule(EVERY); })
+        .catch(function () { busy = false; fails++; schedule(Math.min(60000, EVERY * Math.pow(2, fails))); });
+    };
+    if (pill) pill.addEventListener('click', function () { toBottom($('li:last-child', list)); });
+    log.addEventListener('scroll', function () { if (pill && !pill.hidden && atBottom()) pill.hidden = true; });
+    window.addEventListener('scroll', function () { if (pill && !pill.hidden && !scrolls() && atBottom()) pill.hidden = true; }, { passive: true });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) clearTimeout(timer); else { clearTimeout(timer); poll(); }   // back on the tab: catch up at once
+    });
+    schedule(EVERY);
+  });
   $$('textarea[data-autogrow]').forEach(function (ta) {
     var grow = function () {
       ta.style.height = 'auto';

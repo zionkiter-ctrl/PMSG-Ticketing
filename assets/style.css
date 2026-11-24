@@ -2683,3 +2683,31 @@ details[open] > summary ~ * { animation: pmsg-fade .2s ease both; }
   .request-form .fstep:not(:last-child)::after { margin: 0 8px; }
 }
 @media (max-width: 640px) { .request-form .fstep:not(:last-child) { flex: 1 1 auto; } .request-form .fstep:not(:last-child)::after { min-width: 14px; } }
+
+
+/* ---------- Live chat (2026-11-24): "Live" mark, new-message pill, "ticket updated" bar, new items slide in ---------- */
+.chat-live {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; padding: 1px 8px; border-radius: 999px;
+  background: var(--ok-bg); color: var(--ok); font-size: 11px; font-weight: 700; letter-spacing: .03em; vertical-align: 1px;
+}
+.chat-live i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: pmsg-live 2s ease-in-out infinite; }
+@keyframes pmsg-live { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+.chat-updated {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 22px;
+  background: var(--info-bg); color: var(--info); font-size: 13.5px; border-bottom: 1px solid var(--border);
+}
+.chat-updated[hidden] { display: none; }
+.chat-updated > span { display: inline-flex; align-items: center; gap: 8px; }
+.chat-new-pill {
+  position: sticky; bottom: 12px; display: flex; align-items: center; gap: 6px; margin: 12px auto 0; padding: 8px 16px;
+  border: 0; border-radius: 999px; cursor: pointer; font: 600 13px var(--font);
+  background: var(--brand); color: var(--on-brand); box-shadow: 0 8px 20px color-mix(in srgb, var(--brand) 35%, transparent);
+  animation: pmsg-pop .2s cubic-bezier(.2, .8, .2, 1) both;
+}
+.chat-new-pill[hidden] { display: none; }
+.chat-new-pill:hover { background: var(--brand-hover); }
+.chat-new-pill:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.chat-list > .is-new { animation: pmsg-msg-in .35s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes pmsg-msg-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+@media (max-width: 640px) { .chat-updated { padding: 10px 16px; } }
+@media (prefers-reduced-motion: reduce) { .chat-live i, .chat-list > .is-new, .chat-new-pill { animation: none; } }

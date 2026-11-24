@@ -1,5 +1,25 @@
 # Changelog
 
+## Live ticket chat and team icons on the dashboard (2026-11-24)
+
+No database changes.
+
+### Added
+- Ticket page: live chat. While the ticket is open and the tab is visible, new messages and events appear by
+  themselves every 5 seconds (only what is new is added); the message count updates and a Live mark shows it is on.
+  At the bottom it follows the new message; scrolled up, a New messages button appears instead. A status change
+  by someone else shows a bar with Reload. New notifications for the ticket are marked read while watching.
+  Paused while the tab is hidden, slower after errors, stopped when signed out; off for closed, cancelled and
+  not-approved tickets.
+- tickets/messages.php: the live check (JSON). Same permission checks as the ticket page; internal notes only
+  for staff. A passive request (PASSIVE_REQUEST): it does not refresh the idle timer, so the inactivity sign-out
+  still happens on time.
+
+### Changed
+- The conversation is drawn by chat_thread_html() (includes/ticket_ui.php), shared by the page and the live check;
+  every item has a stable data-key.
+- Dashboard team cards use the team icons (monitor, calculator, wrench, shield), as on Create New Ticket.
+
 ## UI round 3: new ticket, review step, ticket chat, profile, change password, motion (2026-11-24)
 
 No database changes.

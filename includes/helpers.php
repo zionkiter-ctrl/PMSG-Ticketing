@@ -415,7 +415,10 @@ function current_user(): ?array
         return null;
     }
 
-    $_SESSION['last_seen_at'] = $now;
+    // A background check (the ticket chat's live poll) is not activity: it must not keep an idle person signed in.
+    if (!defined('PASSIVE_REQUEST')) {
+        $_SESSION['last_seen_at'] = $now;
+    }
     $user = $row;
     return $user;
 }

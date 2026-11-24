@@ -365,3 +365,74 @@ function progress_tracker(array $steps): string
     }
     return $html . '</ol>';
 }
+
+// ---------- Ticket conversation (tickets/view.php and the live poll tickets/messages.php) ----------
+// The thread as <li> items: the original request, then replies and events, with a separator when the day changes.
+// Every item has a stable data-key, so the page can add only what is new when it polls.
+function chat_thread_html(array $me, array $ticket, array $timeline, array $attachments, bool $forRequester): string
+{
+    $clock = static fn(string $d): string => '<time datetime="' . e(date('c', (int) strtotime($d))) . '" title="'
+        . e(fmt_datetime($d)) . '">' . e(date('g:i A', (int) strtotime($d))) . '</time>';
+    $initial = static fn(?string $name): string => e(mb_strtoupper(mb_substr((string) $name, 0, 1)));
+    $lastDay = '';
+    $dayBreak = static function (string $d) use (&$lastDay): string {
+        $day = date('Y-m-d', (int) strtotime($d));
+        if ($day === $lastDay) {
+            return '';
+        }
+        $lastDay = $day;
+        $label = match (true) {
+            $day === date('Y-m-d')                     => 'Today',
+            $day === date('Y-m-d', strtotime('-1 day')) => 'Yesterday',
+            default => date($day >= date('Y') . '-01-01' ? 'l, F j' : 'F j, Y', (int) strtotime($d)),
+        };
+        return '<li class="chat-day" role="presentation" data-key="day-' . e($day) . '"><span>' . e($label) . '</span></li>';
+    };
+
+    $mineRequest = (int) $ticket['requester_id'] === (int) $me['id'];
+    $html = $dayBreak((string) $ticket['created_at'])
+          . '<li class="msg msg-request' . ($mineRequest ? ' msg-mine' : '') . '" data-key="req"><div class="request-card">'
+          . '<div class="request-card-head"><span class="avatar" aria-hidden="true">' . $initial($ticket['requester_name']) . '</span><div>'
+          . '<strong>' . ($mineRequest ? 'You' : e($ticket['requester_name'])) . '</strong> <span class="msg-tag">Original request</span> '
+          . '<span class="msg-time">' . $clock((string) $ticket['created_at']) . '</span></div></div>'
+          . '<div class="msg-body">' . nl2br(e($ticket['description'])) . '</div>'
+          . (!empty($ticket['justification'])
+              ? '<div class="justification"><strong>Business justification</strong><p>' . nl2br(e($ticket['justification'])) . '</p></div>' : '')
+          . attachment_list($attachments[0] ?? []) . '</div></li>';
+
+    foreach ($timeline as $item) {
+        $row = $item['row'];
+        if ($item['kind'] === 'event') {
+            if ($row['event'] === 'created') {
+                continue;
+            }
+            $html .= $dayBreak((string) $row['created_at'])
+                   . '<li class="chat-event" data-key="e' . (int) $row['id'] . '"><span>' . event_text($row, $forRequester)
+                   . ' · ' . $clock((string) $row['created_at']) . '</span></li>';
+            continue;
+        }
+        $internal = (int) $row['is_internal'] === 1;
+        $byStaff = in_array($row['author_role'], STAFF_ROLES, true);
+        $byManager = in_array($row['author_role'], APPROVER_ROLES, true);
+        $mine = (int) $row['author_id'] === (int) $me['id'];
+        $tag = $byManager ? '<span class="msg-tag">IT Manager/Admin</span> ' : ($byStaff ? '<span class="msg-tag">Support team</span> ' : '');
+        $html .= $dayBreak((string) $row['created_at'])
+               . '<li class="msg ' . ($mine ? 'msg-mine' : 'msg-theirs') . ($internal ? ' msg-internal' : '') . ($byStaff ? ' msg-staff' : '')
+               . '" data-key="c' . (int) $row['id'] . '"' . ($mine ? ' data-mine' : '') . '>'
+               . (!$mine ? '<span class="avatar" aria-hidden="true">' . $initial($row['author_name']) . '</span>' : '')
+               . '<div class="msg-stack"><div class="msg-meta"><strong>' . ($mine ? 'You' : e($row['author_name'])) . '</strong> '
+               . $tag . '<span class="msg-time">' . $clock((string) $row['created_at']) . '</span></div>'
+               . '<div class="msg-bubble">'
+               . ($internal ? '<p class="msg-internal-tag">' . icon('lock', 13) . ' Internal note · only support staff see this</p>' : '')
+               . '<div class="msg-body">' . nl2br(e($row['body'])) . '</div>'
+               . attachment_list($attachments[(int) $row['id']] ?? [])
+               . '</div></div></li>';
+    }
+    return $html;
+}
+
+// Messages in the thread (the request itself counts as one).
+function chat_message_count(array $timeline): int
+{
+    return 1 + count(array_filter($timeline, fn($i) => $i['kind'] !== 'event'));
+}

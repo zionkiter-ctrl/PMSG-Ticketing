@@ -173,26 +173,10 @@ if ($forRequester && $ticket['status'] === 'waiting' && $canReply) {
     $nextStep = '<a class="btn btn-hero" href="#reply" data-focus-target="body">' . icon('message', 16) . ' Reply to ' . e($ticket['requester_name']) . '</a>';
 }
 
-// Conversation helpers: clock time on each message, a separator when the day changes.
-$clock = static fn(string $d): string => '<time datetime="' . e(date('c', (int) strtotime($d))) . '" title="' . e(fmt_datetime($d)) . '">'
-    . e(date('g:i A', (int) strtotime($d))) . '</time>';
-$dayLabel = static function (string $d): string {
-    $day = date('Y-m-d', (int) strtotime($d));
-    if ($day === date('Y-m-d')) return 'Today';
-    if ($day === date('Y-m-d', strtotime('-1 day'))) return 'Yesterday';
-    return date($day >= date('Y') . '-01-01' ? 'l, F j' : 'F j, Y', (int) strtotime($d));
-};
 $initial = static fn(?string $name): string => e(mb_strtoupper(mb_substr((string) $name, 0, 1)));
-$lastDay = '';
-$dayBreak = static function (string $d) use (&$lastDay, $dayLabel): string {
-    $day = date('Y-m-d', (int) strtotime($d));
-    if ($day === $lastDay) return '';
-    $lastDay = $day;
-    return '<li class="chat-day" role="presentation"><span>' . e($dayLabel($d)) . '</span></li>';
-};
-$messageCount = 1 + count(array_filter($timeline, fn($i) => $i['kind'] !== 'event'));
+$messageCount = chat_message_count($timeline);
+$livePoll = !in_array($ticket['status'], FINAL_STATUSES, true);   // closed tickets do not change any more
 $teamShort = support_group_label($ticket['support_group'], true);
-$mineRequest = (int) $ticket['requester_id'] === (int) $me['id'];
 ?>
 <header class="page-head dash-hero ticket-hero">
   <div class="ticket-hero-main">
@@ -285,7 +269,8 @@ $mineRequest = (int) $ticket['requester_id'] === (int) $me['id'];
         <div class="chat-head-text">
           <h2 id="chat-h">Conversation</h2>
           <p><?= $forRequester ? 'You and ' . e($teamShort) . ' support' : e($ticket['requester_name']) . ' and ' . e($teamShort) . ' support' ?>
-            · <?= $messageCount ?> message<?= $messageCount === 1 ? '' : 's' ?></p>
+            · <span data-chat-count><?= $messageCount ?> message<?= $messageCount === 1 ? '' : 's' ?></span>
+            <?php if ($livePoll): ?><span class="chat-live" title="New messages appear here by themselves"><i aria-hidden="true"></i>Live</span><?php endif; ?></p>
         </div>
         <div class="chat-people" aria-label="People in this conversation">
           <span class="avatar" title="<?= e($ticket['requester_name']) ?> (requester)"><?= $initial($ticket['requester_name']) ?></span>
@@ -296,54 +281,17 @@ $mineRequest = (int) $ticket['requester_id'] === (int) $me['id'];
           <?php endif; ?>
         </div>
       </header>
+      <div class="chat-updated" data-chat-updated role="status" hidden>
+        <span><?= icon('info', 15) ?> <span data-chat-updated-text>This ticket was updated.</span></span>
+        <a class="btn btn-quiet btn-sm" href="<?= e(url($self)) ?>">Reload</a>
+      </div>
 
-      <div class="chat-log" data-chat-log tabindex="0" role="log" aria-labelledby="chat-h">
-        <ol class="chat-list">
-          <?= $dayBreak((string) $ticket['created_at']) ?>
-          <li class="msg msg-request<?= $mineRequest ? ' msg-mine' : '' ?>">
-            <div class="request-card">
-              <div class="request-card-head">
-                <span class="avatar" aria-hidden="true"><?= $initial($ticket['requester_name']) ?></span>
-                <div>
-                  <strong><?= $mineRequest ? 'You' : e($ticket['requester_name']) ?></strong>
-                  <span class="msg-tag">Original request</span>
-                  <span class="msg-time"><?= $clock((string) $ticket['created_at']) ?></span>
-                </div>
-              </div>
-              <div class="msg-body"><?= nl2br(e($ticket['description'])) ?></div>
-              <?php if (!empty($ticket['justification'])): ?>
-                <div class="justification"><strong>Business justification</strong><p><?= nl2br(e($ticket['justification'])) ?></p></div>
-              <?php endif; ?>
-              <?= attachment_list($attachments[0] ?? []) ?>
-            </div>
-          </li>
-          <?php foreach ($timeline as $item): $row = $item['row']; ?>
-            <?php if ($item['kind'] === 'event'): ?>
-              <?php if ($row['event'] === 'created') continue; ?>
-              <?= $dayBreak((string) $row['created_at']) ?>
-              <li class="chat-event"><span><?= event_text($row, $forRequester) ?> · <?= $clock((string) $row['created_at']) ?></span></li>
-            <?php else: $internal = (int) $row['is_internal'] === 1; $byStaff = in_array($row['author_role'], STAFF_ROLES, true);
-                        $byManager = in_array($row['author_role'], APPROVER_ROLES, true); $mine = (int) $row['author_id'] === (int) $me['id']; ?>
-              <?= $dayBreak((string) $row['created_at']) ?>
-              <li class="msg <?= $mine ? 'msg-mine' : 'msg-theirs' ?><?= $internal ? ' msg-internal' : '' ?><?= $byStaff ? ' msg-staff' : '' ?>">
-                <?php if (!$mine): ?><span class="avatar" aria-hidden="true"><?= $initial($row['author_name']) ?></span><?php endif; ?>
-                <div class="msg-stack">
-                  <div class="msg-meta">
-                    <strong><?= $mine ? 'You' : e($row['author_name']) ?></strong>
-                    <?php if ($byManager): ?><span class="msg-tag">IT Manager/Admin</span>
-                    <?php elseif ($byStaff): ?><span class="msg-tag">Support team</span><?php endif; ?>
-                    <span class="msg-time"><?= $clock((string) $row['created_at']) ?></span>
-                  </div>
-                  <div class="msg-bubble">
-                    <?php if ($internal): ?><p class="msg-internal-tag"><?= icon('lock', 13) ?> Internal note · only support staff see this</p><?php endif; ?>
-                    <div class="msg-body"><?= nl2br(e($row['body'])) ?></div>
-                    <?= attachment_list($attachments[(int) $row['id']] ?? []) ?>
-                  </div>
-                </div>
-              </li>
-            <?php endif; ?>
-          <?php endforeach; ?>
+      <div class="chat-log" data-chat-log tabindex="0" role="log" aria-labelledby="chat-h"
+           <?php if ($livePoll): ?>data-chat-poll="<?= e(url_with('tickets/messages.php', ['ref' => $ref])) ?>" data-status="<?= e($ticket['status']) ?>"<?php endif; ?>>
+        <ol class="chat-list" data-chat-list>
+          <?= chat_thread_html($me, $ticket, $timeline, $attachments, $forRequester) ?>
         </ol>
+        <button type="button" class="chat-new-pill" data-chat-new hidden><?= icon('arrow-down', 14) ?> New messages</button>
       </div>
 
       <?php if ($canReply): ?>

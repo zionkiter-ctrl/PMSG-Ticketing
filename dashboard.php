@@ -149,7 +149,7 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
 <nav class="quick-grid quick-grid-4" aria-label="Start a request">
   <?php foreach ($quickTeams as $qTeam => [$qTitle, $qText]): ?>
     <a class="quick-card quick-<?= e(strtolower($qTeam)) ?>" href="<?= e(url_with('tickets/new.php', ['team' => $qTeam])) ?>">
-      <span class="quick-icon"><?= icon('ticket', 22) ?></span>
+      <span class="quick-icon"><?= icon(TEAM_ICONS[$qTeam] ?? 'ticket', 22) ?></span>
       <span class="quick-text"><strong><span class="visually-hidden">New ticket for </span><?= e($qTitle) ?></strong><span><?= e($qText) ?></span></span>
       <span class="quick-arrow"><?= icon('arrow-right', 18) ?></span>
     </a>
