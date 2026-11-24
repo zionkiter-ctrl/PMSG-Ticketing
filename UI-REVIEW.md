@@ -4,7 +4,7 @@ Review of the signed-in app on 2026-11-23 (after commit `ba5f5a3`), done like a 
 Every employee page was checked, including the ticket page in all 9 statuses, at desktop (1440 px) and
 phone (390 px) width, in light and dark mode. Staff pages (queue, approvals, users, dashboards) were checked too.
 
-**Nothing in this list has been changed yet.** None of it needs a database change.
+**All items are done** (E2 and 4–5 earlier; the rest in the polish pass of 2026-11-24). None needed a database change.
 Work through it one item at a time: compare, agree, build, test, commit (see HANDOFF.md §2).
 
 Size: **S** = small (an hour or two, low risk) · **M** = medium (a few hours, touches behaviour).
@@ -15,32 +15,32 @@ Size: **S** = small (an hour or two, low risk) · **M** = medium (a few hours, t
 
 | # | Page | What is off | Suggested fix | Size | Status |
 | --- | --- | --- | --- | --- | --- |
-| E1 | Ticket page – **phone** | The Details card comes before the conversation and the reply box: someone who must answer the team scrolls past 13 rows first. | On phones show the conversation and reply first; fold the details into a "Ticket details ▾" section. | S | Open |
+| E1 | Ticket page – **phone** | The Details card comes before the conversation and the reply box: someone who must answer the team scrolls past 13 rows first. | On phones show the conversation and reply first; fold the details into a "Ticket details ▾" section. | S | Done (polish pass 2026-11-24) |
 | E2 | Ticket page – **Resolved** | The main thing shown is a large "Still not fixed?" reopen box. There is no "Yes, it's fixed", although the dashboard asks for a "completion confirmation". | Main button **"Yes, it's fixed"** (closes the ticket); "Still a problem?" opens the reopen box only when clicked. | M | Done (see CHANGELOG "Yes, it's fixed") |
-| E3 | Ticket page – header | "Raised by Employee 3 3 days ago" on your own ticket; the status and priority badges sit far right, away from the title. | "Raised by **you** · 3 days ago"; badges directly under the title. | S | Open |
-| E4 | Ticket page – Details card | For the requester it repeats their own name and email, and shows empty rows ("Approval: Not required", "Department: Not specified"). | Hide rows that tell the requester nothing new. | S | Open |
-| E5 | Create New Ticket – errors | A mistake shows only at the top of the page; the empty field (e.g. Subject) is not marked, so people hunt for it. | Message under the field, red outline, jump to the field (like the sign-in page). | M | Open |
-| E6 | Create New Ticket – department | Asks "Your department (optional)" although every employee's department is already known. | Fill it in from the account and drop the question. | S | Open |
-| E7 | Create New Ticket – spacing | "How urgent is it?" sits tight against the department box above it. | Even spacing between all questions. | S | Open |
-| E8 | Create New Ticket – layout | On desktop the form uses half the width; the right side is empty and it is unclear how many steps remain. | Step indicator (1 Team · 2 Type · 3 Category · 4 Details) and a "summary so far" panel on the right. | M | Open |
-| E9 | My Tickets – empty search | Plain "No tickets match this view." with an old "Report a problem →" link. | Friendlier empty state: icon, "Clear search", **Create New Ticket**. | S | Open |
-| E10 | My Tickets – Drafts tab | "Not sent" is shown in the code (monospace) font. | Normal text and a small "Draft" tag. | S | Open |
-| E11 | My Tickets – tabs on phones | The tab row is cut off ("Waiti…") with no sign that it scrolls. | Fade at the right edge to show there is more (or a compact dropdown). | S | Open |
+| E3 | Ticket page – header | "Raised by Employee 3 3 days ago" on your own ticket; the status and priority badges sit far right, away from the title. | "Raised by **you** · 3 days ago"; badges directly under the title. | S | Done (polish pass 2026-11-24) |
+| E4 | Ticket page – Details card | For the requester it repeats their own name and email, and shows empty rows ("Approval: Not required", "Department: Not specified"). | Hide rows that tell the requester nothing new. | S | Done (polish pass 2026-11-24) |
+| E5 | Create New Ticket – errors | A mistake shows only at the top of the page; the empty field (e.g. Subject) is not marked, so people hunt for it. | Message under the field, red outline, jump to the field (like the sign-in page). | M | Done (polish pass 2026-11-24) |
+| E6 | Create New Ticket – department | Asks "Your department (optional)" although every employee's department is already known. | Fill it in from the account and drop the question. | S | Done (polish pass 2026-11-24) |
+| E7 | Create New Ticket – spacing | "How urgent is it?" sits tight against the department box above it. | Even spacing between all questions. | S | Done (polish pass 2026-11-24) |
+| E8 | Create New Ticket – layout | On desktop the form uses half the width; the right side is empty and it is unclear how many steps remain. | Step indicator (1 Team · 2 Type · 3 Category · 4 Details) and a "summary so far" panel on the right. | M | Done (polish pass 2026-11-24) |
+| E9 | My Tickets – empty search | Plain "No tickets match this view." with an old "Report a problem →" link. | Friendlier empty state: icon, "Clear search", **Create New Ticket**. | S | Done (polish pass 2026-11-24) |
+| E10 | My Tickets – Drafts tab | "Not sent" is shown in the code (monospace) font. | Normal text and a small "Draft" tag. | S | Done (polish pass 2026-11-24) |
+| E11 | My Tickets – tabs on phones | The tab row is cut off ("Waiti…") with no sign that it scrolls. | Fade at the right edge to show there is more (or a compact dropdown). | S | Done (polish pass 2026-11-24) |
 
 ## Whole app
 
 | # | Where | What is off | Suggested fix | Size | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Status badges | "Open" and "In progress" use the **viewer's** department colour, so the same status looks different per person; for a TSG employee "In progress" looks like the TSG team badge. | One fixed status palette for everyone (New blue · Open cyan · In progress violet · Waiting amber · Resolved green · Closed grey · Not approved red), as the status chart already does. | S | Open |
-| 2 | Ticket page – header (staff too) | The next step is not obvious. | One clear call to action per state ("Reply to TSG", "Confirm the fix", "Pick up"). Combine with E2/E3. | S | Open |
-| 3 | Queue filters | For admins the **Apply** button wraps onto its own row; nothing changes until it is pressed; on phones the 6 filters fill a whole screen. | Filters apply as you change them (Apply kept without JavaScript); on phones fold them behind "Filters (2)". | M | Open |
+| 1 | Status badges | "Open" and "In progress" use the **viewer's** department colour, so the same status looks different per person; for a TSG employee "In progress" looks like the TSG team badge. | One fixed status palette for everyone (New blue · Open cyan · In progress violet · Waiting amber · Resolved green · Closed grey · Not approved red), as the status chart already does. | S | Done (polish pass 2026-11-24) |
+| 2 | Ticket page – header (staff too) | The next step is not obvious. | One clear call to action per state ("Reply to TSG", "Confirm the fix", "Pick up"). Combine with E2/E3. | S | Done (polish pass 2026-11-24) |
+| 3 | Queue filters | For admins the **Apply** button wraps onto its own row; nothing changes until it is pressed; on phones the 6 filters fill a whole screen. | Filters apply as you change them (Apply kept without JavaScript); on phones fold them behind "Filters (2)". | M | Done (polish pass 2026-11-24) |
 | 4 | Messages after an action | Success messages appear above the page title and push the page down. | Show them as pop-ups (planned in Phase 3) or under the heading. | M | Done (see CHANGELOG "Phase 3 (b)–(f)") |
 | 5 | Agent dashboard | Five quick-access cards leave an empty slot; staff have no "needs attention" view. | A staff "Needs attention" panel: overdue tickets and requesters who replied. | M | Done (see CHANGELOG "FAQs in the sidebar") |
-| 6 | Very wide screens (1920 px+) | Dashboards and tables stretch edge to edge; rows are hard to scan. | Cap the content width at about 1,320 px, centred. | S | Open |
-| 7 | Small text | Detail lines and some labels are 12 px (contrast passes, but small to read). | 13 px minimum for anything people need to read. | S | Open |
-| 8 | Dark mode – "Needs your attention" | The amber panel turns heavy and brown in dark mode. | Softer dark tint with an amber left accent. | S | Open |
-| 9 | Queue – "Assigned to" | "Nobody" repeats on most rows and is visual noise. | A muted "—" or "Unassigned" in italics. | S | Open |
-| 10 | Details lists on phones (ticket Details, My Profile) | Long values break in the middle of a word, e.g. "qa.admin@dcicompany.c / om" (found 2026-11-24, Part B). | Break only at "@" / "." or let the value use the full width under its label on phones. | S | Open |
+| 6 | Very wide screens (1920 px+) | Dashboards and tables stretch edge to edge; rows are hard to scan. | Cap the content width at about 1,320 px, centred. | S | Done (polish pass 2026-11-24) |
+| 7 | Small text | Detail lines and some labels are 12 px (contrast passes, but small to read). | 13 px minimum for anything people need to read. | S | Done (polish pass 2026-11-24) |
+| 8 | Dark mode – "Needs your attention" | The amber panel turns heavy and brown in dark mode. | Softer dark tint with an amber left accent. | S | Done (polish pass 2026-11-24) |
+| 9 | Queue – "Assigned to" | "Nobody" repeats on most rows and is visual noise. | A muted "—" or "Unassigned" in italics. | S | Done (polish pass 2026-11-24) |
+| 10 | Details lists on phones (ticket Details, My Profile) | Long values break in the middle of a word, e.g. "qa.admin@dcicompany.c / om" (found 2026-11-24, Part B). | Break only at "@" / "." or let the value use the full width under its label on phones. | S | Done (polish pass 2026-11-24) |
 
 ---
 
@@ -52,3 +52,10 @@ Size: **S** = small (an hour or two, low risk) · **M** = medium (a few hours, t
 3. **With Phase 3:** 4 (pop-up messages).
 
 When an item is done, change its **Status** to "Done (commit `abc1234`)".
+
+## Polish pass 2026-11-24 – what else changed (found in the full audit)
+
+- "Needs your attention" on narrow dashboards: the text was squeezed next to its button; now the button goes below.
+- Ticket page on phones: the header's next-step button sits under the title (no empty gap).
+- The same friendly empty state (icon, title, actions) on My Tickets and Drafts.
+- Sign-in page security note and small labels raised to at least 12 px with better contrast.

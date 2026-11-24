@@ -7,15 +7,19 @@ require_once __DIR__ . '/icons.php';
 
 function status_badge(string $status, bool $forRequester = false): string
 {
+    // One fixed colour per status for everyone (UI-REVIEW item 1): New blue, Open cyan, In progress violet,
+    // Waiting amber, Escalated orange, Reopened rose, Resolved green, Closed grey, Not approved red.
     $class = match ($status) {
         'new'       => 'badge-info',
+        'open'      => 'badge-open',
+        'in_progress' => 'badge-progress',
         'waiting', 'pending_approval' => 'badge-warn',
         'rejected'  => 'badge-error',
         'escalated' => 'badge-escalated',
         'reopened'  => 'badge-reopened',
         'resolved'  => 'badge-ok',
         'closed', 'cancelled' => 'badge-off',
-        default     => '',
+        default     => 'badge-off',
     };
     return '<span class="badge ' . $class . '">' . e(status_label($status, $forRequester)) . '</span>';
 }
@@ -28,7 +32,7 @@ function priority_badge(string $priority): string
         'low'      => 'badge-off',
         default    => 'badge-info',
     };
-    return '<span class="badge ' . $class . '">' . e(priority_label($priority)) . '</span>';
+    return '<span class="badge badge-prio ' . $class . '">' . e(priority_label($priority)) . '</span>';   // dot = priority
 }
 
 // Team and request type shown together, e.g. "ITG · Access Request".
@@ -102,6 +106,12 @@ function approval_badge(string $status): string
         default    => 'badge-off',
     };
     return '<span class="badge ' . $class . '">' . e(approval_label($status)) . '</span>';
+}
+
+// An email address that may wrap only after "@" or a dot, never in the middle of a word (UI-REVIEW item 10).
+function email_html(string $email): string
+{
+    return str_replace(['@', '.'], ['@<wbr>', '.<wbr>'], e($email));
 }
 
 function ticket_url(string $reference): string

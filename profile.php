@@ -57,7 +57,7 @@ require __DIR__ . '/includes/header.php';
   <section class="panel profile-card" aria-labelledby="pc-name">
     <span class="profile-avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr((string) $p['full_name'], 0, 1))) ?></span>
     <h2 id="pc-name"><?= e($p['full_name']) ?></h2>
-    <p class="muted"><?= e($p['email']) ?></p>
+    <p class="muted"><?= email_html((string) $p['email']) ?></p>
     <p class="profile-badges"><span class="badge badge-admin"><?= e(role_label((string) $p['role'])) ?></span> <?= $unitBadge ?></p>
     <a class="btn btn-quiet" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>"><?= icon('ticket-check', 15) ?>
       <?= $ticketCount ?> ticket<?= $ticketCount === 1 ? '' : 's' ?> raised</a>
@@ -68,7 +68,7 @@ require __DIR__ . '/includes/header.php';
       <h2 id="pd-h" class="no-top">Account details</h2>
       <dl class="meta">
         <dt>Full name</dt><dd><?= e($p['full_name']) ?></dd>
-        <dt>Work email</dt><dd><?= e($p['email']) ?></dd>
+        <dt>Work email</dt><dd><?= email_html((string) $p['email']) ?></dd>
         <dt>Role</dt><dd><?= e(role_label((string) $p['role'])) ?></dd>
         <dt><?= $isEmployee ? 'Department' : 'Support team' ?></dt><dd><?= $unitBadge !== '' ? $unitBadge . ' ' : '' ?><?= e($unitName) ?></dd>
         <dt>Account created</dt><dd><?= e($fmt($p['created_at'])) ?></dd>

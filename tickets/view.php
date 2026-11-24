@@ -156,13 +156,31 @@ require __DIR__ . '/../includes/header.php';
 <?php /* Back to the list you came from; if the page was opened directly, to the list that fits your role. */ ?>
 <?= back_button($asApprover ? 'tickets/approvals.php' : (($staff && !$forRequester) ? 'tickets/queue.php' : 'tickets/mine.php')) ?>
 
-<div class="page-head">
+<?php
+// The one clear next step for this person and state (UI-REVIEW item 2). Links jump to the form on this page.
+$nextStep = '';
+if ($forRequester && $ticket['status'] === 'waiting' && $canReply) {
+    $nextStep = '<a class="btn" href="#reply" data-focus-target="body">' . icon('message', 16) . ' Reply to ' . e($supportName) . '</a>';
+} elseif ($forRequester && $ticket['status'] === 'resolved' && $p4) {
+    $nextStep = '<a class="btn" href="#confirm-fixed" data-open-details="confirm-fixed">' . icon('check-circle', 16) . ' Confirm the fix</a>';
+} elseif ($canApprove) {
+    $nextStep = '<a class="btn" href="#approve" data-focus-target="approval_comment">' . icon('clipboard-check', 16) . ' Review this request</a>';
+} elseif ($canEdit && $ticket['assignee_id'] === null) {
+    $nextStep = '<form method="post" action="' . e(url($self)) . '" class="inline">' . csrf_field()
+              . '<input type="hidden" name="action" value="assign"><input type="hidden" name="assignee" value="me">'
+              . '<button type="submit" class="btn">' . icon('user-check', 16) . ' Pick up this ticket</button></form>';
+} elseif ($staff && $assignedToMe && $canReply && in_array($ticket['status'], ['new', 'open', 'in_progress', 'reopened', 'escalated'], true)) {
+    $nextStep = '<a class="btn btn-quiet" href="#reply" data-focus-target="body">' . icon('message', 16) . ' Reply to ' . e($ticket['requester_name']) . '</a>';
+}
+?>
+<div class="page-head ticket-head">
   <div>
     <h1><?= e($ticket['subject']) ?></h1>
-    <p class="sub"><span class="ref"><?= e($ref) ?></span> · Raised by <?= e($ticket['requester_name']) ?>
-      <?= time_tag($ticket['created_at']) ?></p>
+    <p class="head-badges"><?= status_badge($ticket['status'], $forRequester) ?> <?= priority_badge($ticket['priority']) ?> <?= team_badge($ticket['support_group']) ?></p>
+    <p class="sub"><span class="ref"><?= e($ref) ?></span> · Raised by <?= $forRequester ? '<strong>you</strong>' : e($ticket['requester_name']) ?>
+      · <?= time_tag($ticket['created_at']) ?></p>
   </div>
-  <div class="badges"><?= status_badge($ticket['status'], $forRequester) ?> <?= priority_badge($ticket['priority']) ?></div>
+  <?php if ($nextStep !== ''): ?><div class="next-step"><?= $nextStep ?></div><?php endif; ?>
 </div>
 
 <?php /* Progress tracker (Figma stepsFor): where the ticket is, in plain steps. */ ?>
@@ -238,7 +256,7 @@ require __DIR__ . '/../includes/header.php';
 <div class="ticket-layout">
   <div class="ticket-main">
     <ol class="timeline">
-      <li class="comment comment-original">
+      <li class="comment comment-original<?= (int) $ticket['requester_id'] === (int) $me['id'] ? ' comment-mine' : '' ?>">
         <div class="comment-head">
           <span class="avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($ticket['requester_name'], 0, 1))) ?></span>
           <span><strong><?= e($ticket['requester_name']) ?></strong> <span class="muted small">· <?= time_tag($ticket['created_at']) ?></span></span>
@@ -255,7 +273,7 @@ require __DIR__ . '/../includes/header.php';
           <li class="event"><?= event_text($row, $forRequester) ?> <span class="muted">· <?= time_tag($row['created_at']) ?></span></li>
         <?php else: $internal = (int) $row['is_internal'] === 1; $byStaff = in_array($row['author_role'], STAFF_ROLES, true);
                     $byManager = in_array($row['author_role'], APPROVER_ROLES, true); ?>
-          <li class="comment<?= $internal ? ' comment-internal' : '' ?><?= $byStaff && !$internal ? ' comment-staff' : '' ?>">
+          <li class="comment<?= $internal ? ' comment-internal' : '' ?><?= $byStaff && !$internal ? ' comment-staff' : '' ?><?= (int) $row['author_id'] === (int) $me['id'] ? ' comment-mine' : '' ?>">
             <div class="comment-head">
               <span class="avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($row['author_name'], 0, 1))) ?></span>
               <span><strong><?= e($row['author_name']) ?></strong>
@@ -296,7 +314,7 @@ require __DIR__ . '/../includes/header.php';
           <?php endif; ?>
         <?php endif; ?>
         <?= file_field() ?>
-        <p class="form-actions"><button type="submit" class="btn" data-busy-label="Sending…">Send</button></p>
+        <p class="form-actions composer-actions"><button type="submit" class="btn btn-send" data-busy-label="Sending…"><?= icon('arrow-right', 16) ?><span>Send</span></button></p>
       </form>
     <?php elseif (can_reopen_ticket($me, $ticket)): ?>
       <?php /* Folded until "Still a problem?" is clicked; stays open after a failed reopen so the text is not hidden. */ ?>
@@ -317,7 +335,7 @@ require __DIR__ . '/../includes/header.php';
 
   <aside class="ticket-side">
     <?php if ($canApprove): ?>
-      <section class="panel" aria-labelledby="approve-h">
+      <section class="panel" aria-labelledby="approve-h" id="approve">
         <h2 id="approve-h" class="no-top">Approval needed</h2>
         <p class="hint no-top-margin"><?= e(request_type_label($ticket['request_type'])) ?> · <?= e($category) ?>.
           If you approve, it goes to <?= e(support_group_label($ticket['support_group'], true)) ?> support and the due times start.</p>
@@ -336,8 +354,9 @@ require __DIR__ . '/../includes/header.php';
       <div class="notice notice-info" role="status">This is your own request, so another IT Manager/Admin has to approve it.</div>
     <?php endif; ?>
 
-    <section class="panel" aria-labelledby="details-h">
-      <h2 id="details-h" class="no-top">Details</h2>
+    <?php /* Open on wide screens; app.js folds it on phones so the conversation comes first (UI-REVIEW E1). */ ?>
+    <details class="panel details-fold" open data-fold-mobile>
+      <summary><h2 id="details-h" class="inline-heading">Details</h2></summary>
       <dl class="meta">
         <dt>Reference</dt><dd class="ref"><?= e($ref) ?></dd>
         <dt>Status</dt><dd><?= status_badge($ticket['status'], $forRequester) ?></dd>
@@ -345,18 +364,22 @@ require __DIR__ . '/../includes/header.php';
         <dt>Team</dt><dd><?= e(support_group_label($ticket['support_group'])) ?></dd>
         <dt>Request type</dt><dd><?= e(request_type_label($ticket['request_type'])) ?></dd>
         <dt>Category</dt><dd><?= e($category) ?></dd>
+        <?php if ($ticket['approval_status'] !== 'not_required'): /* E4: only when approval was involved */ ?>
         <dt>Approval</dt>
         <dd><?= approval_badge((string) $ticket['approval_status']) ?>
           <?php if ($ticket['approval_decided_at']): ?>
             <br><span class="muted small"><?= e($ticket['approver_name'] ?? '') ?> · <?= e(fmt_datetime($ticket['approval_decided_at'])) ?></span>
           <?php endif; ?></dd>
+        <?php endif; ?>
         <?php if (!empty($ticket['impact'])): ?>
           <dt>Impact</dt><dd><?= e(IMPACT_CHOICES[$ticket['impact']][0] ?? level_label($ticket['impact'])) ?></dd>
           <dt>Urgency</dt><dd><?= e(URGENCY_CHOICES[$ticket['urgency']][0] ?? level_label($ticket['urgency'])) ?></dd>
         <?php endif; ?>
         <?php if (!empty($ticket['location'])): ?><dt>Location</dt><dd><?= e($ticket['location']) ?></dd><?php endif; ?>
-        <dt>Department</dt><dd><?= e($ticket['department_name'] ?? 'Not specified') ?></dd>
-        <dt>Requester</dt><dd><?= e($ticket['requester_name']) ?><br><span class="muted small"><?= e($ticket['requester_email']) ?></span></dd>
+        <?php if (!empty($ticket['department_name'])): ?><dt>Department</dt><dd><?= e($ticket['department_name']) ?></dd><?php endif; ?>
+        <?php if (!$forRequester): /* E4: the requester does not need their own name and email */ ?>
+          <dt>Requester</dt><dd><?= e($ticket['requester_name']) ?><br><span class="muted small"><?= email_html((string) $ticket['requester_email']) ?></span></dd>
+        <?php endif; ?>
         <dt>Assigned to</dt><dd><?= $ticket['assignee_name'] ? e($ticket['assignee_name']) : '<span class="muted">Not assigned yet</span>' ?></dd>
         <dt>Raised</dt><dd><?= e(fmt_datetime($ticket['created_at'])) ?></dd>
         <dt>Last update</dt><dd><?= e(fmt_datetime($ticket['updated_at'])) ?></dd>
@@ -380,7 +403,7 @@ require __DIR__ . '/../includes/header.php';
             <?php if ($ticket['csat_comment']): ?><br><span class="small">“<?= e($ticket['csat_comment']) ?>”</span><?php endif; ?></dd>
         <?php endif; ?>
       </dl>
-    </section>
+    </details>
 
     <?php if ($canEdit): $staffList = staff_members($ticket['support_group']); ?>
       <section class="panel manage" aria-labelledby="manage-h">

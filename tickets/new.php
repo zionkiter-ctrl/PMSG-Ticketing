@@ -16,7 +16,13 @@ $form = ['support_group' => '', 'request_type' => '', 'category' => 0, 'subcateg
          'subject' => '', 'department_id' => 0, 'priority' => 'medium', 'description' => '',
          'impact' => '', 'urgency' => '', 'location' => '', 'justification' => ''];
 $error = '';
+$errorField = '';   // which field the error belongs to (UI-REVIEW E5): the message is shown under it
 $draftsOn = drafts_available();
+// Every account has a department; the ticket takes it from the account instead of asking again (UI-REVIEW E6).
+$myDept = (int) ($me['department_id'] ?? 0);
+if ($myDept > 0 && !department_is_active($myDept)) {
+    $myDept = 0;
+}
 // Phase 4 (migration 009): Impact x Urgency instead of choosing the priority, plus Location and Justification.
 $p4 = phase4_ready();
 
@@ -98,11 +104,12 @@ if ($draft && $_SERVER['REQUEST_METHOD'] !== 'POST') {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (post_was_too_large()) {
         $error = 'Your attachments are too large to send together. Attach fewer or smaller files and try again.';
+        $errorField = 'attachments';
     } else {
         csrf_check();
         $form = read_request_chain($catalog, $_POST) + [
             'subject'       => clean_line((string) ($_POST['subject'] ?? '')),
-            'department_id' => (int) ($_POST['department_id'] ?? 0),
+            'department_id' => $myDept ?: (int) ($_POST['department_id'] ?? 0),
             'priority'      => (string) ($_POST['priority'] ?? ''),
             'description'   => clean_text((string) ($_POST['description'] ?? '')),
         ];
@@ -136,11 +143,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$refreshOnly) {
             $files = uploaded_files('attachments');
             [$leaf, $error] = resolve_request($form, $catalog);
-            $error = (string) ($error ?? new_ticket_problem($form, (int) ($leaf['requires_approval'] ?? 0) === 1) ?? '');
+            if ($error !== null) {
+                $errorField = match (true) {
+                    str_starts_with($error, 'Choose the team')       => 'support_group',
+                    str_starts_with($error, 'Choose a request type') => 'request_type',
+                    str_starts_with($error, 'Choose a sub-category') => 'subcategory',
+                    default                                          => 'category',
+                };
+            } else {
+                [$errorField, $error] = new_ticket_check($form, (int) ($leaf['requires_approval'] ?? 0) === 1) ?? ['', ''];
+            }
+            $error = (string) $error;
             $valid = [];
             if ($error === '') {
                 [$valid, $fileError] = validate_uploads($files);
                 $error = (string) $fileError;
+                $errorField = $error !== '' ? 'attachments' : '';
             }
             if ($error === '') {
                 $ref = create_ticket($me, $form, $leaf, $valid);
@@ -190,6 +208,36 @@ $groupTypesJson = json_encode(GROUP_REQUEST_TYPES, JSON_THROW_ON_ERROR);
 $askType = $group !== '' && count(GROUP_REQUEST_TYPES[$group]) > 1;   // teams with one type skip this question
 $categoryLabel = $type === 'incident' ? 'Incident category'
                : (($group !== '' && !$askType) ? 'Request category' : 'Category');
+if ($myDept > 0) {
+    $form['department_id'] = $myDept;
+}
+
+// Field errors (E5): the field gets a red outline and aria-invalid; the message sits right under it.
+$fieldErr = static fn(string $f): string => $errorField === $f
+    ? '<p class="field-error" id="err-' . e($f) . '">' . icon('alert-circle', 15) . '<span>' . e($error) . '</span></p>' : '';
+$invalid = static fn(string $f, string $hint = ''): string => $errorField === $f
+    ? ' aria-invalid="true" aria-describedby="err-' . e($f) . ($hint !== '' ? ' ' . e($hint) : '') . '"'
+    : ($hint !== '' ? ' aria-describedby="' . e($hint) . '"' : '');
+$errClass = static fn(string $f): string => $errorField === $f ? ' has-error' : '';
+
+// Step indicator and "Your request" summary (E8). app.js keeps both up to date as choices change.
+$typeKnown = $type !== '';
+$formSteps = [
+    'team'     => ['Team', $group !== '' ? 'done' : 'current'],
+    'type'     => ['Request type', $typeKnown ? 'done' : ($group !== '' ? 'current' : 'todo')],
+    'category' => ['Category', $leafApproval !== null ? 'done' : ($typeKnown ? 'current' : 'todo')],
+    'details'  => ['Details', $leafApproval !== null ? 'current' : 'todo'],
+];
+$sumCategory = '';
+if ($category) {
+    $sumCategory = $category['name'];
+    foreach ($category['children'] as $child) {
+        if ($child['id'] === $form['subcategory']) {
+            $sumCategory .= ' › ' . $child['name'];
+        }
+    }
+}
+$notYet = '<span class="muted">Not chosen yet</span>';
 
 $page_title = 'Create New Ticket';
 $nav = 'new';
@@ -204,7 +252,8 @@ require __DIR__ . '/../includes/header.php';
 </div>
 
 <?php if ($error): ?>
-  <div class="notice notice-error" role="alert"><?= e($error) ?></div>
+  <div class="notice notice-error" role="alert"><strong>Please check your ticket.</strong> <?= e($error) ?>
+    <?php if ($errorField !== ''): ?><a href="#err-<?= e($errorField) ?>" data-jump-error>Show me</a><?php endif; ?></div>
 <?php endif; ?>
 <?php if ($draft): ?>
   <div class="notice notice-info draft-note" role="status">
@@ -214,6 +263,7 @@ require __DIR__ . '/../includes/header.php';
   </div>
 <?php endif; ?>
 
+<div class="new-layout">
 <form method="post" action="<?= e(url('tickets/new.php')) ?>" enctype="multipart/form-data" class="panel form-narrow request-form"
       data-busy-form data-request-form data-catalog="<?= e($catalogJson) ?>" data-group-types="<?= e($groupTypesJson) ?>"
       data-priority-matrix="<?= e($matrixJson) ?>"
@@ -221,18 +271,28 @@ require __DIR__ . '/../includes/header.php';
   <?= csrf_field() ?>
   <?php if ($draftId > 0): ?><input type="hidden" name="draft_id" value="<?= (int) $draftId ?>"><?php endif; ?>
 
-  <fieldset class="choice-grid" data-step="group">
+  <ol class="form-steps" data-form-steps aria-label="Steps">
+    <?php $n = 0; foreach ($formSteps as $sKey => [$sLabel, $sState]): $n++; ?>
+      <li class="fstep is-<?= e($sState) ?>" data-fstep="<?= e($sKey) ?>"<?= $sState === 'current' ? ' aria-current="step"' : '' ?>>
+        <span class="fstep-num" aria-hidden="true"><?= $sState === 'done' ? icon('check', 13) : $n ?></span>
+        <span class="fstep-label"><?= e($sLabel) ?></span></li>
+    <?php endforeach; ?>
+  </ol>
+
+  <fieldset class="choice-grid<?= $errClass('support_group') ?>" data-step="group"<?= $invalid('support_group') ?>>
     <legend>Which team can help?</legend>
+    <?= $fieldErr('support_group') ?>
     <?php foreach (SUPPORT_GROUPS as $g => $label): ?>
-      <label class="role-option">
+      <label class="role-option team-option team-option-<?= e(strtolower($g)) ?>">
         <input type="radio" name="support_group" value="<?= e($g) ?>" <?= $group === $g ? 'checked' : '' ?> required>
         <span><strong><?= e($label) ?></strong><small><?= e(SUPPORT_GROUP_HELP[$g]) ?></small></span>
       </label>
     <?php endforeach; ?>
   </fieldset>
 
-  <fieldset class="choice-grid" data-step="type" <?= $askType ? '' : 'hidden' ?>>
+  <fieldset class="choice-grid<?= $errClass('request_type') ?>" data-step="type" <?= $askType ? '' : 'hidden' ?><?= $invalid('request_type') ?>>
     <legend>Request type</legend>
+    <?= $fieldErr('request_type') ?>
     <?php foreach (REQUEST_TYPES as $t => $typeLabel): ?>
       <label class="role-option" data-type-option="<?= e($t) ?>" <?= $askType && in_array($t, GROUP_REQUEST_TYPES[$group], true) ? '' : 'hidden' ?>>
         <input type="radio" name="request_type" value="<?= e($t) ?>" <?= $askType && $type === $t ? 'checked' : '' ?>>
@@ -243,18 +303,19 @@ require __DIR__ . '/../includes/header.php';
 
   <div data-step="category" <?= $categories ? '' : 'hidden' ?>>
     <label for="category"><span data-category-label><?= e($categoryLabel) ?></span></label>
-    <select id="category" name="category" aria-describedby="category-hint">
+    <select id="category" name="category"<?= $invalid('category', 'category-hint') ?>>
       <option value="0">Choose a category…</option>
       <?php foreach ($categories as $c): ?>
         <option value="<?= (int) $c['id'] ?>" <?= $c['id'] === $form['category'] ? 'selected' : '' ?>><?= e($c['name']) ?></option>
       <?php endforeach; ?>
     </select>
+    <?= $fieldErr('category') ?>
     <p class="hint" id="category-hint" data-category-hint <?= ($category['description'] ?? '') === '' ? 'hidden' : '' ?>><?= e($category['description'] ?? '') ?></p>
   </div>
 
   <div data-step="subcategory" <?= ($category && $category['children']) ? '' : 'hidden' ?>>
     <label for="subcategory">Sub-category</label>
-    <select id="subcategory" name="subcategory">
+    <select id="subcategory" name="subcategory"<?= $invalid('subcategory') ?>>
       <option value="0">Choose a sub-category…</option>
       <?php if ($category): ?>
         <?php foreach ([false => 'No approval needed', true => 'IT Manager/Admin approval required'] as $needs => $heading):
@@ -268,6 +329,7 @@ require __DIR__ . '/../includes/header.php';
         <?php endforeach; ?>
       <?php endif; ?>
     </select>
+    <?= $fieldErr('subcategory') ?>
   </div>
 
   <p class="form-actions" data-nojs>
@@ -286,28 +348,34 @@ require __DIR__ . '/../includes/header.php';
   <div data-step="details" <?= $leafApproval === null ? 'hidden' : '' ?>>
     <label for="subject">Subject</label>
     <input id="subject" name="subject" type="text" maxlength="<?= SUBJECT_MAX ?>" required
-           value="<?= e($form['subject']) ?>" placeholder="e.g. Printer on 2nd floor is jammed" aria-describedby="subject-hint">
+           value="<?= e($form['subject']) ?>" placeholder="e.g. Printer on 2nd floor is jammed"<?= $invalid('subject', 'subject-hint') ?>>
+    <?= $fieldErr('subject') ?>
     <p class="hint" id="subject-hint">One line that sums up the problem or request.</p>
 
+    <?php if ($myDept === 0): /* accounts without a department (some staff) may still choose one */ ?>
     <label for="department_id">Your department <span class="muted">(optional)</span></label>
-    <select id="department_id" name="department_id">
+    <select id="department_id" name="department_id"<?= $invalid('department_id') ?>>
       <option value="0">Not specified</option>
       <?php foreach ($departments as $d): ?>
         <option value="<?= (int) $d['id'] ?>" <?= (int) $d['id'] === $form['department_id'] ? 'selected' : '' ?>><?= e($d['name']) ?></option>
       <?php endforeach; ?>
     </select>
+    <?= $fieldErr('department_id') ?>
+    <?php endif; ?>
 
     <?php if ($p4): /* Phase 4: two plain questions; the priority follows from the IT Manager/Admin's matrix */ ?>
       <label for="location">Location <span class="muted">(optional)</span></label>
       <input id="location" name="location" type="text" maxlength="<?= LOCATION_MAX ?>" value="<?= e($form['location']) ?>"
-             placeholder="e.g. Head office, 3rd floor" aria-describedby="location-hint"<?= $locations ? ' list="location-list"' : '' ?>>
+             placeholder="e.g. Head office, 3rd floor"<?= $invalid('location', 'location-hint') ?><?= $locations ? ' list="location-list"' : '' ?>>
+      <?= $fieldErr('location') ?>
       <?php if ($locations): ?>
         <datalist id="location-list"><?php foreach ($locations as $loc): ?><option value="<?= e($loc) ?>"><?php endforeach; ?></datalist>
       <?php endif; ?>
       <p class="hint" id="location-hint">Where the problem is, so the team knows where to go.</p>
 
-      <fieldset class="choice-grid choice-grid-3">
+      <fieldset class="choice-grid choice-grid-3<?= $errClass('impact') ?>"<?= $invalid('impact') ?>>
         <legend>How many people are affected?</legend>
+        <?= $fieldErr('impact') ?>
         <?php foreach (IMPACT_CHOICES as $lv => [$title, $help]): ?>
           <label class="role-option">
             <input type="radio" name="impact" value="<?= e($lv) ?>" <?= $form['impact'] === $lv ? 'checked' : '' ?> required>
@@ -316,8 +384,9 @@ require __DIR__ . '/../includes/header.php';
         <?php endforeach; ?>
       </fieldset>
 
-      <fieldset class="choice-grid choice-grid-3">
+      <fieldset class="choice-grid choice-grid-3<?= $errClass('urgency') ?>"<?= $invalid('urgency') ?>>
         <legend>How much does it stop your work?</legend>
+        <?= $fieldErr('urgency') ?>
         <?php foreach (URGENCY_CHOICES as $lv => [$title, $help]): ?>
           <label class="role-option">
             <input type="radio" name="urgency" value="<?= e($lv) ?>" <?= $form['urgency'] === $lv ? 'checked' : '' ?> required>
@@ -330,8 +399,9 @@ require __DIR__ . '/../includes/header.php';
         <span class="hint">Worked out from your two answers. The team can change it if needed.</span>
       </p>
     <?php else: ?>
-    <fieldset class="choice-grid">
+    <fieldset class="choice-grid<?= $errClass('priority') ?>"<?= $invalid('priority') ?>>
       <legend>How urgent is it?</legend>
+      <?= $fieldErr('priority') ?>
       <?php foreach (TICKET_PRIORITIES as $p): ?>
         <label class="role-option">
           <input type="radio" name="priority" value="<?= e($p) ?>" <?= $form['priority'] === $p ? 'checked' : '' ?> required>
@@ -343,7 +413,8 @@ require __DIR__ . '/../includes/header.php';
 
     <label for="description">Description</label>
     <textarea id="description" name="description" rows="8" maxlength="<?= TEXT_MAX ?>" required
-              aria-describedby="description-hint"><?= e($form['description']) ?></textarea>
+              <?= $invalid('description', 'description-hint') ?>><?= e($form['description']) ?></textarea>
+    <?= $fieldErr('description') ?>
     <p class="hint" id="description-hint">What happened or what you need, when, what you already tried, and any error message.<?php if (!$p4): ?>
       For requests that need approval, say why you need it.<?php endif; ?></p>
 
@@ -351,15 +422,17 @@ require __DIR__ . '/../includes/header.php';
       <div data-justification <?= $leafApproval ? '' : 'hidden' ?>>
         <label for="justification">Business justification</label>
         <textarea id="justification" name="justification" rows="3" maxlength="<?= JUSTIFICATION_MAX ?>"
-                  aria-describedby="justification-hint"<?= $leafApproval ? ' required' : '' ?>><?= e($form['justification']) ?></textarea>
+                  <?= $invalid('justification', 'justification-hint') ?><?= $leafApproval ? ' required' : '' ?>><?= e($form['justification']) ?></textarea>
+        <?= $fieldErr('justification') ?>
         <p class="hint" id="justification-hint">Why you need this, for the IT Manager/Admin who approves it.</p>
       </div>
     <?php endif; ?>
 
     <?= file_field() ?>
+    <?= $fieldErr('attachments') ?>
 
     <p class="form-actions">
-      <button type="submit" class="btn" data-busy-label="Sending…">Send ticket</button>
+      <button type="submit" class="btn btn-send" data-busy-label="Sending…"><?= icon('arrow-right', 16) ?><span>Send ticket</span></button>
       <?php if ($draftsOn): ?>
         <button type="submit" name="save_draft" value="1" class="btn btn-quiet" formnovalidate><?= icon('file-pen', 15) ?> Save as draft</button>
       <?php endif; ?>
@@ -373,4 +446,19 @@ require __DIR__ . '/../includes/header.php';
     </p>
   <?php endif; ?>
 </form>
+
+<aside class="panel request-summary" aria-labelledby="sum-h" data-request-summary>
+  <h2 id="sum-h" class="no-top">Your request</h2>
+  <dl class="meta">
+    <dt>Team</dt><dd data-sum="team"><?= $group !== '' ? e(SUPPORT_GROUPS[$group]) : $notYet ?></dd>
+    <dt>Request type</dt><dd data-sum="type"><?= $type !== '' ? e(REQUEST_TYPES[$type]) : $notYet ?></dd>
+    <dt>Category</dt><dd data-sum="category"><?= $sumCategory !== '' ? e($sumCategory) : $notYet ?></dd>
+    <dt>Approval</dt><dd data-sum="approval"><?= $leafApproval === null ? $notYet
+        : ($leafApproval ? '<span class="badge badge-warn">Needed first</span>' : '<span class="badge badge-ok">Not needed</span>') ?></dd>
+    <dt>Priority</dt><dd data-sum="priority"><?= ($p4 ? ($form['impact'] && $form['urgency']) : true) && $leafApproval !== null
+        ? priority_badge($form['priority']) : $notYet ?></dd>
+  </dl>
+  <p class="hint">Fills in as you answer. Nothing is sent until you press <strong>Send ticket</strong>.</p>
+</aside>
+</div>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

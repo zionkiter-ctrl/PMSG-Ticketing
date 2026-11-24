@@ -23,7 +23,7 @@ $approvals = is_approver($me) ? approval_counts($me) : null;
 // Staff views: the same card style with their own counts and quick access.
 $isEmployee = !$staff && $approvals === null;
 $emp     = $isEmployee ? employee_dashboard_counts($me) : [];
-$recent  = $isEmployee ? recent_own_tickets($me, 5) : [];
+$recent  = $isEmployee ? recent_own_tickets($me, 7) : [];
 // "Needs your attention" (always shown, with "You're all caught up" when empty). Rows: [subject, reference, what to do].
 $attentionRows = [];
 if ($isEmployee) {

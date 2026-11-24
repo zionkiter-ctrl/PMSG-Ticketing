@@ -1,5 +1,28 @@
 # Changelog
 
+## UI/UX polish and employee interface pass (2026-11-24)
+
+No database changes. All UI-REVIEW.md items are done (see the file).
+
+### Changed (polish pass)
+- One fixed status colour scheme for everyone (Open is cyan); "Raised by you", badges under the ticket title and one
+  next-step button per state (Reply to …, Confirm the fix, Review this request, Pick up this ticket).
+- Ticket page: Details folded on phones with the conversation first; Details hides rows that say nothing new.
+- Create New Ticket: errors under the field (red outline, jump to it), department taken from the account, even
+  spacing, step indicator and a live "Your request" summary.
+- My Tickets: friendlier empty states, Draft tag, tab row fades at the edge on phones.
+- Queue filters apply on change and fold on phones; "Unassigned" instead of "Nobody"; text of 12.5-13 px minimum;
+  softer dark "Needs your attention"; email addresses wrap only at @ or a dot.
+- `new_ticket_check()` returns the field with the message (same rules; `new_ticket_problem()` unchanged for callers).
+
+### Changed (employee interface pass)
+- Shared controls: hover/focus on inputs, styled dropdowns, button hover/press/focus, choice cards with hover and a
+  clear chosen state, team colour stripe on the team choices, priority badges with a dot, search boxes with an icon.
+- Ticket conversation as a chat: your messages on the right, attachments as file chips, Send button with an icon.
+- Notifications: unread clearly marked (bar, bold), read muted. Dashboard shows 7 recent tickets.
+- FAQs became a help centre: search as you type, topic links and topic cards, 5 new answers.
+- Sidebar: current-page marker and smooth hover.
+
 ## Paste and drag-and-drop attachments, warning before leaving unsent text (2026-11-24)
 
 No database changes.

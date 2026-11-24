@@ -89,17 +89,18 @@ require __DIR__ . '/../includes/header.php';
   <form method="get" action="<?= e(url('tickets/mine.php')) ?>" class="search-form" role="search">
     <input type="hidden" name="show" value="<?= e($show) ?>">
     <label for="q" class="visually-hidden">Search my tickets</label>
-    <input id="q" type="search" name="q" class="search" value="<?= e($q) ?>" placeholder="Search subject or reference">
+    <span class="search-field"><?= icon('search', 16) ?><input id="q" type="search" name="q" class="search" value="<?= e($q) ?>" placeholder="Subject or PMSG number"></span>
     <button type="submit" class="btn btn-quiet">Search</button>
   </form>
 </div>
 
 <?php if ($show === 'drafts'): ?>
   <?php if (!$drafts): ?>
-    <div class="empty panel">
-      <p><?= $q !== '' ? 'No drafts match your search.' : 'No saved drafts.' ?></p>
-      <p class="muted small">On the new ticket form, "Save as draft" keeps what you typed so you can finish later.</p>
-      <p><a href="<?= e(url('tickets/new.php')) ?>">Create New Ticket →</a></p>
+    <div class="empty panel empty-state">
+      <span class="empty-icon"><?= icon('file-pen', 26) ?></span>
+      <h2><?= $q !== '' ? 'No drafts match your search' : 'No saved drafts' ?></h2>
+      <p>On the new ticket form, "Save as draft" keeps what you typed so you can finish later.</p>
+      <p class="empty-actions"><a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 15) ?> Create New Ticket</a></p>
     </div>
   <?php else: ?>
     <div class="table-wrap">
@@ -112,7 +113,7 @@ require __DIR__ . '/../includes/header.php';
           <tr>
             <td data-label="Draft" class="cell-main">
               <a class="ticket-link" href="<?= e(url_with('tickets/new.php', ['draft' => (int) $d['id']])) ?>"><?= e($dSubject) ?></a>
-              <span class="ref small muted">Not sent<?= $d['request_type'] ? ' · ' . e(request_type_label($d['request_type'])) : '' ?></span>
+              <span class="row-meta"><span class="badge badge-off">Draft</span><span>Not sent yet<?= $d['request_type'] ? ' · ' . e(request_type_label($d['request_type'])) : '' ?></span></span>
             </td>
             <td data-label="Team"><?= $d['support_group'] ? team_badge($d['support_group']) : '<span class="muted small">Not chosen</span>' ?></td>
             <td data-label="Last saved" class="small cell-time"><?= time_tag($d['updated_at']) ?></td>
@@ -133,14 +134,22 @@ require __DIR__ . '/../includes/header.php';
     <p class="muted small list-foot"><?= count($drafts) ?> draft<?= count($drafts) === 1 ? '' : 's' ?> · drafts are only visible to you</p>
   <?php endif; ?>
 <?php elseif (!$rows): ?>
-  <div class="empty panel">
-    <?php if ($q !== '' || $show !== 'all'): ?>
-      <p>No tickets match this view.</p>
-      <p><a href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>">Show all my tickets</a> ·
-         <a href="<?= e(url('tickets/new.php')) ?>">Report a problem →</a></p>
+  <div class="empty panel empty-state">
+    <span class="empty-icon"><?= icon($q !== '' ? 'search' : 'ticket', 26) ?></span>
+    <?php if ($q !== ''): ?>
+      <h2>No tickets match “<?= e($q) ?>”</h2>
+      <p>Check the spelling, search by the PMSG number, or look in all your tickets.</p>
+      <p class="empty-actions"><a class="btn btn-quiet" href="<?= e(url_with('tickets/mine.php', ['show' => $show])) ?>"><?= icon('x', 15) ?> Clear search</a>
+        <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 15) ?> Create New Ticket</a></p>
+    <?php elseif ($show !== 'all'): ?>
+      <h2>Nothing here</h2>
+      <p>None of your tickets are in “<?= e($mineTabs[$show]) ?>” right now.</p>
+      <p class="empty-actions"><a class="btn btn-quiet" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>">Show all my tickets</a>
+        <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 15) ?> Create New Ticket</a></p>
     <?php else: ?>
-      <p>No tickets yet.</p>
-      <p><a class="btn" href="<?= e(url('tickets/new.php')) ?>">Report a problem →</a></p>
+      <h2>No tickets yet</h2>
+      <p>When something is broken or you need a service, create a ticket and follow it here.</p>
+      <p class="empty-actions"><a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 15) ?> Create New Ticket</a></p>
     <?php endif; ?>
   </div>
 <?php else: ?>

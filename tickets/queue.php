@@ -104,7 +104,12 @@ require __DIR__ . '/../includes/header.php';
 
 <?= filter_tabs('tickets/queue.php', 'view', $view, QUEUE_VIEWS, $keep, $tabCounts) ?>
 
-<form method="get" action="<?= e(url('tickets/queue.php')) ?>" class="filters panel" role="search" aria-label="Filter tickets">
+<?php $activeFilters = (int) ($team !== '') + (int) ($status !== 'active') + (int) ($priority !== '') + (int) ($categoryId > 0) + (int) ($q !== ''); ?>
+<?php /* UI-REVIEW item 3: filters apply as soon as they change (app.js); Apply stays for no JavaScript.
+         On phones they fold behind "Filters (n)" (app.js closes the box there). */ ?>
+<details class="filters-fold" open data-fold-mobile>
+<summary class="filters-summary"><?= icon('layers', 16) ?> Filters<?= $activeFilters ? ' <span class="count">' . $activeFilters . '</span>' : '' ?></summary>
+<form method="get" action="<?= e(url('tickets/queue.php')) ?>" class="filters panel" role="search" aria-label="Filter tickets" data-autofilter>
   <input type="hidden" name="view" value="<?= e($view) ?>">
   <?php if ($myGroup === null): ?>
   <div>
@@ -161,12 +166,13 @@ require __DIR__ . '/../includes/header.php';
     <input id="f-q" type="search" name="q" value="<?= e($q) ?>" placeholder="Subject, reference or requester">
   </div>
   <div class="filters-actions">
-    <button type="submit" class="btn">Apply</button>
+    <button type="submit" class="btn" data-autofilter-apply>Apply</button>
     <?php if ($filtered): ?>
-      <a class="btn btn-quiet" href="<?= e(url_with('tickets/queue.php', ['view' => $view])) ?>">Clear</a>
+      <a class="btn btn-quiet" href="<?= e(url_with('tickets/queue.php', ['view' => $view])) ?>">Clear filters</a>
     <?php endif; ?>
   </div>
 </form>
+</details>
 
 <?php if (!$rows): ?>
   <div class="empty panel">
@@ -202,7 +208,7 @@ require __DIR__ . '/../includes/header.php';
           <td data-label="Priority"><?= priority_badge($t['priority']) ?></td>
           <td data-label="Assigned to" class="small cell-inline">
             <?= $t['assignee_name'] ? e($t['assignee_name']) . ((int) $t['assignee_id'] === (int) $me['id'] ? ' <span class="muted">(you)</span>' : '')
-                                    : '<span class="muted">Nobody</span>' ?></td>
+                                    : '<span class="unassigned">Unassigned</span>' ?></td>
           <td data-label="Resolve by" class="small cell-inline"><?= due_tag($t) ?></td>
           <td data-label="Last update" class="small cell-time"><?= time_tag($t['updated_at']) ?></td>
         </tr>

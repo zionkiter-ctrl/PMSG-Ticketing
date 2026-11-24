@@ -468,38 +468,45 @@ function clean_line(string $text): string
 
 // Returns an error message for the new-ticket form, or null if it is valid.
 // $needsApproval: the chosen category needs IT Manager/Admin approval (then a justification is required, Phase 4).
-function new_ticket_problem(array $form, bool $needsApproval = false): ?string
+// [field, message] for the first problem in the new-ticket form, or null. The field name lets the form show the
+// message under that field (UI-REVIEW E5); new_ticket_problem() gives the message only.
+function new_ticket_check(array $form, bool $needsApproval = false): ?array
 {
     $len = mb_strlen($form['subject']);
     if ($len < 5 || $len > SUBJECT_MAX) {
-        return 'Give the ticket a short subject between 5 and ' . SUBJECT_MAX . ' characters, e.g. "Printer on 2nd floor is jammed".';
+        return ['subject', 'Give the ticket a short subject between 5 and ' . SUBJECT_MAX . ' characters, e.g. "Printer on 2nd floor is jammed".'];
     }
     if (phase4_ready()) {
         if (!in_array($form['impact'] ?? '', LEVELS, true)) {
-            return 'Choose how many people are affected.';
+            return ['impact', 'Choose how many people are affected.'];
         }
         if (!in_array($form['urgency'] ?? '', LEVELS, true)) {
-            return 'Choose how much this stops your work.';
+            return ['urgency', 'Choose how much this stops your work.'];
         }
         if (mb_strlen((string) ($form['location'] ?? '')) > LOCATION_MAX) {
-            return 'Keep the location under ' . LOCATION_MAX . ' characters, e.g. "Head office, 3rd floor".';
+            return ['location', 'Keep the location under ' . LOCATION_MAX . ' characters, e.g. "Head office, 3rd floor".'];
         }
         $just = mb_strlen((string) ($form['justification'] ?? ''));
         if ($needsApproval && ($just < 10 || $just > JUSTIFICATION_MAX)) {
-            return 'This request needs approval: explain why you need it (10 to ' . JUSTIFICATION_MAX . ' characters).';
+            return ['justification', 'This request needs approval: explain why you need it (10 to ' . JUSTIFICATION_MAX . ' characters).'];
         }
     }
     if (!in_array($form['priority'], TICKET_PRIORITIES, true)) {
-        return 'Choose how urgent this is.';
+        return ['priority', 'Choose how urgent this is.'];
     }
     if ($form['department_id'] !== 0 && !department_is_active($form['department_id'])) {
-        return 'Choose your department from the list, or leave it blank.';
+        return ['department_id', 'Choose your department from the list, or leave it blank.'];
     }
     $len = mb_strlen($form['description']);
     if ($len < 10 || $len > TEXT_MAX) {
-        return 'Describe the problem in 10 to ' . TEXT_MAX . ' characters: what happened, when, and any error message.';
+        return ['description', 'Describe the problem in 10 to ' . TEXT_MAX . ' characters: what happened, when, and any error message.'];
     }
     return null;
+}
+
+function new_ticket_problem(array $form, bool $needsApproval = false): ?string
+{
+    return new_ticket_check($form, $needsApproval)[1] ?? null;
 }
 
 function comment_problem(string $body): ?string

@@ -234,6 +234,77 @@
     });
   });
 
+  // ---- Help centre: search the answers as you type (without JavaScript every answer is listed) ----
+  var helpSearch = $('[data-help-search]');
+  if (helpSearch) {
+    helpSearch.hidden = false;
+    var helpInput = $('input[type=search]', helpSearch), helpNone = $('[data-help-none]', helpSearch);
+    var faqs = $$('[data-faq]');
+    helpInput.addEventListener('input', function () {
+      var words = helpInput.value.toLowerCase().split(/\s+/).filter(Boolean);
+      var shown = 0;
+      faqs.forEach(function (f) {
+        var text = f.textContent.toLowerCase();
+        var hit = words.every(function (w) { return text.indexOf(w) >= 0; });
+        f.hidden = !hit;
+        f.open = words.length > 0 && hit;      // open the matches so the answer is visible
+        if (hit) shown++;
+      });
+      $$('[data-help-topic]').forEach(function (s) { s.hidden = !$$('[data-faq]', s).some(function (f) { return !f.hidden; }); });
+      helpNone.hidden = shown > 0;
+    });
+  }
+
+  // ---- Queue filters apply as soon as a choice changes (UI-REVIEW item 3). Search still uses Enter. ----
+  $$('form[data-autofilter]').forEach(function (form) {
+    var apply = $('[data-autofilter-apply]', form);
+    if (apply) apply.hidden = true;
+    $$('select', form).forEach(function (sel) {
+      sel.addEventListener('change', function () { form.submit(); });
+    });
+  });
+
+  // ---- Boxes that fold on phones (ticket Details, queue filters): open on wide screens, closed on phones ----
+  if (window.matchMedia && window.matchMedia('(max-width: 820px)').matches) {
+    $$('details[data-fold-mobile]').forEach(function (d) { d.open = false; });
+  }
+
+  // ---- "Reply to ..." and other next-step links: put the cursor in the right box ----
+  $$('[data-focus-target]').forEach(function (a) {
+    a.addEventListener('click', function () {
+      var el = document.getElementById(a.getAttribute('data-focus-target'));
+      if (el) setTimeout(function () { el.focus(); }, 50);
+    });
+  });
+
+  // ---- Tab rows that scroll sideways on phones: fade the edge while there is more (UI-REVIEW E11) ----
+  $$('.tabs').forEach(function (tabs) {
+    var update = function () {
+      var more = tabs.scrollWidth - tabs.clientWidth - tabs.scrollLeft > 4;
+      tabs.classList.toggle('has-more', more);
+    };
+    tabs.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    update();
+    var cur = $('[aria-current="page"]', tabs);
+    if (cur && tabs.scrollWidth > tabs.clientWidth) { tabs.scrollLeft = Math.max(0, cur.offsetLeft - 16); update(); }
+  });
+
+  // ---- Form mistakes: go to the field that needs fixing (message under the field, UI-REVIEW E5) ----
+  var focusError = function () {
+    var bad = $('[aria-invalid="true"]');
+    var target = bad && bad.tagName === 'FIELDSET' ? $('input', bad) : bad;
+    var msg = $('.field-error');
+    if (!target && msg) target = msg.previousElementSibling;
+    if (!target) return;
+    (msg || target).scrollIntoView({ block: 'center' });
+    try { target.focus({ preventScroll: true }); } catch (err) { target.focus(); }
+  };
+  if ($('.field-error')) focusError();
+  $$('[data-jump-error]').forEach(function (a) {
+    a.addEventListener('click', function (ev) { ev.preventDefault(); focusError(); });
+  });
+
   // ---- Attachments: picker + drag-and-drop + paste (Ctrl+V), listed with a remove button (Part C) ----
   // The chosen files live in the normal <input type=file>, so the form posts them exactly as before and the server
   // checks type and size again. Without JavaScript (or an old browser) the plain picker is used.
@@ -462,6 +533,28 @@
       if (changed !== 'subcategory') subSelect.value = '0';
     };
 
+    var summary = $('[data-request-summary]');
+    var currentApproval = null;
+    var setSummary = function (key, text, badgeClass) {
+      var dd = summary ? $('[data-sum="' + key + '"]', summary) : null;
+      if (!dd) return;
+      dd.innerHTML = '';
+      if (!text) {
+        var none = document.createElement('span');
+        none.className = 'muted';
+        none.textContent = 'Not chosen yet';
+        dd.appendChild(none);
+      } else if (badgeClass) {
+        var b = document.createElement('span');
+        b.className = 'badge ' + badgeClass;
+        b.textContent = text;
+        dd.appendChild(b);
+      } else {
+        dd.textContent = text;
+      }
+    };
+    var showPriority = function () {};   // replaced below once the Impact x Urgency preview is set up
+
     var render = function () {
       var g = currentGroup(), t = currentType(), types = typesFor(g);
       step('type').hidden = types.length < 2;
@@ -504,14 +597,44 @@
         just.hidden = approval !== true;
         $('textarea', just).required = approval === true;
       }
+      // Step indicator and "Your request" summary (UI-REVIEW E8)
+      var states = {
+        team: g ? 'done' : 'current',
+        type: t ? 'done' : (g ? 'current' : 'todo'),
+        category: approval !== null ? 'done' : (t ? 'current' : 'todo'),
+        details: approval !== null ? 'current' : 'todo'
+      };
+      $$('[data-fstep]', requestForm).forEach(function (li, i) {
+        var st = states[li.getAttribute('data-fstep')];
+        li.className = 'fstep is-' + st;
+        if (st === 'current') li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+        var num = $('.fstep-num', li);
+        if (num) num.textContent = st === 'done' ? '\u2713' : String(i + 1);
+      });
+      var teamOpt = g ? $('input[name="support_group"][value="' + g + '"]', requestForm) : null;
+      var typeOpt = t ? $('[data-type-option="' + t + '"] strong', requestForm) : null;
+      var catText = cat ? cat.name : '';
+      if (cat && cat.children.length) {
+        var sub = subSelect.options[subSelect.selectedIndex];
+        catText += subSelect.value !== '0' && sub ? ' \u203a ' + sub.text : '';
+      }
+      setSummary('team', teamOpt ? $('strong', teamOpt.parentNode).textContent : '');
+      setSummary('type', typeOpt ? typeOpt.textContent : '');
+      setSummary('category', approval !== null || cat ? catText : '');
+      setSummary('approval', approval === null ? '' : (approval ? 'Needed first' : 'Not needed'), approval ? 'badge-warn' : 'badge-ok');
+      currentApproval = approval;
+      showPriority();
     };
 
     // Phase 4: show the priority that follows from Impact x Urgency (the server works it out again).
     var matrix = {};
     try { matrix = JSON.parse(requestForm.getAttribute('data-priority-matrix') || '{}'); } catch (err) { matrix = {}; }
     var preview = $('[data-priority-preview]', requestForm);
-    var showPriority = function () {
-      var p = (matrix[checked('impact')] || {})[checked('urgency')];
+    var badgeFor = { critical: 'badge-error', high: 'badge-warn', low: 'badge-off' };
+    showPriority = function () {
+      // Phase 4: from Impact x Urgency; before it: the chosen priority.
+      var p = preview ? (matrix[checked('impact')] || {})[checked('urgency')] : checked('priority');
+      setSummary('priority', p && currentApproval !== null ? p.charAt(0).toUpperCase() + p.slice(1) : '', badgeFor[p] || 'badge-info');
       if (!preview) return;
       preview.hidden = !p;
       if (p) {
@@ -523,8 +646,8 @@
         slot.appendChild(badge);
       }
     };
-    $$('input[name="impact"], input[name="urgency"]', requestForm).forEach(function (r) {
-      r.addEventListener('change', showPriority);
+    $$('input[name="impact"], input[name="urgency"], input[name="priority"]', requestForm).forEach(function (r) {
+      r.addEventListener('change', function () { showPriority(); });
     });
 
     $$('[data-nojs]', requestForm).forEach(function (el) { el.hidden = true; });

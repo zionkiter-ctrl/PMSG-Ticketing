@@ -5,33 +5,53 @@ require __DIR__ . '/includes/bootstrap.php';
 $me = require_login();
 require_once __DIR__ . '/includes/ticket_ui.php';
 
-// [question => answer]. Plain text; shown with e().
-$faqs = [
-    'Which team should I choose?' =>
-        'Pick the team that does the work: ITG for computers, systems and access; CCG for unit rates, vendors and '
-        . 'contract documents; TSG for drawings, technical reviews and site support; IMS for document control, '
-        . 'audits, safety and environment. If you are not sure, choose the closest one and explain in the description.',
-    'How urgent should I make my ticket?' =>
-        'Critical: the whole office or a key system is down. High: you cannot do your work. Medium: something is '
-        . 'broken or slow, but you can still work. Low: a request or a question.',
-    'Why is my request waiting for approval?' =>
-        'Some requests (for example new access or equipment) need the IT Manager/Admin to approve them first. '
-        . 'Once approved, the request goes to the support team. If it is not approved, you see the reason on the ticket.',
-    'The team asked me a question. What do I do?' =>
-        'Open the ticket from "Needs your attention" on your dashboard and write your answer in the reply box. '
-        . 'The team carries on as soon as you reply.',
-    'My ticket is "Resolved" but the problem is still there.' =>
-        'Open the ticket and choose "Still a problem?", then write a short note about what is still wrong. '
-        . 'It goes back to the team. If it is fixed, choose "Yes, it\'s fixed" to close the ticket.',
-    'How do I know when something changes on my ticket?' =>
-        'The bell at the top shows a red number for new notifications, and you also get an email. '
-        . 'Click a notification to open the ticket; opening a ticket marks its notifications as read.',
-    'Can I save a ticket and finish it later?' =>
-        'Yes. On the new ticket form, choose "Save as draft". Your drafts are under My Tickets → Drafts. '
-        . 'Attachments are added when you send the ticket.',
-    'Who can see my tickets?' =>
-        'You, the support team the ticket is for, and the IT Manager/Admin. Notes that the team marks as internal '
-        . 'are only visible to support staff.',
+// Help centre (the employee "Knowledge Base" until Phase 7): [topic key => [title, icon, [question => answer]]].
+// Plain text; shown with e(). app.js filters the questions as you type in the search box.
+$topics = [
+    'raising' => ['Raising a ticket', 'file-plus', [
+        'Which team should I choose?' =>
+            'Pick the team that does the work: ITG for computers, systems and access; CCG for unit rates, vendors and '
+            . 'contract documents; TSG for drawings, technical reviews and site support; IMS for document control, '
+            . 'audits, safety and environment. If you are not sure, choose the closest one and explain in the description.',
+        'How is the priority decided?' =>
+            phase4_ready()
+            ? 'You answer two questions: how many people are affected, and how much it stops your work. The priority '
+              . 'follows from those answers (you see it on the form before you send). The team can change it if needed.'
+            : 'Critical: the whole office or a key system is down. High: you cannot do your work. Medium: something is '
+              . 'broken or slow, but you can still work. Low: a request or a question.',
+        'How do I add a screenshot or a file?' =>
+            'Take a screenshot (Windows + Shift + S), click in the form and press Ctrl + V. You can also drag files onto '
+            . 'the attachment box or use "Choose Files". Up to 5 files, 10 MB each.',
+        'Can I save a ticket and finish it later?' =>
+            'Yes. On the new ticket form, choose "Save as draft". Your drafts are under My Tickets → Drafts. '
+            . 'Attachments are added when you send the ticket.',
+    ]],
+    'following' => ['Following your ticket', 'activity', [
+        'Why is my request waiting for approval?' =>
+            'Some requests (for example new access or equipment) need the IT Manager/Admin to approve them first. '
+            . 'Once approved, the request goes to the support team. If it is not approved, you see the reason on the ticket.',
+        'What do the steps at the top of a ticket mean?' =>
+            'Submitted → Approval (only when needed) → Assigned → In progress → Fixed. The step you are on is highlighted; '
+            . 'amber means the team is waiting for you.',
+        'The team asked me a question. What do I do?' =>
+            'Open the ticket from "Needs your attention" on your dashboard and write your answer in the reply box. '
+            . 'The team carries on as soon as you reply.',
+        'My ticket is "Resolved" but the problem is still there.' =>
+            'Open the ticket and choose "Still a problem?", then write a short note about what is still wrong. '
+            . 'It goes back to the team. If it is fixed, choose "Yes, it\'s fixed" to close the ticket.',
+        'How do I know when something changes on my ticket?' =>
+            'The bell at the top shows a red number for new notifications, and you also get an email. '
+            . 'Tickets with news are bold in My Tickets. Opening a ticket marks its notifications as read.',
+    ]],
+    'account' => ['Your account and privacy', 'user', [
+        'Who can see my tickets?' =>
+            'You, the support team the ticket is for, and the IT Manager/Admin. Notes that the team marks as internal '
+            . 'are only visible to support staff.',
+        'How do I change my password?' =>
+            'Open My Profile (or the menu under your name) and choose "Change password". Other devices are signed out.',
+        'My name or department is wrong.' =>
+            'Your account is managed by the IT Manager/Admin. Ask them to correct it; you can see your details on My Profile.',
+    ]],
 ];
 // What each status means for the person who raised the ticket.
 $statuses = [
@@ -60,24 +80,42 @@ require __DIR__ . '/includes/header.php';
 <?= back_button('dashboard.php') ?>
 <div class="page-head">
   <div>
+    <p class="eyebrow">Help centre</p>
     <h1>FAQs</h1>
-    <p class="sub">Answers to common questions about raising and following tickets.</p>
+    <p class="sub">Answers to common questions about raising and following tickets. Search, or browse by topic.</p>
   </div>
   <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a>
 </div>
 
+<?php /* Search box: app.js filters the answers as you type (without JavaScript every answer is simply listed). */ ?>
+<div class="help-search panel" data-help-search hidden>
+  <label for="help-q" class="visually-hidden">Search the help centre</label>
+  <span class="search-field search-field-lg"><?= icon('search', 18) ?>
+    <input id="help-q" type="search" placeholder="Search for an answer, e.g. screenshot, approval, password" autocomplete="off"></span>
+  <nav class="help-topics" aria-label="Topics">
+    <?php foreach ($topics as $tKey => [$tTitle, $tIcon]): ?>
+      <a href="#topic-<?= e($tKey) ?>"><?= icon($tIcon, 15) ?> <?= e($tTitle) ?></a>
+    <?php endforeach; ?>
+  </nav>
+  <p class="help-none" data-help-none hidden>No answers match. <a href="<?= e(url('tickets/new.php')) ?>">Ask the team with a ticket →</a></p>
+</div>
+
 <div class="help-layout">
-  <section class="panel" aria-labelledby="faq-title">
-    <h2 id="faq-title" class="help-h2">Frequently asked questions</h2>
-    <div class="faq-list">
-      <?php foreach ($faqs as $q => $a): ?>
-        <details class="faq">
-          <summary><?= e($q) ?><?= icon('chevron-down', 16) ?></summary>
-          <p><?= e($a) ?></p>
-        </details>
-      <?php endforeach; ?>
-    </div>
-  </section>
+  <div class="help-main">
+    <?php foreach ($topics as $tKey => [$tTitle, $tIcon, $faqs]): ?>
+      <section class="panel help-topic" id="topic-<?= e($tKey) ?>" aria-labelledby="t-<?= e($tKey) ?>" data-help-topic>
+        <h2 id="t-<?= e($tKey) ?>" class="help-h2"><span class="help-topic-icon"><?= icon($tIcon, 18) ?></span><?= e($tTitle) ?></h2>
+        <div class="faq-list">
+          <?php foreach ($faqs as $q => $a): ?>
+            <details class="faq" data-faq>
+              <summary><?= e($q) ?><?= icon('chevron-down', 16) ?></summary>
+              <p><?= e($a) ?></p>
+            </details>
+          <?php endforeach; ?>
+        </div>
+      </section>
+    <?php endforeach; ?>
+  </div>
 
   <div class="help-side">
     <section class="panel" aria-labelledby="teams-title">
