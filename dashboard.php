@@ -54,13 +54,19 @@ $main_class = 'page dash-page';   // the dashboard grids follow the page width (
 $staffTeam = $staff ? user_group($me) : null;   // agents of one team: 'ITG' ...; null = every team
 require __DIR__ . '/includes/header.php';
 ?>
-<div class="page-head dash-head">
+<?php /* Greeting banner in the portal's own colour, with a live clock (app.js keeps it current). */ ?>
+<div class="page-head dash-head dash-hero">
   <div>
-    <p class="page-eyebrow"><time datetime="<?= e(date('Y-m-d')) ?>"><?= e(date('l, F j')) ?></time></p>
+    <p class="page-eyebrow"><time datetime="<?= e(date('Y-m-d')) ?>"><?= e(date('l, F j')) ?></time>
+      <span class="hero-dot" aria-hidden="true">·</span>
+      <time class="hero-clock" data-clock datetime="<?= e(date('H:i')) ?>"><?= icon('clock', 14) ?><span><?= e(date('g:i A')) ?></span></time></p>
     <h1><?= e($greeting) ?>, <?= e($firstName) ?></h1>
     <p class="sub"><?= e($intro[$me['role']] ?? '') ?></p>
   </div>
-  <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a>
+  <div class="hero-actions">
+    <a class="btn btn-hero" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>"><?= icon('ticket-check', 16) ?> My requests</a>
+    <a class="btn btn-hero" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a>
+  </div>
 </div>
 
 <?php
@@ -140,7 +146,7 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
         'IMS' => ['Integrated Management', 'Documents, audits, safety'],
     ];
 ?>
-<nav class="quick-grid" aria-label="Quick access">
+<nav class="quick-grid quick-grid-4" aria-label="Start a request">
   <?php foreach ($quickTeams as $qTeam => [$qTitle, $qText]): ?>
     <a class="quick-card quick-<?= e(strtolower($qTeam)) ?>" href="<?= e(url_with('tickets/new.php', ['team' => $qTeam])) ?>">
       <span class="quick-icon"><?= icon('ticket', 22) ?></span>
@@ -148,16 +154,6 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
       <span class="quick-arrow"><?= icon('arrow-right', 18) ?></span>
     </a>
   <?php endforeach; ?>
-  <a class="quick-card quick-tinted quick-help" href="<?= e(url('help.php')) ?>">
-    <span class="quick-icon"><?= icon('book-open', 22) ?></span>
-    <span class="quick-text"><strong>FAQs</strong><span>Answers to common questions</span></span>
-    <span class="quick-arrow"><?= icon('arrow-right', 18) ?></span>
-  </a>
-  <a class="quick-card quick-tinted quick-mine" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>">
-    <span class="quick-icon"><?= icon('ticket', 22) ?></span>
-    <span class="quick-text"><strong>My requests</strong><span>View statuses and updates</span></span>
-    <span class="quick-arrow"><?= icon('arrow-right', 18) ?></span>
-  </a>
 </nav>
 <?php endif; ?>
 
@@ -190,45 +186,27 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
 </section>
 
 <div class="dash-side">
-  <section class="panel ring-panel" aria-labelledby="ring-title">
-    <div class="panel-head"><h2 id="ring-title">Ticket status overview</h2></div>
-    <?php
-    $ringSlices = [
-        'open'     => ['Open', $emp['open']],
-        'progress' => ['In progress', $emp['in_progress']],
-        'waiting'  => ['Waiting on you', $emp['waiting']],
-        'resolved' => ['Resolved', $emp['resolved']],
-        'rejected' => ['Rejected', $emp['rejected']],
-        'closed'   => ['Closed / cancelled', $emp['closed'] + $emp['cancelled']],
-    ];
-    ?>
-    <div class="ring-body">
-      <?= status_ring($ringSlices) ?>
-      <ul class="ring-legend">
-        <?php foreach ($ringSlices as $rKey => [$rLabel, $rCount]): ?>
-          <li><span class="ring-key ring-key-<?= e($rKey) ?>" aria-hidden="true"></span>
-              <span class="ring-label"><?= e($rLabel) ?></span><span class="ring-count"><?= (int) $rCount ?></span></li>
-        <?php endforeach; ?>
-      </ul>
-    </div>
-  </section>
-  <?php /* Recent notifications (Figma employee dashboard): the latest 4; opening one marks it read. */
-        require_once __DIR__ . '/includes/notification_ui.php';
-        $dashNotes = own_notifications((int) $me['id'], false, 1, 4); ?>
-  <section class="panel notes-dash" aria-labelledby="notes-title">
+  <?php // The questions employees ask most; each opens the FAQs page at its topic.
+  $dashFaqs = [
+      ['How do I add a screenshot or a file?', 'raising'],
+      ['How is the priority decided?', 'raising'],
+      ['Why is my request waiting for approval?', 'following'],
+      ['My ticket is "Resolved" but the problem is still there.', 'following'],
+      ['Who can see my tickets?', 'account'],
+  ]; ?>
+  <section class="panel faq-dash" aria-labelledby="faq-dash-title">
     <div class="panel-head">
-      <h2 id="notes-title">Recent notifications</h2>
-      <a class="panel-link" href="<?= e(url('notifications.php')) ?>">View all<?= icon('chevron-right', 15) ?></a>
+      <h2 id="faq-dash-title">FAQs</h2>
+      <a class="panel-link" href="<?= e(url('help.php')) ?>">View all<?= icon('chevron-right', 15) ?></a>
     </div>
-    <?php if (!$dashNotes): ?>
-      <p class="recent-empty">No notifications yet. Updates on your tickets will appear here.</p>
-    <?php else: ?>
-      <div class="notes-dash-list">
-        <?php foreach ($dashNotes as $dNote): ?><?= notification_item($dNote, true) ?><?php endforeach; ?>
-      </div>
-    <?php endif; ?>
+    <ul class="faq-dash-list">
+      <?php foreach ($dashFaqs as [$fq, $ftopic]): ?>
+        <li><a href="<?= e(url('help.php')) ?>#topic-<?= e($ftopic) ?>"><span class="faq-dash-icon"><?= icon('book-open', 16) ?></span>
+          <span><?= e($fq) ?></span><?= icon('chevron-right', 16) ?></a></li>
+      <?php endforeach; ?>
+    </ul>
+    <a class="btn btn-quiet faq-dash-more" href="<?= e(url('help.php')) ?>"><?= icon('search', 15) ?> Search all answers</a>
   </section>
-
 </div>
 </div>
 <?php endif; ?>
@@ -255,7 +233,6 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
                     url_with('tickets/queue.php', ['view' => 'all'])];
     }
     $quick[] = ['quick-tinted quick-help', 'book-open', 'FAQs', 'Answers to common questions', url('help.php')];
-    $quick[] = ['quick-tinted quick-mine', 'ticket', 'My requests', 'Tickets you raised yourself', url_with('tickets/mine.php', ['show' => 'all'])];
 ?>
 <nav class="quick-grid" aria-label="Quick access">
   <?php foreach ($quick as [$qClass, $qIcon, $qTitle, $qText, $qHref]): ?>

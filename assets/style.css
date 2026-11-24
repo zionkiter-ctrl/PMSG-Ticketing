@@ -24,6 +24,7 @@
   /* Phase 4: Escalated (orange) and Reopened (rose) status badges; rating stars */
   /* Report charts (validated with the dataviz palette checker, light and dark) */
   --rep-a: #2563eb; --rep-b: #16a34a;
+  --hero-from: var(--brand); --hero-to: var(--brand-hover);
   /* Status palette (UI-REVIEW item 1): Open is cyan; New uses --info, In progress --progress */
   --open: #0e7490; --open-bg: #dff5fa;
   --attention-bg: color-mix(in srgb, var(--warn-bg) 60%, var(--surface));
@@ -56,7 +57,7 @@
     --team-tsg: #b9a3f1; --team-tsg-bg: #2a2146;  --team-ims: #f4a25e; --team-ims-bg: #3a2412;
     --focus: #8aa3ff;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .25);
-    --shadow-pop: 0 16px 40px rgba(0, 0, 0, .5); --shadow-hover: 0 8px 20px rgba(0, 0, 0, .35); --on-error: #2a0d0b; --toggle-track: #0b0e14; --toggle-border: #3a4356; --toggle-inset: rgba(0, 0, 0, .5); --toggle-knob: #f4f4f4; --toggle-icon: #ffffff; --chart-open: #60a5fa; --chart-progress: #c084fc; --chart-waiting: #fbbf24; --chart-resolved: #4ade80; --chart-closed: #94a3b8; --chart-rejected: #f87171; --rep-a: #3b82f6; --rep-b: #16a34a; --open: #67e8f9; --open-bg: #123a44; --attention-bg: color-mix(in srgb, var(--warn-bg) 28%, var(--surface)); --escalated: #fdba74; --escalated-bg: #3b2410; --reopened: #f9a8d4; --reopened-bg: #3a1a2c; --star: #fbbf24; --toast-bg: #2b3850; --toast-text: #f1f4f9; --toast-error-bg: #7a2630; --toast-ok-icon: #4ade80; --toast-info-icon: #7dd3fc;
+    --shadow-pop: 0 16px 40px rgba(0, 0, 0, .5); --shadow-hover: 0 8px 20px rgba(0, 0, 0, .35); --on-error: #2a0d0b; --toggle-track: #0b0e14; --toggle-border: #3a4356; --toggle-inset: rgba(0, 0, 0, .5); --toggle-knob: #f4f4f4; --toggle-icon: #ffffff; --chart-open: #60a5fa; --chart-progress: #c084fc; --chart-waiting: #fbbf24; --chart-resolved: #4ade80; --chart-closed: #94a3b8; --chart-rejected: #f87171; --rep-a: #3b82f6; --rep-b: #16a34a; --hero-from: color-mix(in srgb, var(--brand) 42%, #0f1420); --hero-to: color-mix(in srgb, var(--brand) 20%, #0f1420); --open: #67e8f9; --open-bg: #123a44; --attention-bg: color-mix(in srgb, var(--warn-bg) 28%, var(--surface)); --escalated: #fdba74; --escalated-bg: #3b2410; --reopened: #f9a8d4; --reopened-bg: #3a1a2c; --star: #fbbf24; --toast-bg: #2b3850; --toast-text: #f1f4f9; --toast-error-bg: #7a2630; --toast-ok-icon: #4ade80; --toast-info-icon: #7dd3fc;
   }
 }
 :root[data-theme="dark"] {
@@ -72,7 +73,7 @@
   --team-tsg: #b9a3f1; --team-tsg-bg: #2a2146;  --team-ims: #f4a25e; --team-ims-bg: #3a2412;
   --focus: #8aa3ff;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .25);
-  --shadow-pop: 0 16px 40px rgba(0, 0, 0, .5); --shadow-hover: 0 8px 20px rgba(0, 0, 0, .35); --on-error: #2a0d0b; --toggle-track: #0b0e14; --toggle-border: #3a4356; --toggle-inset: rgba(0, 0, 0, .5); --toggle-knob: #f4f4f4; --toggle-icon: #ffffff; --chart-open: #60a5fa; --chart-progress: #c084fc; --chart-waiting: #fbbf24; --chart-resolved: #4ade80; --chart-closed: #94a3b8; --chart-rejected: #f87171; --rep-a: #3b82f6; --rep-b: #16a34a; --open: #67e8f9; --open-bg: #123a44; --attention-bg: color-mix(in srgb, var(--warn-bg) 28%, var(--surface)); --escalated: #fdba74; --escalated-bg: #3b2410; --reopened: #f9a8d4; --reopened-bg: #3a1a2c; --star: #fbbf24; --toast-bg: #2b3850; --toast-text: #f1f4f9; --toast-error-bg: #7a2630; --toast-ok-icon: #4ade80; --toast-info-icon: #7dd3fc;
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, .5); --shadow-hover: 0 8px 20px rgba(0, 0, 0, .35); --on-error: #2a0d0b; --toggle-track: #0b0e14; --toggle-border: #3a4356; --toggle-inset: rgba(0, 0, 0, .5); --toggle-knob: #f4f4f4; --toggle-icon: #ffffff; --chart-open: #60a5fa; --chart-progress: #c084fc; --chart-waiting: #fbbf24; --chart-resolved: #4ade80; --chart-closed: #94a3b8; --chart-rejected: #f87171; --rep-a: #3b82f6; --rep-b: #16a34a; --hero-from: color-mix(in srgb, var(--brand) 42%, #0f1420); --hero-to: color-mix(in srgb, var(--brand) 20%, #0f1420); --open: #67e8f9; --open-bg: #123a44; --attention-bg: color-mix(in srgb, var(--warn-bg) 28%, var(--surface)); --escalated: #fdba74; --escalated-bg: #3b2410; --reopened: #f9a8d4; --reopened-bg: #3a1a2c; --star: #fbbf24; --toast-bg: #2b3850; --toast-text: #f1f4f9; --toast-error-bg: #7a2630; --toast-ok-icon: #4ade80; --toast-info-icon: #7dd3fc;
 }
 
 /* Theme choice (profile menu, theme.php): no attribute = follow the device; data-theme="light" / "dark" = forced.
@@ -718,7 +719,7 @@ tbody tr.row-overdue td:first-child { box-shadow: inset 4px 0 0 var(--error); }
 .attention-panel {
   margin: 0 0 24px; padding: 22px 24px 10px; border-radius: var(--radius);
   background: var(--attention-bg);
-  border: 1px solid color-mix(in srgb, var(--warn) 28%, transparent); border-left: 4px solid var(--warn);
+  border: 1px solid var(--warn);
 }
 .attention-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 8px; }
 .attention-icon {
@@ -1849,3 +1850,83 @@ input, select, textarea { transition: border-color .15s ease, box-shadow .15s ea
   .list-head .tabs, .list-head .search-form { flex: 0 0 auto; width: 100%; }
   .search-form .search-field { min-width: 0; max-width: none; }
 }
+
+/* ---------- Dashboard, phase 1 (2026-11-24) ---------- */
+/* 1: the top bar breadcrumb sits on the bar's centre line (the in-page .crumbs margin must not apply here) */
+.topbar .crumbs { margin: 0; font-size: 13px; line-height: 20px; align-self: center; }
+
+/* 2: greeting banner in the portal colour, with a live clock */
+.dash-hero {
+  padding: 28px 32px; border-radius: var(--radius); color: #fff;
+  background: linear-gradient(120deg, var(--hero-from) 0%, var(--hero-to) 100%);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--hero-from) 28%, transparent);
+  position: relative; overflow: hidden;
+}
+.dash-hero::after {   /* a soft light circle for depth */
+  content: ""; position: absolute; right: -60px; top: -80px; width: 280px; height: 280px; border-radius: 50%;
+  background: rgba(255, 255, 255, .08); pointer-events: none;
+}
+.dash-hero > * { position: relative; z-index: 1; }
+.dash-hero h1 { color: #fff; }
+.dash-hero .page-eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: rgba(255, 255, 255, .88); }
+.dash-hero p.sub { color: rgba(255, 255, 255, .86); }
+.hero-clock { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.hero-dot { opacity: .7; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn.btn-hero {
+  background: #fff; color: #1e293b; border: 1px solid rgba(255, 255, 255, .9);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .12);
+}
+.btn.btn-hero .icon { color: var(--hero-from); }
+.btn.btn-hero:hover { background: #fff; color: #0f172a; transform: translateY(-1px); box-shadow: 0 8px 18px rgba(0, 0, 0, .2); }
+.btn.btn-hero:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (max-width: 640px) {
+  .dash-hero { padding: 20px; }
+  .hero-actions { width: 100%; flex-direction: column; }
+  .hero-actions .btn { width: 100%; white-space: nowrap; }
+}
+
+/* 3: cards light up in their own colour on hover */
+.quick-card:hover {
+  background: color-mix(in srgb, var(--q-bg) 75%, var(--surface));
+  border-color: var(--q); box-shadow: 0 10px 24px color-mix(in srgb, var(--q) 20%, transparent);
+}
+.quick-card:hover .quick-icon { background: var(--surface); }
+.stat-link { --sc: var(--brand); --sc-bg: var(--brand-soft); }
+.stat-link:has(.stat-icon-ok)       { --sc: var(--ok);       --sc-bg: var(--ok-bg); }
+.stat-link:has(.stat-icon-warn)     { --sc: var(--warn);     --sc-bg: var(--warn-bg); }
+.stat-link:has(.stat-icon-bad)      { --sc: var(--error);    --sc-bg: var(--error-bg); }
+.stat-link:has(.stat-icon-info)     { --sc: var(--info);     --sc-bg: var(--info-bg); }
+.stat-link:has(.stat-icon-progress) { --sc: var(--progress); --sc-bg: var(--progress-bg); }
+.stat-link:has(.stat-icon-drafts)   { --sc: var(--muted);    --sc-bg: var(--surface-2); }
+.stat-link:hover {
+  background: color-mix(in srgb, var(--sc-bg) 70%, var(--surface)); border-color: var(--sc);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--sc) 18%, transparent);
+}
+.stat-link:hover .stat-icon { background: var(--surface); }
+
+/* 7: four team cards in one row (two on tablets, one on phones) */
+.quick-grid.quick-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container dash (max-width: 1150px) { .quick-grid.quick-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container dash (max-width: 560px)  { .quick-grid.quick-grid-4 { grid-template-columns: 1fr; } }
+
+/* 6: recent tickets - team and status badges in fixed columns so they line up */
+@container recent (min-width: 641px) {
+  .recent-row { grid-template-columns: 140px minmax(0, 1fr) 56px 140px 104px; }
+  .recent-team, .recent-status { justify-self: start; }
+}
+
+/* 5: FAQs card in place of the status chart and recent notifications */
+.faq-dash { display: flex; flex-direction: column; }
+.faq-dash-list { list-style: none; margin: 0 -10px; padding: 0; flex: 1; }
+.faq-dash-list li + li { border-top: 1px solid var(--border); }
+.faq-dash-list a {
+  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px; border-radius: var(--radius-sm);
+  color: var(--text); text-decoration: none; font-weight: 500; transition: background-color .12s ease, color .12s ease;
+}
+.faq-dash-list a > span:not(.faq-dash-icon) { flex: 1; }
+.faq-dash-list a > .icon { flex: none; color: var(--muted); }
+.faq-dash-list a:hover { background: var(--brand-soft); color: var(--brand); }
+.faq-dash-list a:hover > .icon { color: var(--brand); }
+.faq-dash-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--brand-soft); color: var(--brand); }
+.faq-dash-more { align-self: flex-start; margin-top: 12px; }

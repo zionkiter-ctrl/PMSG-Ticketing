@@ -234,6 +234,19 @@
     });
   });
 
+  // ---- Dashboard banner: live clock (the server shows the time the page was made; this keeps it current) ----
+  var clock = $('[data-clock]');
+  if (clock) {
+    var clockText = $('span', clock);
+    var tick = function () {
+      var now = new Date();
+      clockText.textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      clock.setAttribute('datetime', now.toTimeString().slice(0, 5));
+    };
+    tick();
+    setInterval(tick, 15000);
+  }
+
   // ---- Help centre: search the answers as you type (without JavaScript every answer is listed) ----
   var helpSearch = $('[data-help-search]');
   if (helpSearch) {

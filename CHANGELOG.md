@@ -1,5 +1,18 @@
 # Changelog
 
+## Dashboard phase 1: banner, clock, coloured hovers, FAQs card (2026-11-24)
+
+No database changes.
+
+### Changed
+- Top bar: the breadcrumb sits on the bar's centre line (the in-page breadcrumb margin no longer applies there).
+- Dashboard greeting on a banner in the portal colour (deeper tint in dark mode) with a live clock; "My requests"
+  and "Create New Ticket" buttons side by side in the same white style (stacked on phones).
+- Team cards and stat cards light up in their own colour on hover.
+- "Needs your attention": 1 px brown border instead of the thick left stripe.
+- Status chart and Recent notifications replaced by an FAQs card (5 common questions, View all, Search all answers).
+- Recent tickets: team and status badges in fixed columns. FAQs and My requests shortcut cards removed.
+
 ## UI/UX polish and employee interface pass (2026-11-24)
 
 No database changes. All UI-REVIEW.md items are done (see the file).
