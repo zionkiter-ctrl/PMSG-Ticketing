@@ -50,21 +50,26 @@ $nav = 'notifications';
 require __DIR__ . '/includes/header.php';
 ?>
 <?= back_button('dashboard.php') ?>
-<div class="page-head">
+<div class="page-head dash-hero">
   <div>
     <p class="eyebrow">Activity center</p>
     <h1>Notifications</h1>
     <p class="sub">Ticket updates, approvals, assignments and resolutions.</p>
   </div>
-  <?php if ($counts['unread'] > 0): ?>
-    <?= notification_read_all_form($here, 'btn btn-quiet') ?>
-  <?php else: ?>
-    <button type="button" class="btn btn-quiet" disabled><?= icon('check', 15) ?> Mark all as read</button>
-  <?php endif; ?>
+  <div class="hero-actions">
+    <?php if ($counts['unread'] > 0): ?>
+      <?= notification_read_all_form($here, 'btn btn-hero') ?>
+    <?php else: ?>
+      <button type="button" class="btn btn-hero" disabled><?= icon('check', 15) ?> Mark all as read</button>
+    <?php endif; ?>
+  </div>
+</div>
+
+<div class="list-head">
+  <?= filter_tabs('notifications.php', 'show', $show, ['all' => 'All', 'unread' => 'Unread'], [], $counts) ?>
 </div>
 
 <section class="panel notes-panel">
-  <?= filter_tabs('notifications.php', 'show', $show, ['all' => 'All', 'unread' => 'Unread'], [], $counts) ?>
 
   <?php if (!$rows): ?>
     <div class="notes-empty">

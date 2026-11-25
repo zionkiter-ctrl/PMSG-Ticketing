@@ -229,7 +229,7 @@ One module at a time (build → test on a throwaway copy → review → commit �
 | # | Module | Roles | Database | Size | State |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Move a ticket to another team; resolve with a solution note | Agents, Admin → Employee | No | M | ✅ 2026-11-25 |
-| 2 | Design pass on the staff pages | Agents, Admin | No | M | |
+| 2 | Design pass on the staff pages | Agents, Admin | No | M | ✅ 2026-11-25 |
 | 3 | Live bell count | All | No | S | |
 | 4 | Categories + departments admin | Admin | No | M–L | |
 | 5 | User management polish | Admin | No | S–M | |

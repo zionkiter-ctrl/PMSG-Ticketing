@@ -1310,7 +1310,6 @@ body.auth .login-submit { height: 54px; padding: 0 20px; border-radius: 10px; ma
 
 /* Notifications page */
 .notes-panel { padding: 0; overflow: hidden; }
-.notes-panel .tabs { margin: 0; padding: 8px 18px 0; }
 .notes-list { margin: 0; padding: 0; list-style: none; }
 .notes-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); }
 .notes-row:last-child { border-bottom: 0; }
@@ -2784,3 +2783,39 @@ details[open] > summary ~ * { animation: pmsg-fade .2s ease both; }
 .solution-quote-label { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .solution-quote-text { font-size: 14.5px; line-height: 1.55; overflow-wrap: anywhere; }
 .solution-quote-by { color: var(--muted); font-size: 13px; }
+
+
+/* ---------- Module 2 (2026-11-25): staff pages in the same style as the employee pages ---------- */
+/* Banner header (portal colour) on every staff page; eyebrow and links readable on it */
+.dash-hero .eyebrow { color: rgba(255, 255, 255, .82); }
+.dash-hero p.sub code { color: #fff; background: rgba(255, 255, 255, .16); padding: 1px 5px; border-radius: 6px; }
+.dash-hero .hero-actions form { margin: 0; }
+.dash-hero .btn.btn-hero[disabled] { opacity: .65; cursor: default; transform: none; box-shadow: none; }
+/* Staff dashboard: the quick-access cards share one row (4 for agents, 5 for the IT Manager/Admin) */
+.quick-grid.quick-grid-staff { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
+/* Queue: the tab pills sit in the same toolbar card as on My Tickets; the filters card follows */
+.list-head:has(> .tabs:only-child) { padding: 6px; }
+.list-head:has(> .tabs:only-child) + .filters-fold > .filters { margin-top: 0; }
+/* Notifications: unread rows get a light tint and a thin bar in the portal colour (was a heavy block) */
+.notes-row:has(.is-unread) .note-item, .notes-row .note-item.is-unread { border-left: 0; }
+/* Service levels: holidays after the first 8 fold away */
+.holiday-more { margin-top: 4px; }
+.holiday-more > summary { cursor: pointer; padding: 8px 0; color: var(--brand); font-weight: 600; font-size: 14px; }
+.holiday-more[open] > summary { margin-bottom: 4px; }
+/* staff quick cards: compact so five fit in one row (the whole card is the link; the hover lift stays) */
+.quick-grid-staff .quick-card { padding: 16px 18px; gap: 12px; }
+.quick-grid-staff .quick-icon { width: 44px; height: 44px; border-radius: 12px; }
+.quick-grid-staff .quick-arrow { display: none; }
+.quick-grid-staff .quick-text strong { font-size: 15px; }
+.quick-grid-staff .quick-text > span { font-size: 13px; }
+.notes-row:has(.is-unread) { background: color-mix(in srgb, var(--brand-soft) 30%, var(--surface)); box-shadow: inset 3px 0 0 var(--brand); }
+/* Tab bars with 4 tabs or fewer (Queue, Notifications, Approvals) stay one spread row on medium screens too */
+@media (min-width: 821px) and (max-width: 1280px) {
+  .list-head:has(> .tabs) > .tabs:not(:has(> a:nth-child(5))) { display: flex; }
+}
+/* Five stat cards on medium widths: 3 on top, the last 2 share the second row (no empty gap) */
+@container dash (min-width: 561px) and (max-width: 1150px) {
+  .stats-cols-5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .stats-cols-5 > .stat { grid-column: span 2; }
+  .stats-cols-5 > .stat:nth-child(n+4) { grid-column: span 3; }
+}

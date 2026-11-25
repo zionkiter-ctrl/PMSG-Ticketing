@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             audit('settings_changed', null, "Holiday removed: {$date}", (int) $me['id']);
             flash_set('ok', 'Holiday removed.');
         }
-        redirect('admin/service_levels.php');
+        redirect(($_POST['more'] ?? '') === '1' ? 'admin/service_levels.php?more=1#more-holidays' : 'admin/service_levels.php');
     }
 }
 
@@ -67,7 +67,7 @@ $nav = 'service';
 require __DIR__ . '/../includes/header.php';
 ?>
 <?= back_button('dashboard.php') ?>
-<div class="page-head">
+<div class="page-head dash-hero">
   <div>
     <p class="eyebrow">System administration</p>
     <h1>Service levels</h1>
@@ -153,8 +153,11 @@ require __DIR__ . '/../includes/header.php';
   <?php if (!$holidays): ?>
     <p class="muted">No upcoming holidays. Add the days the office is closed.</p>
   <?php else: ?>
+    <?php $hShown = array_slice($holidays, 0, 8); $hMore = array_slice($holidays, 8);
+          foreach ([[$hShown, false], [$hMore, true]] as [$hList, $folded]): if (!$hList) continue; ?>
+      <?php if ($folded): ?><details class="holiday-more" id="more-holidays"<?= ($_GET['more'] ?? '') === '1' ? ' open' : '' ?>><summary>Show <?= count($hMore) ?> more</summary><?php endif; ?>
     <ul class="holiday-list">
-      <?php foreach ($holidays as $h): $past = $h['holiday_date'] < date('Y-m-d'); ?>
+      <?php foreach ($hList as $h): $past = $h['holiday_date'] < date('Y-m-d'); ?>
         <li<?= $past ? ' class="muted"' : '' ?>>
           <span class="holiday-date"><?= e(date('D, M j, Y', (int) strtotime((string) $h['holiday_date']))) ?></span>
           <span class="holiday-name"><?= e($h['name']) ?></span>
@@ -162,12 +165,15 @@ require __DIR__ . '/../includes/header.php';
                 data-confirm="Remove <?= e($h['name']) ?> (<?= e((string) $h['holiday_date']) ?>)? Due times will count it as a working day.">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="delete_holiday">
+            <?php if ($folded): ?><input type="hidden" name="more" value="1"><?php endif; ?>
             <input type="hidden" name="date" value="<?= e((string) $h['holiday_date']) ?>">
             <button type="submit" class="btn btn-quiet btn-sm"><?= icon('trash', 14) ?> Remove<span class="visually-hidden"> <?= e($h['name']) ?></span></button>
           </form>
         </li>
       <?php endforeach; ?>
     </ul>
+      <?php if ($folded): ?></details><?php endif; ?>
+    <?php endforeach; ?>
     <p class="hint">Check the list each year against the official proclamation (movable holidays change).</p>
   <?php endif; ?>
 </section>

@@ -1,5 +1,21 @@
 # Changelog
 
+## Module 2: staff pages in the same design as the employee pages (2026-11-25)
+
+No database changes. Look only: no behaviour changed.
+
+### Changed
+- Queue, Approvals, Users, Reports, Service levels, Notifications and Test mailbox: the portal-colour banner header
+  (as on the dashboard, My Tickets and the ticket page), with the page's main action as a white banner button
+  (Add user opens the new-user form, All tickets (CSV), Mark all as read, Delete all).
+- Queue and Notifications: tabs as pills in the toolbar card, with numbers; bars with 4 tabs or fewer stay one spread
+  row on medium screens (the 2 x 4 grid is only for My Tickets' 8 tabs).
+- Notifications: unread rows have a light tint and a thin bar in the portal colour (was a heavy block).
+- Service levels: the next 8 holidays, the rest behind "Show N more" (stays open after removing one from it).
+- Staff dashboard: compact quick-access cards in one row (4 for agents, 5 for the IT Manager/Admin), stacking on
+  phones; five stat cards on medium widths are 3 + 2 with the last two sharing the row (no empty gap).
+- Test mailbox: a proper empty state with an icon.
+
 ## Module 1: move a ticket to another team, resolve with a solution note (2026-11-25)
 
 No database changes (the notification type and history events are free text).

@@ -95,7 +95,7 @@ $nav = 'queue-' . $view;   // highlights "Unassigned" / "Assigned to me" / "All 
 require __DIR__ . '/../includes/header.php';
 ?>
 <?= back_button('dashboard.php') ?>
-<div class="page-head">
+<div class="page-head dash-hero">
   <div>
     <h1>Ticket queue<?= $myGroup !== null ? ' · ' . e($myGroup) : '' ?></h1>
     <p class="sub"><?= $myGroup !== null ? e(support_group_label($myGroup)) . ' tickets. ' : '' ?>Pick up new tickets, keep requesters updated and resolve issues.
@@ -103,7 +103,9 @@ require __DIR__ . '/../includes/header.php';
   </div>
 </div>
 
-<?= filter_tabs('tickets/queue.php', 'view', $view, QUEUE_VIEWS, $keep, $tabCounts) ?>
+<div class="list-head">
+  <?= filter_tabs('tickets/queue.php', 'view', $view, QUEUE_VIEWS, $keep, $tabCounts) ?>
+</div>
 
 <?php $activeFilters = (int) ($team !== '') + (int) ($status !== 'active') + (int) ($priority !== '') + (int) ($categoryId > 0) + (int) ($q !== ''); ?>
 <?php /* UI-REVIEW item 3: filters apply as soon as they change (app.js); Apply stays for no JavaScript.

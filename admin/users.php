@@ -203,11 +203,14 @@ $nav = 'users';
 require __DIR__ . '/../includes/header.php';
 ?>
 <?= back_button('dashboard.php') ?>
-<div class="page-head">
+<div class="page-head dash-hero">
   <div>
     <h1>Users</h1>
     <p class="sub">Only admins can create accounts. New people get a temporary password that works for
       <?= $tempHours ?> hours and must be changed at first sign-in.</p>
+  </div>
+  <div class="hero-actions">
+    <a class="btn btn-hero" href="#add-user" data-open-details="add-user"><?= icon('user', 15) ?> Add user</a>
   </div>
 </div>
 
@@ -234,7 +237,7 @@ require __DIR__ . '/../includes/header.php';
   <div class="stat"><span class="stat-num"><?= $counts['admin'] ?></span><span class="stat-label">Admins</span></div>
 </div>
 
-<details class="panel" <?= ($error && ($_POST['action'] ?? '') === 'create') || $counts['total'] < 3 ? 'open' : '' ?>>
+<details class="panel" id="add-user" <?= ($error && ($_POST['action'] ?? '') === 'create') || $counts['total'] < 3 ? 'open' : '' ?>>
   <summary><h2 class="inline-heading">Add a user</h2></summary>
   <form method="post" action="<?= e(url('admin/users.php')) ?>" data-busy-form>
     <?= csrf_field() ?>

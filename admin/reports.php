@@ -70,13 +70,15 @@ $card = static function (string $value, string $label, string $ico, string $tone
 };
 ?>
 <?= back_button('dashboard.php') ?>
-<div class="page-head">
+<div class="page-head dash-hero">
   <div>
     <p class="eyebrow">Reports &amp; analytics</p>
     <h1>Reports</h1>
     <p class="sub">How the support teams are doing: <?= e($plabel) ?>. Times are office hours.</p>
   </div>
-  <a class="btn btn-quiet" href="<?= e($csvHref('tickets')) ?>"><?= icon('arrow-down', 15) ?> All tickets (CSV)</a>
+  <div class="hero-actions">
+    <a class="btn btn-hero" href="<?= e($csvHref('tickets')) ?>"><?= icon('arrow-down', 15) ?> All tickets (CSV)</a>
+  </div>
 </div>
 
 <form method="get" action="<?= e(url('admin/reports.php')) ?>" class="panel report-filters" data-report-filters>

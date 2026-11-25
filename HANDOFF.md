@@ -45,8 +45,8 @@ work. Remaining modules in the agreed order (PLAN.md §6b keeps the same list wi
 | # | Module | State |
 | --- | --- | --- |
 | 1 | Move a ticket to another team + resolve with a solution note | **Done** (see CHANGELOG "Module 1") |
-| 2 | Design pass on the staff pages (Queue first, Approvals, Users, Reports, Service levels, Notifications, staff dashboard) | Next |
-| 3 | Live bell count (passive poll, like the chat) | |
+| 2 | Design pass on the staff pages (Queue first, Approvals, Users, Reports, Service levels, Notifications, staff dashboard) | **Done** (CHANGELOG "Module 2") |
+| 3 | Live bell count (passive poll, like the chat) | Next |
 | 4 | Categories + departments admin | |
 | 5 | User management polish (edit name/email, search) | |
 | 6 | Audit log viewer | |

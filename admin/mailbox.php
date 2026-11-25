@@ -35,7 +35,7 @@ $nav = 'mailbox';
 require __DIR__ . '/../includes/header.php';
 ?>
 <?= back_button('dashboard.php') ?>
-<div class="page-head">
+<div class="page-head dash-hero">
   <div class="page-head-text">
     <h1>Test mailbox</h1>
     <p class="sub">Email is in test mode, so nothing is really sent. Every email the system would send
@@ -43,11 +43,11 @@ require __DIR__ . '/../includes/header.php';
       It disappears once real email is set up in <code>config.php</code>.</p>
   </div>
   <?php if ($rows): ?>
-    <form method="post" action="<?= e(url('admin/mailbox.php')) ?>"
+    <form method="post" action="<?= e(url('admin/mailbox.php')) ?>" class="hero-actions"
           data-confirm="Delete all <?= count($rows) ?> saved emails? This cannot be undone.">
       <?= csrf_field() ?>
       <input type="hidden" name="action" value="clear">
-      <button type="submit" class="btn btn-quiet">Delete all</button>
+      <button type="submit" class="btn btn-hero"><?= icon('trash', 15) ?> Delete all</button>
     </form>
   <?php endif; ?>
 </div>
@@ -66,8 +66,9 @@ require __DIR__ . '/../includes/header.php';
 <?php endif; ?>
 
 <?php if (!$rows): ?>
-  <div class="empty panel">
-    <p>No emails yet.</p>
+  <div class="empty panel empty-state">
+    <span class="empty-icon"><?= icon('mail', 26) ?></span>
+    <h2>No emails yet</h2>
     <p class="muted small">Try "Forgot password?" on the sign-in page (in another browser or a private window),
       then come back here to read the code.</p>
   </div>

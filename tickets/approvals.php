@@ -48,7 +48,7 @@ $nav = 'approvals';
 require __DIR__ . '/../includes/header.php';
 ?>
 <?= back_button('dashboard.php') ?>
-<div class="page-head">
+<div class="page-head dash-hero">
   <div>
     <h1>Approvals</h1>
     <p class="sub">Requests that need IT Manager/Admin approval. Approved tickets go to their support team (ITG, CCG, TSG or IMS); the oldest request is first.</p>

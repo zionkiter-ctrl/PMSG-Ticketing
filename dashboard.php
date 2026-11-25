@@ -234,7 +234,7 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
     }
     $quick[] = ['quick-tinted quick-help', 'book-open', 'FAQs', 'Answers to common questions', url('help.php')];
 ?>
-<nav class="quick-grid" aria-label="Quick access">
+<nav class="quick-grid quick-grid-staff" aria-label="Quick access">
   <?php foreach ($quick as [$qClass, $qIcon, $qTitle, $qText, $qHref]): ?>
     <a class="quick-card <?= e($qClass) ?>" href="<?= e($qHref) ?>">
       <span class="quick-icon"><?= icon($qIcon, 22) ?></span>
