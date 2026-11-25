@@ -25,6 +25,19 @@ function notification_item(array $n, bool $compact = false): string
          . '</button></form>';
 }
 
+// The bell drop-down's list: the latest few, or "You're all caught up". Same HTML for the page and the live poll.
+function bell_list_html(array $notes): string
+{
+    if (!$notes) {
+        return '<p class="bell-empty">' . icon('check-circle', 22) . '<strong>You\'re all caught up</strong></p>';
+    }
+    $html = '<div class="bell-list">';
+    foreach ($notes as $n) {
+        $html .= notification_item($n, true);
+    }
+    return $html . '</div>';
+}
+
 // "Mark all as read" form. $back: the page to return to (app path from REQUEST_URI).
 function notification_read_all_form(string $back, string $class = 'link-btn'): string
 {

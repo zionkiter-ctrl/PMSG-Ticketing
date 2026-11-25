@@ -183,7 +183,7 @@ Each phase ends with its **exit criteria** met, a manual test pass, and a short 
 - ✅ Self-service password reset by emailed 6-digit code.
 - ✅ In-app notification bell with unread count, notifications page and pop-ups (as in Figma), an email per
   notification through the queue, and "Recent notifications" on the employee dashboard (2026-11-23).
-- Later: the bell count updating without a page reload (must not reset the idle sign-out timer).
+- ✅ The bell count updates without a page reload (module 3, 2026-11-26); it does not reset the idle sign-out timer.
 - Who is notified (approved 2026-11-20):
 
   | Event | Employee | Whole team | Assigned agent | IT Manager/Admin |
@@ -230,7 +230,7 @@ One module at a time (build → test on a throwaway copy → review → commit �
 | --- | --- | --- | --- | --- | --- |
 | 1 | Move a ticket to another team; resolve with a solution note | Agents, Admin → Employee | No | M | ✅ 2026-11-25 |
 | 2 | Design pass on the staff pages | Agents, Admin | No | M | ✅ 2026-11-25 |
-| 3 | Live bell count | All | No | S | |
+| 3 | Live bell count | All | No | S | ✅ 2026-11-26 |
 | 4 | Categories + departments admin | Admin | No | M–L | |
 | 5 | User management polish | Admin | No | S–M | |
 | 6 | Audit log viewer | Admin | No | M | |

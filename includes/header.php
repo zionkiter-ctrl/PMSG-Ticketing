@@ -105,6 +105,7 @@ if ($shell) {
     // Bell (Phase 3): unread count and the latest 5. Read after the page's own work, so a ticket the page
     // just marked read is already counted as read.
     require_once __DIR__ . '/notification_ui.php';
+    $navLastNote = latest_notification_id((int) $viewer['id']);   // first: the live bell pops up only what comes after
     $navUnread = unread_notification_count((int) $viewer['id']);
     $navNotes  = own_notifications((int) $viewer['id'], false, 1, 5);
     $navHere   = (string) ($_SERVER['REQUEST_URI'] ?? '');
@@ -199,26 +200,21 @@ if ($shell) {
            placeholder="<?= $navIsStaff ? 'Search tickets by subject, reference or person…' : 'Search my tickets…' ?>">
   </form>
   <?php /* Bell: a <details> drop-down like the profile menu (opens without JavaScript too). */ ?>
-  <details class="bell-menu" data-dropdown>
-    <summary class="icon-btn bell-btn" aria-label="Notifications, <?= (int) $navUnread ?> unread">
+  <?php /* Live (module 3): app.js refreshes the count, the list and the tab title every ~30 s (notifications_poll.php). */ ?>
+  <details class="bell-menu" data-dropdown data-bell data-bell-poll="<?= e(url('notifications_poll.php')) ?>" data-bell-since="<?= (int) $navLastNote ?>" data-bell-unread="<?= (int) $navUnread ?>">
+    <summary class="icon-btn bell-btn" aria-label="Notifications, <?= (int) $navUnread ?> unread" data-bell-label>
       <?= icon('bell', 18) ?>
-      <?php if ($navUnread > 0): ?><span class="bell-count" aria-hidden="true"><?= $navUnread > 9 ? '9+' : (int) $navUnread ?></span><?php endif; ?>
+      <span class="bell-count" aria-hidden="true" data-bell-count<?= $navUnread > 0 ? '' : ' hidden' ?>><?= $navUnread > 9 ? '9+' : (int) $navUnread ?></span>
     </summary>
     <div class="bell-panel">
       <div class="bell-head">
         <strong>Notifications</strong>
         <span class="bell-head-actions">
           <a class="link-btn" href="<?= e(url('notifications.php')) ?>">View all</a>
-          <?php if ($navUnread > 0): ?><?= notification_read_all_form($navHere) ?><?php endif; ?>
+          <span data-bell-readall><?php if ($navUnread > 0): ?><?= notification_read_all_form($navHere) ?><?php endif; ?></span>
         </span>
       </div>
-      <?php if (!$navNotes): ?>
-        <p class="bell-empty"><?= icon('check-circle', 22) ?><strong>You're all caught up</strong></p>
-      <?php else: ?>
-        <div class="bell-list">
-          <?php foreach ($navNotes as $navNote): ?><?= notification_item($navNote, true) ?><?php endforeach; ?>
-        </div>
-      <?php endif; ?>
+      <div data-bell-body><?= bell_list_html($navNotes) ?></div>
     </div>
   </details>
   <details class="profile-menu" data-dropdown>
@@ -230,7 +226,7 @@ if ($shell) {
     <div class="profile-panel">
       <p class="profile-email"><?= e($viewer['email']) ?></p>
       <a href="<?= e(url('profile.php')) ?>"><?= icon('user', 15) ?> My profile</a>
-      <a href="<?= e(url('notifications.php')) ?>"><?= icon('bell', 15) ?> Notifications<?php if ($navUnread > 0): ?><span class="profile-count"><?= (int) $navUnread ?></span><?php endif; ?></a>
+      <a href="<?= e(url('notifications.php')) ?>"><?= icon('bell', 15) ?> Notifications<span class="profile-count" data-unread-badge<?= $navUnread > 0 ? '' : ' hidden' ?>><?= (int) $navUnread ?></span></a>
       <a href="<?= e(url('change_password.php')) ?>"><?= icon('key', 15) ?> Change password</a>
       <?php /* One Light/Dark switch. Before the first switch the page follows the device; app.js then sets the
                switch to match. Without JavaScript the button posts "toggle" to theme.php. */ ?>

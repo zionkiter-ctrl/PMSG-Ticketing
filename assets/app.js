@@ -130,6 +130,112 @@
     showDates();
   }
 
+  // ---- Live bell (module 3): about every 30 s while the page is visible (and at once when you come back to the
+  // tab), refresh the unread count, the profile-menu count, the tab title and the bell list, and pop up what is new.
+  // The list is only replaced while the bell is closed (nothing moves under the pointer). Nothing pops up for the
+  // ticket you are looking at (its chat shows it). Passive: it never keeps an idle person signed in. ----
+  var bell = $('[data-bell]');
+  if (bell && window.fetch) {
+    var pollUrl = bell.getAttribute('data-bell-poll');
+    var since = parseInt(bell.getAttribute('data-bell-since') || '0', 10);
+    var countEl = $('[data-bell-count]', bell), labelEl = $('[data-bell-label]', bell);
+    var bodyEl = $('[data-bell-body]', bell), readAllEl = $('[data-bell-readall]', bell);
+    var badgeEl = $('[data-unread-badge]');
+    var baseTitle = document.title.replace(/^\(\d+\+?\)\s+/, '');
+    var chatLog = $('[data-chat-poll]');   // the ticket page's live conversation shows its own news
+    var hereRef = chatLog ? (new URL(chatLog.getAttribute('data-chat-poll'), location.href).searchParams.get('ref') || '') : '';
+    var baseline = since, shown = {};       // ids up to the page's start were on the page already; shown = popped
+    var EVERY = 30000, timer = 0, busy = false, stopped = false, fails = 0, pending = null;
+    var showCount = function (n) {
+      if (countEl) { countEl.textContent = n > 9 ? '9+' : String(n); countEl.hidden = n === 0; }
+      if (badgeEl) { badgeEl.textContent = String(n); badgeEl.hidden = n === 0; }
+      if (labelEl) labelEl.setAttribute('aria-label', 'Notifications, ' + n + ' unread');
+      document.title = (n > 0 ? '(' + (n > 99 ? '99+' : n) + ') ' : '') + baseTitle;
+    };
+    var fillList = function (data) {
+      if (bell.open) { pending = data; return; }   // wait until the bell is closed
+      pending = null;
+      if (bodyEl) bodyEl.innerHTML = data.listHtml || '';
+      if (readAllEl) readAllEl.innerHTML = data.readAllHtml || '';
+    };
+    bell.addEventListener('toggle', function () { if (!bell.open && pending) fillList(pending); });
+    var popUp = function (fresh, allUrl, total) {
+      var items = fresh.filter(function (f) {
+        if (f.id <= baseline || shown[f.id]) return false;
+        shown[f.id] = true;
+        return !hereRef || f.reference !== hereRef;
+      });
+      if (!items.length) return;
+      var box = $('.toasts');
+      if (!box) { box = document.createElement('div'); box.className = 'toasts'; document.body.appendChild(box); }
+      var toast = document.createElement('div');
+      toast.className = 'toast toast-info toast-note';
+      toast.setAttribute('role', 'status');
+      toast.setAttribute('data-toast', '');
+      var bellIcon = $('.bell-btn > .icon', bell);
+      if (bellIcon) toast.appendChild(bellIcon.cloneNode(true));
+      var msg = document.createElement('span');
+      msg.className = 'toast-msg';
+      var title = document.createElement('strong');
+      var text = document.createElement('span');
+      var link = document.createElement('a');
+      if (items.length === 1) {
+        title.textContent = items[0].title;
+        text.textContent = items[0].message;
+        link.href = items[0].url;
+        link.textContent = items[0].reference ? 'Open ticket' : 'View';
+      } else {
+        title.textContent = Math.max(items.length, total || 0) + ' new notifications';
+        text.textContent = items[0].title + ': ' + items[0].message;
+        link.href = allUrl;
+        link.textContent = 'View all';
+      }
+      msg.appendChild(title); msg.appendChild(text); msg.appendChild(link);
+      toast.appendChild(msg);
+      var close = document.createElement('button');
+      close.type = 'button'; close.className = 'toast-close'; close.setAttribute('aria-label', 'Dismiss message');
+      close.textContent = '×';
+      close.addEventListener('click', function () { toast.remove(); });
+      toast.appendChild(close);
+      box.appendChild(toast);
+      var later = function () {
+        if (!toast.isConnected) return;
+        if (toast.matches(':hover, :focus-within')) { setTimeout(later, 3000); return; }   // still being read
+        toast.remove();
+      };
+      setTimeout(later, 9000);
+    };
+    var schedule = function (ms) { clearTimeout(timer); if (!stopped && !document.hidden) timer = setTimeout(poll, ms); };
+    var poll = function () {
+      if (busy || stopped || document.hidden) return;
+      busy = true;
+      var q = '?since=' + since + '&back=' + encodeURIComponent(location.pathname + location.search);
+      fetch(pollUrl + q, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+        .then(function (r) {
+          if (r.status === 401) { stopped = true; return null; }
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        })
+        .then(function (data) {
+          busy = false; fails = 0;
+          if (data) {
+            showCount(data.unread || 0);
+            fillList(data);
+            if (data.fresh && data.fresh.length) popUp(data.fresh, data.allUrl, data.freshCount);
+            since = Math.max(since, data.latest || 0);
+          }
+          schedule(EVERY);
+        })
+        .catch(function () { busy = false; fails++; schedule(Math.min(300000, EVERY * Math.pow(2, fails))); });
+    };
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) clearTimeout(timer); else { clearTimeout(timer); poll(); }
+    });
+    document.addEventListener('pmsg:bell-refresh', function () { clearTimeout(timer); poll(); });
+    showCount(parseInt(bell.getAttribute('data-bell-unread') || '0', 10));
+    schedule(EVERY);
+  }
+
   // ---- Pop-up messages: show the close button (CSS fades normal messages out by itself) ----
   $$('[data-toast-close]').forEach(function (btn) {
     btn.hidden = false;
@@ -516,6 +622,7 @@
         if (li.hasAttribute('data-mine')) mine = true;
       });
       if (added.length) {
+        document.dispatchEvent(new Event('pmsg:bell-refresh'));   // seen here: the bell count drops at once
         if (countEl && data.countText) countEl.textContent = data.countText;
         if (wasBottom || mine) toBottom(added[added.length - 1]);
         else if (pill) pill.hidden = false;

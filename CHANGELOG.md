@@ -1,5 +1,21 @@
 # Changelog
 
+## Module 3: live bell (2026-11-26)
+
+No database changes.
+
+### Added
+- The bell updates by itself: about every 30 seconds while the page is visible (and at once when you come back to
+  the tab) the unread count, the profile-menu count, the tab title ("(3) Dashboard") and the bell list refresh. The
+  list is only replaced while the bell is closed. New notifications pop up (one message with "Open ticket", or
+  "N new notifications" with "View all"); nothing pops up about the ticket you are looking at (its live chat shows
+  it, and tells the bell to refresh so the count drops at once). Pop-ups close after about 9 seconds (later while
+  the pointer or focus is on them); no animation with "reduce motion".
+- `notifications_poll.php`: the check (JSON, own notifications only). A passive request (PASSIVE_REQUEST): it does
+  not refresh the idle timer. It looks 50 ids back so a notification saved by a slower transaction still pops up;
+  the page remembers which ids it has shown. Signed out: 401 and the page stops asking.
+- `latest_notification_id()`, `bell_list_html()` (shared by the page and the check).
+
 ## Module 2: staff pages in the same design as the employee pages (2026-11-25)
 
 No database changes. Look only: no behaviour changed.

@@ -163,6 +163,14 @@ function notification_counts(int $userId): array
     return ['all' => (int) $r['total'], 'unread' => (int) $r['unread']];
 }
 
+// The newest notification id of this person (0 if none): the live bell only pops up what arrives after it.
+function latest_notification_id(int $userId): int
+{
+    $st = db()->prepare('SELECT COALESCE(MAX(id), 0) FROM notifications WHERE user_id = ?');
+    $st->execute([$userId]);
+    return (int) $st->fetchColumn();
+}
+
 // Newest first, with the ticket reference. $page starts at 1.
 function own_notifications(int $userId, bool $unreadOnly, int $page = 1, int $perPage = NOTIFICATIONS_PER_PAGE): array
 {
