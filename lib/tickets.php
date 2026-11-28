@@ -371,7 +371,7 @@ function find_selectable_category(int $id): ?array
         'SELECT c.id, c.name, c.request_type, c.support_group, c.requires_approval, p.name AS parent_name,
                 (SELECT COUNT(*) FROM categories k WHERE k.parent_id = c.id AND k.is_active = 1) AS kids
          FROM categories c LEFT JOIN categories p ON p.id = c.parent_id
-         WHERE c.id = ? AND c.is_active = 1'
+         WHERE c.id = ? AND c.is_active = 1 AND (c.parent_id IS NULL OR p.is_active = 1)'
     );
     $st->execute([$id]);
     $row = $st->fetch();

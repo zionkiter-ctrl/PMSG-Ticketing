@@ -47,8 +47,8 @@ work. Remaining modules in the agreed order (PLAN.md §6b keeps the same list wi
 | 1 | Move a ticket to another team + resolve with a solution note | **Done** (see CHANGELOG "Module 1") |
 | 2 | Design pass on the staff pages (Queue first, Approvals, Users, Reports, Service levels, Notifications, staff dashboard) | **Done** (CHANGELOG "Module 2") |
 | 3 | Live bell count (passive poll, like the chat) | **Done** (CHANGELOG "Module 3") |
-| 4 | Categories + departments admin | Next |
-| 5 | User management polish (edit name/email, search) | |
+| 4 | Categories + departments admin | **Done** (CHANGELOG "Module 4") |
+| 5 | User management polish (edit name/email, search) | Next |
 | 6 | Audit log viewer | |
 | 7 | Settings page (SLA targets, office hours, auto-close) — **migration**, show first | |
 | 8 | Two-factor sign-in for staff — **migration**, show first | |
@@ -163,6 +163,6 @@ Elements with a CSS `display` rule ignore `[hidden]` — add `[hidden] { display
 
 ## 8. Open items (waiting on others)
 
-TSG/IMS heads: confirm categories · IT head: confirm retention · SMTP details for real email ·
+TSG/IMS heads: confirm categories (the IT Manager/Admin can now edit them in Categories) · IT head: confirm retention · SMTP details for real email ·
 final integration with **Oscar** · before go-live: delete `setup.php`, deactivate QA accounts, HTTPS, dedicated
 DB user, scheduled backups, the same scheduled task on the server (see "Setup on this PC").

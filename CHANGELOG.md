@@ -1,5 +1,25 @@
 # Changelog
 
+## Module 4: Categories and Departments admin (2026-11-28)
+
+No database changes (the tables already had every field).
+
+### Added
+- **Categories** (`admin/categories.php`, IT Manager/Admin, sidebar System administration): the request catalog per
+  team (ITG, CCG, TSG, IMS tabs) and request type, with one level of sub-categories. Add, rename, describe, set
+  "needs approval", move up / down, switch off / on, with ticket counts per category. Nothing is deleted: tickets keep
+  their category. Changes show on Create New Ticket at once; approval changes apply to new tickets only. Mistakes
+  show under the field with the text kept.
+- **Departments** (`admin/departments.php`, sidebar Users & organization): add (code + name), rename, switch off / on,
+  with people and ticket counts. The code never changes (badges and portal colours use it). A department with active
+  people cannot be switched off; an old department without a code cannot be switched on.
+- Rules in `lib/catalog_admin.php`; every change is in the audit log ("settings_changed").
+
+### Changed / fixed
+- A sub-category can only be chosen (change category, move to another team) while its main category is on.
+- The last active sub-category of a main category cannot be switched off (the main category would otherwise become
+  pickable without its approval setting); a main category's approval setting is kept when it is saved as a heading.
+
 ## Module 3: live bell (2026-11-26)
 
 No database changes.
