@@ -236,6 +236,100 @@
     schedule(EVERY);
   }
 
+  // ---- Categories admin (admin/categories.php): Add / Edit in a dialog, and "Find a category". Without
+  // JavaScript the Add / Edit links open the same dialog through the page address (?add=1 / ?edit=ID). ----
+  var catDialog = $('[data-cat-dialog]');
+  if (catDialog && catDialog.showModal) {
+    var dForm = $('form', catDialog);
+    var dField = function (sel) { return $(sel, catDialog); };
+    var cleanUrl = function () {
+      var u = new URL(location.href);
+      if (u.searchParams.has('add') || u.searchParams.has('edit')) {
+        u.searchParams.delete('add'); u.searchParams.delete('edit');
+        history.replaceState(null, '', u.pathname + u.search + u.hash);
+      }
+    };
+    var openDialog = function (data) {
+      var edit = !!data;
+      dField('[data-cat-action]').value = edit ? 'edit' : 'add';
+      dField('[data-cat-id]').value = edit ? data.id : 0;
+      dField('[data-cat-openfield]').value = edit && data.open ? data.open : 0;
+      dField('[data-cat-title]').textContent = edit ? 'Edit category' : 'Add category';
+      dField('[data-cat-submit]').textContent = edit ? 'Save' : 'Add category';
+      dField('input[name="name"]').value = edit ? data.name : '';
+      dField('input[name="description"]').value = edit ? data.description : '';
+      dField('input[name="requires_approval"]').checked = edit ? !!data.approval : false;
+      dField('[data-cat-approval]').hidden = edit && !!data.heading;
+      dField('[data-cat-headingnote]').hidden = !(edit && data.heading);
+      $$('.field-error', catDialog).forEach(function (el) { el.remove(); });
+      dField('input[name="name"]').removeAttribute('aria-invalid');
+      dField('input[name="name"]').removeAttribute('aria-describedby');
+      if (catDialog.open) catDialog.close();
+      catDialog.showModal();
+      dField('input[name="name"]').focus();
+    };
+    $$('[data-cat-add]').forEach(function (a) {
+      a.addEventListener('click', function (ev) { ev.preventDefault(); openDialog(null); });
+    });
+    $$('[data-cat-edit]').forEach(function (a) {
+      a.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        var menu = a.closest('details'); if (menu) menu.open = false;
+        var data = {};
+        try { data = JSON.parse(a.getAttribute('data-cat-edit')); } catch (err) { return; }
+        data.open = parseInt(a.getAttribute('data-cat-open') || '0', 10);
+        var row = a.closest('li.catx'), det = row && $('details.catx-item', row);
+        if (!data.open && det && det.open && !a.closest('.catx-sub')) data.open = data.id;
+        openDialog(data);
+      });
+    });
+    $$('[data-dialog-close]', catDialog).forEach(function (a) {
+      a.addEventListener('click', function (ev) { ev.preventDefault(); catDialog.close(); });
+    });
+    catDialog.addEventListener('close', cleanUrl);
+    var pressedOnBackdrop = false;   // a drag that starts in a field and ends outside must not close it
+    catDialog.addEventListener('mousedown', function (ev) { pressedOnBackdrop = ev.target === catDialog; });
+    catDialog.addEventListener('click', function (ev) { if (ev.target === catDialog && pressedOnBackdrop) catDialog.close(); });
+    if (catDialog.hasAttribute('data-autoshow')) {   // ?add=1 / ?edit=ID / after a mistake: show it as a real dialog
+      catDialog.close();
+      catDialog.showModal();
+      var bad = $('[aria-invalid="true"]', catDialog) || dField('input[name="name"]');
+      if (bad) bad.focus();
+    }
+  }
+  $$('input[data-open-main]').forEach(function (inp) {
+    inp.form.addEventListener('submit', function () {
+      var row = inp.closest('li.catx'), det = row && $('details.catx-item', row);
+      inp.value = det && det.open ? inp.getAttribute('data-open-main') : '0';
+    });
+  });
+  // An open row menu lifts its row above the rows below it (also where CSS :has() is missing)
+  $$('.catx .row-menu').forEach(function (m) {
+    m.addEventListener('toggle', function () {
+      var row = m.closest('.catx-sub') || m.closest('.catx');
+      if (row) row.classList.toggle('menu-open', m.open);
+    });
+  });
+  var catFind = $('[data-cat-filter]');
+  if (catFind) {
+    var noMatch = $('[data-cat-nomatch]');
+    catFind.addEventListener('input', function () {
+      var q = catFind.value.trim().toLowerCase(), shown = 0;
+      $$('li.catx').forEach(function (li) {
+        var names = li.getAttribute('data-cat-names') || '';
+        var hit = !q || names.indexOf(q) >= 0;
+        li.hidden = !hit;
+        if (hit) shown++;
+        var own = ($('.catx-row .catx-name', li) || {}).textContent || '';
+        var det = $('details.catx-item', li);
+        var bySub = !!(q && hit && own.toLowerCase().indexOf(q) < 0);   // found in a sub-category: show it open
+        if (det && bySub && !det.open) { det.open = true; det.setAttribute('data-search-opened', ''); }
+        else if (det && !bySub && det.hasAttribute('data-search-opened')) { det.open = false; det.removeAttribute('data-search-opened'); }
+      });
+      if (noMatch) noMatch.hidden = shown > 0;
+    });
+  }
+
   // ---- Pop-up messages: show the close button (CSS fades normal messages out by itself) ----
   $$('[data-toast-close]').forEach(function (btn) {
     btn.hidden = false;

@@ -50,12 +50,12 @@ function admin_category_tree(string $group): array
     return $tree;
 }
 
-// Active top-level categories per team, for the team tabs.
+// Top-level categories per team (switched-off ones too), for the team tabs.
 function admin_category_counts(): array
 {
     $counts = array_fill_keys(array_keys(SUPPORT_GROUPS), 0);
     foreach (db()->query('SELECT support_group, COUNT(*) AS n FROM categories
-                          WHERE is_active = 1 AND request_type IS NOT NULL AND parent_id IS NULL GROUP BY support_group') as $r) {
+                          WHERE request_type IS NOT NULL AND parent_id IS NULL GROUP BY support_group') as $r) {
         if (isset($counts[$r['support_group']])) {
             $counts[$r['support_group']] = (int) $r['n'];
         }

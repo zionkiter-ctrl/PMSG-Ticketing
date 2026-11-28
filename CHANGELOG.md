@@ -1,5 +1,17 @@
 # Changelog
 
+## Categories page redesign (2026-11-28)
+
+No database changes. Same rules as module 4; only the page and its flow changed.
+
+### Changed
+- Categories: request-type tabs (Access / Incident / Service) under the team tabs, one list at a time (the ITG page
+  went from several screens to one). Each main category is a row that folds open to show its sub-categories and a
+  one-line "Add sub-category" (name, optional description, needs approval). Row actions (Edit, Move up / down,
+  Switch off / on) are in a "⋯" menu. Add and Edit open in a dialog (a page address too, so it works without
+  JavaScript; a mistake brings it back with the message and the text). "Find a category" filters as you type and
+  opens a category when a sub-category matches. Rows stay open after actions; tabs count every category.
+
 ## Module 4: Categories and Departments admin (2026-11-28)
 
 No database changes (the tables already had every field).
