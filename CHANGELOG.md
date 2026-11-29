@@ -1,5 +1,24 @@
 # Changelog
 
+## Module 6: Audit log viewer (2026-11-29)
+
+No database changes (reads the existing `audit_log` table).
+
+### Added
+- **Audit log** (`admin/audit.php`, IT Manager/Admin only, sidebar System administration). Read-only; nothing can be
+  changed or deleted from the page. Every recorded action in plain words (about 40 event names), coloured by how
+  much it matters (normal, worth a look, security problem); unknown future events still show, under Settings & reports.
+- "Last 7 days" cards: failed sign-ins, lock-outs, access refused, account changes, settings changes. Each card opens
+  exactly the events it counts (lock-outs and refusals turn amber when above zero).
+- Tabs with counts (All, Sign-in & security, Accounts, Tickets, Settings & reports, Access refused); period (today,
+  7 / 30 / 90 days, everything, custom dates; reversed dates are swapped); one event type; search by person, email,
+  details, IP address, ticket number or the event name shown on the page. 50 per page, filters kept when paging; an
+  old page number past the end shows the last page.
+- Details are shown as plain text (never as HTML); ticket numbers in them link to the ticket.
+- **Export CSV** of the filtered entries (up to 10,000, newest first; if there are more, the file ends with a note
+  saying so). Each export is itself recorded ("Audit log exported", with how many entries and which filters).
+- `lib/audit_view.php` (event names, groups, filters; plain functions, no HTML).
+
 ## Module 5: User management (2026-11-29)
 
 No database changes.

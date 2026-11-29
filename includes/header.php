@@ -57,7 +57,8 @@ if ($shell) {
             'Reports & Analytics' => ['reports' => ['Reports', 'admin/reports.php', 'bar-chart', 0]],
             'Users & Organization' => ['users'       => ['User Management', 'admin/users.php', 'users', 0],
                                        'departments' => ['Departments', 'admin/departments.php', 'building', 0]],
-            'System Administration' => ['categories' => ['Categories', 'admin/categories.php', 'list-tree', 0]]
+            'System Administration' => ['categories' => ['Categories', 'admin/categories.php', 'list-tree', 0],
+                                        'audit'      => ['Audit Log', 'admin/audit.php', 'shield-check', 0]]
                 + (phase4_ready() ? ['service' => ['Service Levels', 'admin/service_levels.php', 'clock', 0]] : [])
                 + (mail_test_mode() ? ['mailbox' => ['Test Mailbox', 'admin/mailbox.php', 'mail', 0]] : []),
             'My Requests' => $navMine,

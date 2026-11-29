@@ -3053,3 +3053,34 @@ details[open] > summary ~ * { animation: pmsg-fade .2s ease both; }
   .users-table th:nth-child(6) { width: 56px; }
   .users-table td { overflow-wrap: anywhere; }
 }
+
+
+/* ---------- Module 6 (2026-11-29): Audit log ---------- */
+.audit-watch-title { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.audit-toolbar .audit-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.audit-toolbar .audit-filter select { width: auto; min-height: 38px; border-radius: 999px; padding: 6px 34px 6px 14px; }
+.audit-toolbar .audit-filter .search-field { flex: 1 1 240px; }
+.audit-dates { display: inline-flex; align-items: center; gap: 6px; }
+.audit-dates[hidden] { display: none; }
+.audit-dates input { width: auto; min-height: 38px; border-radius: 999px; }
+.audit-count { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.audit-table td { vertical-align: top; font-size: 13.5px; }
+.audit-when { white-space: nowrap; }
+.audit-when time { display: block; font-weight: 600; }
+.audit-date, .audit-sub { display: block; color: var(--muted); font-size: 12px; }
+.audit-event { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; line-height: 1.5; }
+.audit-event-ok   { background: var(--ok-bg); color: var(--ok); }
+.audit-event-info { background: var(--info-bg); color: var(--info); }
+.audit-event-warn { background: var(--warn-bg); color: var(--warn); }
+.audit-event-bad  { background: var(--error-bg); color: var(--error); }
+.audit-table tr.audit-bad td:first-child { box-shadow: inset 3px 0 0 var(--error); }
+.audit-details { overflow-wrap: anywhere; max-width: 420px; }
+.audit-ip { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+@media (max-width: 820px) {
+  .audit-toolbar .audit-filter { min-width: 0; }
+  .audit-toolbar .audit-filter select { flex: 1 1 100%; width: 100%; min-width: 0; max-width: 100%; }
+  .audit-dates, .audit-dates input { flex: 1 1 100%; }
+  .audit-details { max-width: none; }
+  .audit-table tr.audit-bad td:first-child { box-shadow: none; }
+}
+.audit-watch .stat-on { border-color: var(--sc); box-shadow: 0 0 0 1px var(--sc) inset; }

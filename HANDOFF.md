@@ -49,8 +49,8 @@ work. Remaining modules in the agreed order (PLAN.md §6b keeps the same list wi
 | 3 | Live bell count (passive poll, like the chat) | **Done** (CHANGELOG "Module 3") |
 | 4 | Categories + departments admin | **Done** (CHANGELOG "Module 4") |
 | 5 | User management polish (edit name/email, search) | **Done** (CHANGELOG "Module 5") |
-| 6 | Audit log viewer | Next |
-| 7 | Settings page (SLA targets, office hours, auto-close) — **migration**, show first | |
+| 6 | Audit log viewer | **Done** (CHANGELOG "Module 6") |
+| 7 | Settings page (SLA targets, office hours, auto-close) — **migration**, show first | Next (migration 010 + backup first) |
 | 8 | Two-factor sign-in for staff — **migration**, show first | |
 | 9 | Backups + tested restore | |
 | 10 | Merge duplicates, canned replies — **migrations** | |
