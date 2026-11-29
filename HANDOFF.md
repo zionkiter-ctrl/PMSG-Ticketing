@@ -35,6 +35,9 @@ Working tree clean after this handoff commit.
   (`ticketing-storage\last_cleanup.txt`), sent 2 "Overdue" notices (PMSG-2026-000030).
   Turn off: `Disable-ScheduledTask -TaskName 'PMSG cron'` (back on: `Enable-ScheduledTask`).
   Remove: `Unregister-ScheduledTask -TaskName 'PMSG cron' -Confirm:$false`.
+- **Backups (module 9)**: the same task makes one restore-tested backup a day into `C:\xampp\ticketing-backups`
+  (`backup_path` in config.php; keep 30). Admin page `admin/backups.php` ("Back up now"). Restore only on the
+  server: `C:\xampp\php\php.exe C:\xampp\htdocs\ticketing\cron\restore.php [name]` (type RESTORE).
 
 ## 1c. Remaining modules (agreed 2026-11-24, one module at a time, stop for review after each)
 
@@ -51,8 +54,8 @@ work. Remaining modules in the agreed order (PLAN.md §6b keeps the same list wi
 | 5 | User management polish (edit name/email, search) | **Done** (CHANGELOG "Module 5") |
 | 6 | Audit log viewer | **Done** (CHANGELOG "Module 6") |
 | 7 | Settings page (SLA targets, office hours, auto-close) — **migration**, show first | **Done** (migration 010; CHANGELOG "Module 7") |
-| 8 | Two-factor sign-in for staff — **migration**, show first | Next (migration 011, show first) |
-| 9 | Backups + tested restore | |
+| 8 | Two-factor sign-in for staff — **migration**, show first | **Deferred** by the user 2026-11-29 (still in testing): do before real go-live / internet access |
+| 9 | Backups + tested restore | **Done** (no migration; CHANGELOG "Module 9") |
 | 10 | Merge duplicates, canned replies — **migrations** | |
 | 11 | Quality pass (tests, static analysis, security, accessibility) | |
 

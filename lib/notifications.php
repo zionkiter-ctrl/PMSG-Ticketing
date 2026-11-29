@@ -37,6 +37,7 @@ const NOTIFICATION_TYPES = [
     'transferred'      => 'Ticket moved to another team',   // module 1, 2026-11-24
     'sla_at_risk'      => 'Due soon',
     'sla_breached'     => 'Overdue',
+    'backup_failed'    => 'Backup failed',               // module 9: scheduled backup, to the IT Manager/Admin
 ];
 
 function notification_title(string $type): string
@@ -52,6 +53,7 @@ const NOTIFICATION_ICONS = [
     'requester_reply' => 'message', 'priority_changed' => 'activity', 'resolved' => 'check-circle',
     'reopened' => 'alert-triangle', 'confirmed' => 'ticket-check', 'closed' => 'ticket-check',
     'escalated' => 'arrow-up', 'sla_at_risk' => 'clock', 'sla_breached' => 'alert-triangle', 'transferred' => 'layers',
+    'backup_failed' => 'database',
 ];
 
 function notification_icon(string $type): string
@@ -122,7 +124,7 @@ function notification_email(string $name, string $type, string $message, ?string
     $where = $link ? "Open the ticket: {$link}" : "Sign in to {$app} to see it" . ($reference ? " ({$reference})." : '.');
 
     $text = "Hello {$first},\n\n{$message}\n\n{$where}\n\n"
-          . "You get this email because of your role on this ticket.\n{$app}";
+          . ($reference ? 'You get this email because of your role on this ticket.' : 'You get this email because you are the IT Manager/Admin.') . "\n{$app}";
 
     $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
     $action = $link
@@ -139,7 +141,7 @@ function notification_email(string $name, string $type, string $message, ?string
           . '<p style="margin:0 0 14px;font-size:15px">Hello ' . $h($first) . ',</p>'
           . '<p style="margin:0 0 18px;font-size:15px">' . $h($message) . '</p>'
           . $action
-          . '<p style="margin:0;font-size:12px;color:#5b6b7c">You get this email because of your role on this ticket.</p>'
+          . '<p style="margin:0;font-size:12px;color:#5b6b7c">' . ($reference ? 'You get this email because of your role on this ticket.' : 'You get this email because you are the IT Manager/Admin.') . '</p>'
           . '</td></tr></table></td></tr></table></body></html>';
     return [$subject, $text, $html];
 }
@@ -183,6 +185,14 @@ function own_notifications(int $userId, bool $unreadOnly, int $page = 1, int $pe
     );
     $st->execute([$userId]);
     return $st->fetchAll();
+}
+
+// The type of one of the person's notifications ('' if not theirs).
+function notification_type_of(int $userId, int $id): string
+{
+    $st = db()->prepare('SELECT type FROM notifications WHERE id = ? AND user_id = ?');
+    $st->execute([$id, $userId]);
+    return (string) $st->fetchColumn();
 }
 
 // Marks one of the person's own notifications read. Returns its ticket reference ('' if none), or null if

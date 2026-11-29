@@ -61,6 +61,7 @@ if ($shell) {
                                         'audit'      => ['Audit Log', 'admin/audit.php', 'shield-check', 0]]
                 + (phase4_ready() ? ['service' => ['Service Levels', 'admin/service_levels.php', 'clock', 0]] : [])
                 + (phase4_ready() && settings_ready() ? ['settings' => ['Settings', 'admin/settings.php', 'sliders', 0]] : [])
+                + ['backups' => ['Backups', 'admin/backups.php', 'database', 0]]
                 + (mail_test_mode() ? ['mailbox' => ['Test Mailbox', 'admin/mailbox.php', 'mail', 0]] : []),
             'My Requests' => $navMine,
             'Account' => $navAccount,

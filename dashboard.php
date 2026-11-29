@@ -55,6 +55,14 @@ $staffTeam = $staff ? user_group($me) : null;   // agents of one team: 'ITG' ...
 require __DIR__ . '/includes/header.php';
 ?>
 <?php /* Greeting banner in the portal's own colour, with a live clock (app.js keeps it current). */ ?>
+<?php if ($me['role'] === 'admin'):
+    require_once __DIR__ . '/lib/backup.php';
+    $lastGood = backup_last_good();
+    if (backup_stale($lastGood)): ?>
+  <div class="notice notice-warn backup-warn" role="status"><?= icon('database', 16) ?>
+    <span><?= $lastGood ? 'The last working backup is from ' . e(fmt_datetime((string) $lastGood['manifest']['created_at'])) . '.' : 'There is no working backup yet.' ?>
+      <a href="<?= e(url('admin/backups.php')) ?>">Open Backups</a></span></div>
+<?php endif; endif; ?>
 <div class="page-head dash-head dash-hero">
   <div>
     <p class="page-eyebrow"><time datetime="<?= e(date('Y-m-d')) ?>"><?= e(date('l, F j')) ?></time>

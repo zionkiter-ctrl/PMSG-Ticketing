@@ -114,6 +114,14 @@ return [
         'Remote / Work from home',
     ],
 
+    // ---- Backups (module 9; IT Manager/Admin: Backups page) ----
+    // One restore-tested backup a day (database + uploaded files), made by the scheduled task (cron/run.php).
+    // Keep them OUTSIDE the web folder. Best: a folder another drive or OneDrive copies (e.g. D:\pmsg-backups),
+    // so a broken disk does not take the backups with it. Empty = C:\xampp\ticketing-backups.
+    'backup_path'           => '',
+    'backup_keep'           => 30,   // how many backups to keep (3 to 365)
+    // 'mysql_bin'          => 'C:\xampp\mysql\bin',   // where mysqldump.exe / mysql.exe are (found automatically)
+
     // ---- How long data is kept (Philippine Data Privacy Act: no longer than needed) ----
     // Change the numbers here only. The clean-up job that applies them arrives with the Phase 4 scheduled tasks.
     'retention' => [

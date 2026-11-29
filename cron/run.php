@@ -2,7 +2,7 @@
 // All scheduled work in one script, for ONE Windows Task Scheduler task (every 5 minutes):
 //   C:\xampp\php\php.exe C:\xampp\htdocs\ticketing\cron\run.php
 // Sends queued email, sends "due soon" / "overdue" notices, closes resolved tickets nobody answered, and
-// (once a day) removes old technical data. Command line only.
+// (once a day) removes old technical data and makes a restore-tested backup (lib/backup.php). Command line only.
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
     exit;
@@ -10,6 +10,7 @@ if (PHP_SAPI !== 'cli') {
 require __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../lib/mailer.php';
 require_once __DIR__ . '/../lib/maintenance.php';
+require_once __DIR__ . '/../lib/backup.php';
 
 $line = static fn(string $s) => print(date('Y-m-d H:i:s') . ' ' . $s . "\n");
 
@@ -36,6 +37,12 @@ if (!is_file($marker) || filemtime($marker) < time() - 86400) {
     }
     $line('clean-up: kept until retention is confirmed: ' . implode(', ', $parts));
     @file_put_contents($marker, date('c'));
+}
+
+// One backup a day (module 9). Nothing to do most runs; a failed backup notifies the IT Manager/Admin.
+$b = backup_scheduled();
+if ($b !== '') {
+    $line($b);
 }
 
 // Messages queued by the jobs above go out in this same run.

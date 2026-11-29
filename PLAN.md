@@ -235,8 +235,8 @@ One module at a time (build → test on a throwaway copy → review → commit �
 | 5 | User management polish | Admin | No | S–M | ✅ 2026-11-29 |
 | 6 | Audit log viewer | Admin | No | M | ✅ 2026-11-29 |
 | 7 | Settings page (SLA targets, office hours, auto-close) | Admin | Yes | M | ✅ 2026-11-29 |
-| 8 | Two-factor sign-in for staff | Agents, Admin | Yes | L | |
-| 9 | Backups + tested restore | Admin | No | S–M | |
+| 8 | Two-factor sign-in for staff | Agents, Admin | Yes | L | Deferred (before go-live) |
+| 9 | Backups + tested restore | Admin | No | S–M | ✅ 2026-11-29 |
 | 10 | Merge duplicates, canned replies | Agents | Yes | M each | |
 | 11 | Quality pass (Phase 6) | All | No | L | |
 

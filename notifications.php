@@ -16,7 +16,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     switch ($action) {
         case 'open':
+            $type = notification_type_of($meId, $id);
             $ref = mark_notification_read($meId, $id);
+            if ($type === 'backup_failed') {
+                redirect('admin/backups.php');   // only ever sent to the IT Manager/Admin; the page checks the role
+            }
             // The ticket page checks permission itself (404 if the person may no longer see it).
             redirect($ref ? 'tickets/view.php?ref=' . rawurlencode($ref) : 'notifications.php');
 

@@ -1,5 +1,27 @@
 # Changelog
 
+## Module 9: Backups with a tested restore (2026-11-29)
+
+No database changes. Module 8 (two-factor sign-in) is deferred until before go-live, at the user's request.
+
+### Added
+- **Daily backup** (scheduled task "PMSG cron", `cron/run.php`): the whole database (`mysqldump`, one consistent
+  snapshot, gzip) and every uploaded file, into `backup_path` (default `C:\xampp\ticketing-backups`, outside the
+  web folder; a path inside it is refused). Files are kept once by their SHA-1 fingerprint, so 30 backups do not
+  mean 30 copies, and an older backup keeps the older version of a changed file. The newest 30 are kept
+  (`backup_keep`).
+- **Every backup is restore-tested**: loaded into a temporary database (dropped again), every table must come back
+  and every file must match its fingerprint. Result shown per backup.
+- **Backups page** (`admin/backups.php`, IT Manager/Admin): last working backup, list with sizes, ticket / people
+  counts and the test result, **Back up now**, where the backups are and how to restore. No download or restore
+  from the web on purpose.
+- A failed scheduled backup notifies the IT Manager/Admin (bell + email, at most once every 6 hours); the admin
+  dashboard warns when there is no working backup from the last 2 days. Audit events: backup made / failed /
+  restored.
+- **Restore** (`cron/restore.php`, command line on the server only): lists backups; with a name and the word
+  RESTORE it first backs up the current state, loads the copy (tables added later are removed), puts back the
+  files (checked against their fingerprints) and signs everyone out.
+
 ## Module 7: Settings page (2026-11-29)
 
 **Migration 010** (`database/migrations/010_settings.sql`, run by the user 2026-11-29): one new, empty table

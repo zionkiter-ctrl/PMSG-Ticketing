@@ -49,6 +49,9 @@ const AUDIT_EVENTS = [
     'audit_exported'             => ['Audit log exported (CSV)', 'settings', 'info'],
     'test_mailbox_read'          => ['Test mailbox email opened', 'settings', 'info'],
     'test_mailbox_cleared'       => ['Test mailbox emptied', 'settings', 'info'],
+    'backup_created'             => ['Backup made (restore-tested)', 'settings', 'ok'],
+    'backup_failed'              => ['Backup failed', 'settings', 'bad'],
+    'backup_restored'            => ['Backup restored', 'settings', 'bad'],
     // Access refused
     'access_denied'              => ['Page refused (no permission)', 'access', 'bad'],
     'ticket_access_denied'       => ['Ticket refused (not theirs)', 'access', 'bad'],
