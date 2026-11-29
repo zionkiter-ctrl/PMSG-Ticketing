@@ -3,6 +3,7 @@
 require __DIR__ . '/../includes/bootstrap.php';
 $me = require_login();
 require __DIR__ . '/../includes/ticket_ui.php';
+require_once __DIR__ . '/../lib/canned.php';   // module 10: saved replies (and merging, lib/merge.php)
 
 $ref = (string) ($_GET['ref'] ?? '');
 $ticket = find_ticket($ref);
@@ -31,6 +32,8 @@ $resolutionText = '';          // the solution note typed in the Manage box (kep
 $transferReason = '';
 $transferCategory = (int) ($_POST['to_category'] ?? 0);
 $approvalComment = '';
+$mergeRef = '';
+$mergeNote = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (post_was_too_large()) {
@@ -55,6 +58,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     $setStatus = $staff ? (string) ($_POST['set_status'] ?? '') : '';
                     $error = (string) add_reply($me, $ticket, $replyBody, $replyInternal, $valid, $setStatus);
+                    if ($error === '' && $staff) {
+                        canned_used((int) ($_POST['canned_id'] ?? 0), $ticket);   // a saved reply was used
+                    }
                     $done = $replyInternal ? 'Internal note added. Only support staff can see it.' : 'Your reply was added.';
                     if ($setStatus !== '') {
                         $done .= ' Status is now ' . status_label($setStatus) . '.';
@@ -96,6 +102,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     flash_set('ok', "Ticket {$ref} was moved to {$toTeam} support. The requester and the team were told.");
                     // Agents of the old team can no longer open it: back to the queue.
                     redirect($movedTicket && can_view_ticket($me, $movedTicket) ? $self : 'tickets/queue.php');
+                }
+                break;
+
+            case 'merge':
+                $mergeRef = strtoupper(clean_line((string) ($_POST['main_ref'] ?? '')));
+                $mergeNote = clean_text((string) ($_POST['merge_note'] ?? ''));
+                $error = (string) merge_ticket($me, $ticket, $mergeRef, $mergeNote);
+                $openBox = 'merge';
+                if ($error === '') {
+                    flash_set('ok', "Ticket {$ref} was merged into {$mergeRef}. Its requester was told and will hear when {$mergeRef} is fixed.");
+                    redirect('tickets/view.php?ref=' . rawurlencode($mergeRef));   // carry on with the main ticket
                 }
                 break;
 
@@ -214,10 +231,12 @@ $teamShort = support_group_label($ticket['support_group'], true);
   <?php if ($nextStep !== ''): ?><div class="hero-actions next-step"><?= $nextStep ?></div><?php endif; ?>
 </header>
 
-<?php /* Progress tracker (Figma stepsFor): where the ticket is, in plain steps. */ ?>
+<?php /* Progress tracker (Figma stepsFor): where the ticket is, in plain steps. Not on a merged duplicate: it is
+         closed but not fixed yet; the banner below says where the problem is handled. */ if (!is_merged($ticket)): ?>
 <section class="panel progress-panel" aria-label="Progress of this ticket">
   <?= progress_tracker(ticket_progress_steps($ticket, $timeline, $forRequester)) ?>
 </section>
+<?php endif; ?>
 
 <?php if ($error): ?>
   <div class="notice notice-error" role="alert"><?= e($error) ?></div>
@@ -289,6 +308,23 @@ $teamShort = support_group_label($ticket['support_group'], true);
   <?php endif; ?>
 <?php elseif ($forRequester && $ticket['status'] === 'escalated'): ?>
   <div class="notice notice-info" role="status">Your ticket was passed to a specialist for more help. You can still reply below.</div>
+<?php elseif (is_merged($ticket) && ($mainTicket = merged_into($ticket))):
+      $mainFull = find_ticket((string) $mainTicket['reference']);
+      $canOpenMain = $mainFull !== null && can_view_ticket($me, $mainFull);   // the requester only if it is their own ?>
+  <div class="notice notice-info notice-action merged-note" role="status">
+    <span><?= icon('layers', 16) ?>
+      <?php if (!$canOpenMain && in_array($mainTicket['status'], ['resolved', 'closed'], true)): ?>
+        This was the same problem as ticket <strong><?= e($mainTicket['reference']) ?></strong>, which <?= e(support_group_label($mainTicket['support_group'], true)) ?> support
+        has fixed. If it still does not work for you, raise a new ticket.
+      <?php elseif (!$canOpenMain): ?>
+        This is the same problem as ticket <strong><?= e($mainTicket['reference']) ?></strong>, which <?= e(support_group_label($mainTicket['support_group'], true)) ?> support
+        is working on (now: <?= e(strtolower(status_label((string) $mainTicket['status'], true))) ?>). Your ticket was joined to it, so you get a
+        notification here when it is fixed. Nothing else to do.
+      <?php else: ?>
+        Merged into <a href="<?= e(ticket_url((string) $mainTicket['reference'])) ?>"><strong><?= e($mainTicket['reference']) ?></strong></a>
+        (<?= e(strtolower(status_label((string) $mainTicket['status']))) ?>): the same problem is handled there<?= !empty($ticket['merged_at']) ? ' since ' . e(fmt_datetime((string) $ticket['merged_at'])) : '' ?>.
+      <?php endif; ?></span>
+  </div>
 <?php elseif (in_array($ticket['status'], FINAL_STATUSES, true)): ?>
   <div class="notice notice-info notice-action" role="status">
     <span>This ticket is <?= e(strtolower(status_label($ticket['status']))) ?> and can no longer be changed. Need more help? Raise a new ticket.</span>
@@ -349,6 +385,16 @@ $teamShort = support_group_label($ticket['support_group'], true);
               <div class="composer-tools">
                 <label for="attachments" class="composer-attach" title="Attach files (or paste a screenshot)">
                   <?= icon('paperclip', 18) ?><span class="visually-hidden">Attach files</span></label>
+                <?php if ($staff && ($cannedList = canned_for_ticket($ticket))): ?>
+                  <label for="canned-pick" class="visually-hidden">Insert a saved reply</label>
+                  <select id="canned-pick" class="composer-status composer-canned" data-canned-pick data-canned-target="body">
+                    <option value="">Saved replies…</option>
+                    <?php foreach ($cannedList as $c): ?>
+                      <option value="<?= (int) $c['id'] ?>" data-canned-text="<?= e(canned_fill((string) $c['body'], $ticket, $me)) ?>"><?= e($c['title']) ?></option>
+                    <?php endforeach; ?>
+                  </select>
+                  <input type="hidden" name="canned_id" value="<?= $error !== '' ? (int) ($_POST['canned_id'] ?? 0) : 0 ?>" data-canned-id>
+                <?php endif; ?>
                 <?php if ($staff): ?>
                   <label class="composer-toggle">
                     <input type="checkbox" name="internal" value="1" <?= $replyInternal ? 'checked' : '' ?>>
@@ -455,6 +501,20 @@ $teamShort = support_group_label($ticket['support_group'], true);
               <?php if ($staff && $ticket['escalation_reason']): ?><span class="side-sub"><?= e($ticket['escalation_reason']) ?></span><?php endif; ?></dd></div>
         <?php endif; ?>
       </dl>
+
+      <?php if ($dups = merged_duplicates($ticket)): ?>
+        <h3 class="side-group">Same problem reported by</h3>
+        <?php if ($staff): ?>
+          <ul class="merged-list">
+            <?php foreach ($dups as $d): ?>
+              <li><a href="<?= e(ticket_url((string) $d['reference'])) ?>" class="ref"><?= e($d['reference']) ?></a>
+                <span><?= e($d['requester_name']) ?></span></li>
+            <?php endforeach; ?>
+          </ul>
+        <?php else: ?>
+          <p class="side-sub"><?= count($dups) ?> other report<?= count($dups) === 1 ? ' was' : 's were' ?> joined to this ticket.</p>
+        <?php endif; ?>
+      <?php endif; ?>
 
       <h3 class="side-group">Timing</h3>
       <dl class="side-list">
@@ -580,6 +640,34 @@ $teamShort = support_group_label($ticket['support_group'], true);
                 The due times stay the same, except for categories that need approval: then it goes to the IT
                 Manager/Admin first and the due times start again once it is approved.</p>
               <p class="form-actions"><button type="submit" class="btn btn-quiet" data-busy-label="Moving…"><?= icon('arrow-right', 15) ?> Move ticket</button></p>
+            </form>
+          </details>
+        <?php endif; ?>
+
+        <?php if (can_merge_ticket($me, $ticket)): $mergeOptions = merge_candidates($me, $ticket); ?>
+          <details class="escalate-box merge-box" id="merge"<?= $openBox === 'merge' ? ' open' : '' ?>>
+            <summary><?= icon('layers', 15) ?> Merge into another ticket</summary>
+            <form method="post" action="<?= e(url($self)) ?>" data-busy-form
+                  data-confirm="Merge <?= e($ref) ?> into the ticket you typed? <?= e($ref) ?> will be closed and its requester told; the team carries on with the other ticket.">
+              <?= csrf_field() ?>
+              <input type="hidden" name="action" value="merge">
+              <label for="main_ref">Main ticket (the one to keep)</label>
+              <input id="main_ref" name="main_ref" type="text" required maxlength="30" list="merge-list" autocomplete="off"
+                     placeholder="e.g. <?= e(preg_replace('/\d+$/', '000051', $ref)) ?>" value="<?= e($mergeRef) ?>"
+                     <?= $openBox === 'merge' && $error !== '' ? 'aria-invalid="true" aria-describedby="merge-err"' : '' ?>>
+              <?php if ($mergeOptions): ?>
+                <datalist id="merge-list">
+                  <?php foreach ($mergeOptions as $o): ?>
+                    <option value="<?= e($o['reference']) ?>"><?= e(mb_strimwidth((string) $o['subject'], 0, 60, '…') . ' · ' . $o['requester_name']) ?></option>
+                  <?php endforeach; ?>
+                </datalist>
+              <?php endif; ?>
+              <label for="merge_note">Note for the team <span class="muted">(optional)</span></label>
+              <textarea id="merge_note" name="merge_note" rows="2" maxlength="<?= MERGE_NOTE_MAX ?>"><?= e($mergeNote) ?></textarea>
+              <?php if ($openBox === 'merge' && $error !== ''): ?><p class="field-error" id="merge-err"><?= e($error) ?></p><?php endif; ?>
+              <p class="hint">Use this when two tickets are about the same problem. This ticket is closed and its request is
+                copied to the main ticket as an internal note. Its requester is told now, and again when the main ticket is fixed.</p>
+              <p class="form-actions"><button type="submit" class="btn btn-quiet" data-busy-label="Merging…"><?= icon('layers', 15) ?> Merge ticket</button></p>
             </form>
           </details>
         <?php endif; ?>

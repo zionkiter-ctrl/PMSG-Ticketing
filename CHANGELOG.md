@@ -1,5 +1,26 @@
 # Changelog
 
+## Module 10: Merge duplicate tickets, saved replies (2026-11-29)
+
+**Migration 011** (`database/migrations/011_merge_canned.sql`, run by the user 2026-11-29): three empty columns on
+`tickets` (`merged_into_id`, `merged_at`, `merged_by`) and a new table `canned_replies` with four starter replies.
+
+### Added
+- **Merge into another ticket** (ticket page, Manage; the team's agents and the IT Manager/Admin): type or pick the
+  main ticket (suggestions: the team's open tickets, same category first). The duplicate is closed and shows
+  "Merged into …"; its request is copied to the main ticket as an internal note; both histories say so. The
+  duplicate's requester is told now, again when the main ticket is fixed, and if it turns out not to be fixed. They
+  keep seeing only their own ticket. Tickets from different people can be merged. No merging into itself, into a
+  closed or merged ticket; a ticket with duplicates can be merged on (they move along, no chains). A ticket that
+  has other people's reports joined to it cannot be cancelled by its requester. Reports leave duplicates out.
+- **Saved replies**: "Saved replies…" in the staff reply box puts a ready-made answer in the message with
+  `{name}`, `{ref}` and `{me}` filled in, to edit before sending (most used first). Page **Saved Replies**
+  (`tickets/canned.php`): the IT Manager/Admin manages all, agents their own team; add / edit in a dialog, switch
+  off / on (no delete), counts per team. Audit events: duplicate merged, saved reply added / changed.
+
+### Fixed
+- Ticket pages were a few pixels wider than a phone screen (390 px): the narrow layout column can now shrink.
+
 ## Module 9: Backups with a tested restore (2026-11-29)
 
 No database changes. Module 8 (two-factor sign-in) is deferred until before go-live, at the user's request.

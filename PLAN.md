@@ -237,7 +237,7 @@ One module at a time (build → test on a throwaway copy → review → commit �
 | 7 | Settings page (SLA targets, office hours, auto-close) | Admin | Yes | M | ✅ 2026-11-29 |
 | 8 | Two-factor sign-in for staff | Agents, Admin | Yes | L | Deferred (before go-live) |
 | 9 | Backups + tested restore | Admin | No | S–M | ✅ 2026-11-29 |
-| 10 | Merge duplicates, canned replies | Agents | Yes | M each | |
+| 10 | Merge duplicates, canned replies | Agents | Yes | M each | ✅ 2026-11-29 |
 | 11 | Quality pass (Phase 6) | All | No | L | |
 
 Module 1 result: 52/52 rule checks (good, wrong and stale input, every movable state, approval path), browser checks

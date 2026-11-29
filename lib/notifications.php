@@ -38,6 +38,8 @@ const NOTIFICATION_TYPES = [
     'sla_at_risk'      => 'Due soon',
     'sla_breached'     => 'Overdue',
     'backup_failed'    => 'Backup failed',               // module 9: scheduled backup, to the IT Manager/Admin
+    'merged'           => 'Joined to another ticket',    // module 10
+    'merged_fixed'     => 'Fixed',
 ];
 
 function notification_title(string $type): string
@@ -53,7 +55,7 @@ const NOTIFICATION_ICONS = [
     'requester_reply' => 'message', 'priority_changed' => 'activity', 'resolved' => 'check-circle',
     'reopened' => 'alert-triangle', 'confirmed' => 'ticket-check', 'closed' => 'ticket-check',
     'escalated' => 'arrow-up', 'sla_at_risk' => 'clock', 'sla_breached' => 'alert-triangle', 'transferred' => 'layers',
-    'backup_failed' => 'database',
+    'backup_failed' => 'database', 'merged' => 'layers', 'merged_fixed' => 'check-circle',
 ];
 
 function notification_icon(string $type): string
@@ -358,6 +360,13 @@ function notify_status_changed(array $ticket, string $from, string $to, int $act
     } elseif ($to === 'resolved') {
         notify([$requester], $id, 'resolved', "{$team} resolved {$subject}. Please confirm it is fixed.", $actorId);
         notify(manager_ids(), $id, 'resolved', "{$subject} was resolved by {$team}.", $actorId);
+        notify_merged_requesters($ticket, true, $actorId);   // people whose duplicate was merged into this one
+    }
+    if ($from === 'resolved' && $to !== 'closed') {   // not fixed after all: duplicates' requesters hear it too
+        notify_merged_requesters($ticket, false, $actorId);
+    }
+    if ($to === 'waiting' || $to === 'resolved') {
+        // handled above
     } elseif ($from === 'resolved' && $byRequester && in_array($to, ['open', 'new', 'reopened'], true)) {
         $who = (string) ($ticket['requester_name'] ?? 'The requester');
         $owners = $assigneeId !== null ? [$assigneeId] : team_agent_ids($ticket['support_group']);

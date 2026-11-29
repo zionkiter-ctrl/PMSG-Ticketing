@@ -54,7 +54,8 @@ function report_tickets(?string $from, string $to): array
     $p4 = phase4_ready();
     $extra = $p4 ? 't.csat_rating, t.csat_comment, t.csat_at, t.sla_paused_minutes'
                  : 'NULL AS csat_rating, NULL AS csat_comment, NULL AS csat_at, 0 AS sla_paused_minutes';
-    $where = 't.created_at < ? + INTERVAL 1 DAY' . ($from !== null ? ' AND t.created_at >= ?' : '');
+    $where = 't.created_at < ? + INTERVAL 1 DAY' . ($from !== null ? ' AND t.created_at >= ?' : '')
+           . (merge_ready() ? ' AND t.merged_into_id IS NULL' : '');   // a merged duplicate is not separate work
     $st = db()->prepare(
         "SELECT t.id, t.reference, t.subject, t.status, t.priority, t.support_group, t.request_type, t.approval_status,
                 t.approval_decided_at, t.created_at, t.first_response_at, t.due_resolution_at, t.closed_at,

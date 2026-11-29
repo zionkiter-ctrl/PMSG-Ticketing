@@ -124,6 +124,9 @@ CREATE TABLE IF NOT EXISTS tickets (
   urgency            ENUM('low','medium','high') NULL,
   status             ENUM('pending_approval','new','open','in_progress','waiting','escalated','reopened',
                           'resolved','closed','cancelled','rejected') NOT NULL DEFAULT 'new',
+  merged_into_id     INT UNSIGNED NULL,          -- closed as a duplicate of this ticket (migration 011)
+  merged_at          DATETIME     NULL,
+  merged_by          INT UNSIGNED NULL,
   due_response_at    DATETIME     NULL,
   due_resolution_at  DATETIME     NULL,
   first_response_at  DATETIME     NULL,
@@ -156,12 +159,15 @@ CREATE TABLE IF NOT EXISTS tickets (
   KEY idx_tickets_approval (approval_status, created_at),
   KEY idx_tickets_group_status (support_group, status),
   KEY idx_tickets_approver (approver_id),
+  KEY idx_tickets_merged_into (merged_into_id),
   CONSTRAINT fk_tickets_requester  FOREIGN KEY (requester_id)  REFERENCES users (id),
   CONSTRAINT fk_tickets_assignee   FOREIGN KEY (assignee_id)   REFERENCES users (id),
   CONSTRAINT fk_tickets_category   FOREIGN KEY (category_id)   REFERENCES categories (id),
   CONSTRAINT fk_tickets_department FOREIGN KEY (department_id) REFERENCES departments (id),
   CONSTRAINT fk_tickets_approver   FOREIGN KEY (approver_id)   REFERENCES users (id),
-  CONSTRAINT fk_tickets_escalated_to FOREIGN KEY (escalated_to) REFERENCES users (id)
+  CONSTRAINT fk_tickets_escalated_to FOREIGN KEY (escalated_to) REFERENCES users (id),
+  CONSTRAINT fk_tickets_merged_into FOREIGN KEY (merged_into_id) REFERENCES tickets (id),
+  CONSTRAINT fk_tickets_merged_by   FOREIGN KEY (merged_by)      REFERENCES users (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Replies. is_internal = 1 is an IT-staff-only note: never shown to employees (filtered in SQL).
@@ -498,9 +504,41 @@ CREATE TABLE IF NOT EXISTS settings (
   CONSTRAINT fk_settings_updated_by FOREIGN KEY (updated_by) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Canned replies (migration 011). Placeholders filled in when inserted: {name} = the requester's first name,
+--    {ref} = the ticket number, {me} = the support person's name.
+CREATE TABLE IF NOT EXISTS canned_replies (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  title         VARCHAR(100) NOT NULL,                       -- shown in the list, e.g. "Need more information"
+  body          TEXT         NOT NULL,
+  support_group ENUM('ITG','CCG','TSG','IMS') NULL,          -- NULL = every team
+  is_active     TINYINT(1)   NOT NULL DEFAULT 1,             -- switched off instead of deleted
+  use_count     INT UNSIGNED NOT NULL DEFAULT 0,             -- most used first
+  created_by    INT UNSIGNED NULL,
+  updated_by    INT UNSIGNED NULL,
+  created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_canned_group (support_group, is_active),
+  CONSTRAINT fk_canned_created_by FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_canned_updated_by FOREIGN KEY (updated_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO canned_replies (title, body)
+SELECT * FROM (
+  SELECT 'Looking into it' AS title,
+         'Hi {name},\n\nThank you for reporting this. I am looking into it now and will update you here as soon as I know more.\n\n{me}' AS body
+  UNION ALL SELECT 'Need more information',
+         'Hi {name},\n\nTo help you faster, could you tell us:\n- when the problem started\n- the exact error message (a screenshot helps)\n- whether anyone else near you has the same problem\n\nThank you,\n{me}'
+  UNION ALL SELECT 'Please restart and try again',
+         'Hi {name},\n\nPlease save your work, restart your computer and try again. If the problem is still there, reply here and we will continue.\n\n{me}'
+  UNION ALL SELECT 'Fixed - please confirm',
+         'Hi {name},\n\nThis should now be fixed. Please check and use "Yes, it''s fixed" on {ref}, or reply here if it still does not work.\n\n{me}'
+) AS starter
+WHERE NOT EXISTS (SELECT 1 FROM canned_replies);
+
 INSERT IGNORE INTO schema_migrations (version) VALUES
   ('001_initial'), ('002_auth_hardening'), ('003_core_ticketing'), ('004_request_types_approval'), ('005_user_departments'),
-  ('006_password_reset'), ('007_four_teams'), ('008_ticket_drafts'), ('009_phase4'), ('010_settings');
+  ('006_password_reset'), ('007_four_teams'), ('008_ticket_drafts'), ('009_phase4'), ('010_settings'), ('011_merge_canned');
 
 -- The first admin account is created by opening setup.php in the browser
 -- (it hashes the password properly). No passwords are stored in this file.

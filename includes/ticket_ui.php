@@ -234,6 +234,9 @@ function event_text(array $ev, bool $forRequester): string
         'escalated'        => $who . ' escalated the ticket to <strong>' . e($new) . '</strong> (' . e($old) . ')',
         'rated'            => $who . ' rated the help ' . (int) $new . ' out of 5',
         'auto_closed'      => 'The ticket was closed automatically: no reply after it was resolved',
+        'merged_into'      => $who . ' joined this ticket to <strong>' . e($new) . '</strong>: the same problem, handled there',
+        'merged_from'      => $forRequester ? 'Another report of the same problem was joined to this ticket'
+                              : $who . ' merged <strong>' . e($new) . '</strong> into this ticket (the same problem)',
         'transferred'      => $who . ' moved the ticket from ' . e(support_group_label($old, true)) . ' support to <strong>'
                               . e(support_group_label($new, true)) . ' support</strong>',
         default            => $who . ' updated the ticket',

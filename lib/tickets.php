@@ -9,6 +9,7 @@ require_once __DIR__ . '/uploads.php';
 require_once __DIR__ . '/notifications.php';
 require_once __DIR__ . '/sla.php';
 require_once __DIR__ . '/settings.php';
+require_once __DIR__ . '/merge.php';   // module 10
 
 const TICKET_STATUSES   = ['pending_approval', 'new', 'open', 'in_progress', 'waiting', 'escalated', 'reopened', 'resolved', 'closed', 'cancelled', 'rejected'];
 const WORK_STATUSES     = ['new', 'open', 'in_progress', 'waiting', 'escalated', 'reopened', 'resolved', 'closed', 'cancelled'];  // what support teams handle
@@ -261,9 +262,11 @@ function can_reply(array $user, array $ticket): bool
     return is_staff($user) || $ticket['status'] !== 'resolved';
 }
 
+// Not when other people's reports were merged into it: their problem would be left behind (module 10).
 function can_cancel_ticket(array $user, array $ticket): bool
 {
-    return is_requester($user, $ticket) && in_array($ticket['status'], ['new', 'pending_approval'], true);
+    return is_requester($user, $ticket) && in_array($ticket['status'], ['new', 'pending_approval'], true)
+        && !has_merged_duplicates($ticket);
 }
 
 function can_reopen_ticket(array $user, array $ticket): bool

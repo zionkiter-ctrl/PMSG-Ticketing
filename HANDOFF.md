@@ -21,7 +21,7 @@ Read this first, then PLAN.md (§6 phases, §8 open items), RULES.md, the top of
 | "Needs your attention" for staff too, always shown ("You're all caught up") | `5179416` |
 | UI/UX review list saved for later | `18997b1` (UI-REVIEW.md) |
 
-Live database (`ticketing`, XAMPP MariaDB) has migrations **001–010** applied (008 and 009 run by the user on 2026-11-23, 010 `settings` on 2026-11-29).
+Live database (`ticketing`, XAMPP MariaDB) has migrations **001–011** applied (008 and 009 run by the user on 2026-11-23, 010 `settings` and 011 `merge_canned` on 2026-11-29).
 Working tree clean after this handoff commit.
 
 ## 1b. Setup on this PC (done 2026-11-24)
@@ -56,7 +56,7 @@ work. Remaining modules in the agreed order (PLAN.md §6b keeps the same list wi
 | 7 | Settings page (SLA targets, office hours, auto-close) — **migration**, show first | **Done** (migration 010; CHANGELOG "Module 7") |
 | 8 | Two-factor sign-in for staff — **migration**, show first | **Deferred** by the user 2026-11-29 (still in testing): do before real go-live / internet access |
 | 9 | Backups + tested restore | **Done** (no migration; CHANGELOG "Module 9") |
-| 10 | Merge duplicates, canned replies — **migrations** | |
+| 10 | Merge duplicates, canned replies — **migrations** | **Done** (migration 011; CHANGELOG "Module 10") |
 | 11 | Quality pass (tests, static analysis, security, accessibility) | |
 
 Module 1 rules (lib/tickets.php): `resolve_ticket()` — resolving always needs a public solution note (10+ characters);

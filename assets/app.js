@@ -883,6 +883,25 @@
     });
   });
 
+  // ---- Saved replies (module 10): picking one puts its text in the message box, ready to edit. Nothing is sent. ----
+  // Text already in the box is kept; the reply goes after it. The hidden canned_id lets the server count its use.
+  $$('select[data-canned-pick]').forEach(function (sel) {
+    sel.addEventListener('change', function () {
+      var opt = sel.options[sel.selectedIndex];
+      var ta = document.getElementById(sel.getAttribute('data-canned-target'));
+      if (!opt || !opt.value || !ta) return;
+      var text = opt.getAttribute('data-canned-text') || '';
+      var current = ta.value.replace(/\s+$/, '');
+      ta.value = current ? current + '\n\n' + text : text;
+      var id = sel.form && $('[data-canned-id]', sel.form);
+      if (id) id.value = opt.value;
+      sel.value = '';
+      ta.dispatchEvent(new Event('input', { bubbles: true }));   // grows the box
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    });
+  });
+
   // ---- Warn before leaving a page with text that was not sent (Part C) ----
   // Forms with data-warn-unsaved: new ticket, reply, reopen. No warning once the form is sent or saved as a draft.
   // data-warn-unsaved="dirty": the page came back with a mistake, so its text is not sent yet either.
