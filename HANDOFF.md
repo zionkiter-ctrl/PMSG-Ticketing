@@ -48,8 +48,8 @@ work. Remaining modules in the agreed order (PLAN.md §6b keeps the same list wi
 | 2 | Design pass on the staff pages (Queue first, Approvals, Users, Reports, Service levels, Notifications, staff dashboard) | **Done** (CHANGELOG "Module 2") |
 | 3 | Live bell count (passive poll, like the chat) | **Done** (CHANGELOG "Module 3") |
 | 4 | Categories + departments admin | **Done** (CHANGELOG "Module 4") |
-| 5 | User management polish (edit name/email, search) | Next |
-| 6 | Audit log viewer | |
+| 5 | User management polish (edit name/email, search) | **Done** (CHANGELOG "Module 5") |
+| 6 | Audit log viewer | Next |
 | 7 | Settings page (SLA targets, office hours, auto-close) — **migration**, show first | |
 | 8 | Two-factor sign-in for staff — **migration**, show first | |
 | 9 | Backups + tested restore | |

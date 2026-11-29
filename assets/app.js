@@ -330,6 +330,88 @@
     });
   }
 
+  // ---- Dialogs (<dialog data-modal>), e.g. User management. Openers: [data-modal-open="<dialog id>"] with
+  // data-modal-mode (shown titles / action from "mode:value,mode:value" lists) and data-modal-fill (JSON: field name
+  // -> value; [data-modal-text="key"] gets the text). Without JavaScript the openers are plain links to a page
+  // address that shows the same dialog. Closes with Escape, Cancel / ×, or a click on the dimmed background. ----
+  $$('dialog[data-modal]').forEach(function (dlg) {
+    if (!dlg.showModal) return;
+    var params = (dlg.getAttribute('data-modal-params') || '').split(',').filter(Boolean);
+    var pick = function (list, mode) {
+      var out = null;
+      list.split(',').forEach(function (pair) { var i = pair.indexOf(':'); if (pair.slice(0, i) === mode) out = pair.slice(i + 1); });
+      return out;
+    };
+    var syncRole = function () {   // fields that only apply to one role (support team: agents)
+      var r = $('input[name="role"]:checked', dlg);
+      $$('[data-role-only]', dlg).forEach(function (el) { el.hidden = !r || el.getAttribute('data-role-only') !== r.value; });
+    };
+    $$('input[name="role"]', dlg).forEach(function (r) { r.addEventListener('change', syncRole); });
+    var cleanUrl = function () {
+      var u = new URL(location.href), changed = false;
+      params.forEach(function (p) { if (u.searchParams.has(p)) { u.searchParams.delete(p); changed = true; } });
+      if (changed) history.replaceState(null, '', u.pathname + u.search + u.hash);
+    };
+    var open = function (mode, data) {
+      if (mode) {
+        $$('[data-modal-title]', dlg).forEach(function (el) { var v = pick(el.getAttribute('data-modal-title'), mode); if (v !== null) el.textContent = v; });
+        $$('[data-modal-mode-field]', dlg).forEach(function (el) { var v = pick(el.getAttribute('data-modal-mode-field'), mode); if (v !== null) el.value = v; });
+      }
+      Object.keys(data || {}).forEach(function (key) {
+        $$('[name="' + key + '"]', dlg).forEach(function (el) {
+          if (el.type === 'radio') { el.checked = String(el.value) === String(data[key]); }
+          else if (el.type === 'checkbox') { el.checked = !!data[key]; }
+          else if (el.tagName === 'SELECT') {
+            $$('option[data-modal-extra]', el).forEach(function (o) { o.remove(); });
+            var has = $$('option', el).some(function (o) { return o.value === String(data[key]); });
+            if (!has && data[key + '_label']) {   // a value that can no longer be chosen (e.g. a switched-off department)
+              var o = document.createElement('option');
+              o.value = data[key]; o.textContent = data[key + '_label']; o.setAttribute('data-modal-extra', '');
+              el.appendChild(o);
+            }
+            el.value = data[key];
+          } else { el.value = data[key]; }
+        });
+        $$('[data-modal-text="' + key + '"]', dlg).forEach(function (el) { el.textContent = data[key]; });
+      });
+      $$('select[data-modal-hide-own] option', dlg).forEach(function (o) {   // not the person themselves
+        o.hidden = o.disabled = !!(data && data.user_id && o.value === String(data.user_id));
+      });
+      if (data && 'self' in data) {   // your own role cannot be changed
+        $$('input[name="role"]', dlg).forEach(function (r) { r.disabled = !!data.self && !r.checked; });
+      }
+      $$('.field-error', dlg).forEach(function (el) { el.remove(); });
+      syncRole();
+      if (dlg.open) dlg.close();
+      dlg.showModal();
+      var first = $('input:not([type=hidden]):not([disabled]), select', dlg);
+      if (first) first.focus();
+    };
+    $$('[data-modal-open="' + dlg.id + '"]').forEach(function (a) {
+      a.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        var menu = a.closest('details[data-dropdown]'); if (menu) menu.open = false;
+        var data = {};
+        try { data = JSON.parse(a.getAttribute('data-modal-fill') || '{}'); } catch (err) { data = {}; }
+        open(a.getAttribute('data-modal-mode'), data);
+      });
+    });
+    $$('[data-modal-close]', dlg).forEach(function (a) {
+      a.addEventListener('click', function (ev) { ev.preventDefault(); dlg.close(); });
+    });
+    var pressed = false;
+    dlg.addEventListener('mousedown', function (ev) { pressed = ev.target === dlg; });
+    dlg.addEventListener('click', function (ev) { if (ev.target === dlg && pressed) dlg.close(); });
+    dlg.addEventListener('close', cleanUrl);
+    syncRole();
+    if (dlg.hasAttribute('data-autoshow')) {   // shown by the page (address or after a mistake): make it a real dialog
+      dlg.close();
+      dlg.showModal();
+      var bad = $('[aria-invalid="true"], input:not([type=hidden]):not([disabled])', dlg);
+      if (bad) bad.focus();
+    }
+  });
+
   // ---- Pop-up messages: show the close button (CSS fades normal messages out by itself) ----
   $$('[data-toast-close]').forEach(function (btn) {
     btn.hidden = false;

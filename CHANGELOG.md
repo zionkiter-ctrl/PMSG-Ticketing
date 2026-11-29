@@ -1,5 +1,24 @@
 # Changelog
 
+## Module 5: User management (2026-11-29)
+
+No database changes.
+
+### Added
+- **Edit details** in one dialog: name, email, role, support team (agents), department (required for employees),
+  saved together (replaces the dropdowns that changed role / team / department at once). Your own role is locked.
+  A new email clears old sign-in lockouts and signs the person out (they sign in with the new email).
+- **Hand over tickets**: move everything a person still holds (open, in progress, waiting, escalated, reopened,
+  resolved) to someone who works that ticket's team, or back to the team queue (unassigned and New; a resolved
+  ticket stays resolved and a reopen then tells the whole team). History line, notification and audit per ticket.
+- Nobody is left holding tickets they can no longer work: deactivating someone, changing an agent / admin to
+  employee, or moving an agent to another team is refused while they hold tickets that change would strand.
+- Filters: tabs (All, Employees, Agents, IT Manager/Admin, Pending first sign-in, Inactive) with counts, team /
+  department, search (server side, works without JavaScript); clickable stat cards; open-ticket count per person.
+- Row actions in a "⋯" menu (Edit details, Hand over tickets, Reset password, Deactivate / Reactivate). Add / Edit /
+  Hand over open in a dialog (a page address too: ?add=1, ?edit=ID, ?handover=ID).
+- `lib/users_admin.php` (rules); a reusable dialog helper in app.js (`dialog[data-modal]`).
+
 ## Categories page redesign (2026-11-28)
 
 No database changes. Same rules as module 4; only the page and its flow changed.

@@ -232,7 +232,7 @@ One module at a time (build → test on a throwaway copy → review → commit �
 | 2 | Design pass on the staff pages | Agents, Admin | No | M | ✅ 2026-11-25 |
 | 3 | Live bell count | All | No | S | ✅ 2026-11-26 |
 | 4 | Categories + departments admin | Admin | No | M–L | ✅ 2026-11-28 |
-| 5 | User management polish | Admin | No | S–M | |
+| 5 | User management polish | Admin | No | S–M | ✅ 2026-11-29 |
 | 6 | Audit log viewer | Admin | No | M | |
 | 7 | Settings page (SLA targets, office hours, auto-close) | Admin | Yes | M | |
 | 8 | Two-factor sign-in for staff | Agents, Admin | Yes | L | |
