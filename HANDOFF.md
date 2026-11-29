@@ -21,7 +21,7 @@ Read this first, then PLAN.md (§6 phases, §8 open items), RULES.md, the top of
 | "Needs your attention" for staff too, always shown ("You're all caught up") | `5179416` |
 | UI/UX review list saved for later | `18997b1` (UI-REVIEW.md) |
 
-Live database (`ticketing`, XAMPP MariaDB) has migrations **001–009** applied (008 and 009 run by the user on 2026-11-23).
+Live database (`ticketing`, XAMPP MariaDB) has migrations **001–010** applied (008 and 009 run by the user on 2026-11-23, 010 `settings` on 2026-11-29).
 Working tree clean after this handoff commit.
 
 ## 1b. Setup on this PC (done 2026-11-24)
@@ -50,8 +50,8 @@ work. Remaining modules in the agreed order (PLAN.md §6b keeps the same list wi
 | 4 | Categories + departments admin | **Done** (CHANGELOG "Module 4") |
 | 5 | User management polish (edit name/email, search) | **Done** (CHANGELOG "Module 5") |
 | 6 | Audit log viewer | **Done** (CHANGELOG "Module 6") |
-| 7 | Settings page (SLA targets, office hours, auto-close) — **migration**, show first | Next (migration 010 + backup first) |
-| 8 | Two-factor sign-in for staff — **migration**, show first | |
+| 7 | Settings page (SLA targets, office hours, auto-close) — **migration**, show first | **Done** (migration 010; CHANGELOG "Module 7") |
+| 8 | Two-factor sign-in for staff — **migration**, show first | Next (migration 011, show first) |
 | 9 | Backups + tested restore | |
 | 10 | Merge duplicates, canned replies — **migrations** | |
 | 11 | Quality pass (tests, static analysis, security, accessibility) | |

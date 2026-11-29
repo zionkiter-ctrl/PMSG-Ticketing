@@ -17,14 +17,14 @@ function office_hours(): ?array
     if ($hours !== false) {
         return $hours;
     }
-    $days = array_values(array_filter(array_map('intval', (array) (cfg('office_days') ?? [1, 2, 3, 4, 5])),
-        fn(int $d): bool => $d >= 1 && $d <= 7));
+    // Settings page values (migration 010) win over config.php - lib/settings.php
+    $days = setting_office_days();
     $toMin = static function ($hm): ?int {
         return preg_match('/^(\d{1,2}):(\d{2})$/', (string) $hm, $m) && (int) $m[1] < 24 && (int) $m[2] < 60
             ? (int) $m[1] * 60 + (int) $m[2] : null;
     };
-    $start = $toMin(cfg('office_start') ?? '08:00');
-    $end = $toMin(cfg('office_end') ?? '17:00');
+    $start = $toMin(setting_office_time('start'));
+    $end = $toMin(setting_office_time('end'));
     $hours = ($days && $start !== null && $end !== null && $end > $start) ? [$days, $start, $end] : null;
     return $hours;
 }

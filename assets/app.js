@@ -891,10 +891,14 @@
     var leaving = false;
     var isDirty = function (form) {
       if (form.getAttribute('data-warn-unsaved') === 'dirty') return true;
-      return $$('textarea, input[type=text], input[type=search], input[type=file]', form).some(function (el) {
+      var all = form.hasAttribute('data-warn-all-fields');   // settings forms: numbers, times, ticks and lists too
+      return $$('textarea, input[type=text], input[type=search], input[type=file]' + (all ? ', input[type=number], input[type=time]' : ''), form).some(function (el) {
         if (el.type === 'file') return el.files && el.files.length > 0;
         return el.value.trim() !== el.defaultValue.trim();
-      });
+      }) || (all && ($$('input[type=checkbox]', form).some(function (el) { return el.checked !== el.defaultChecked; })
+        || $$('select', form).some(function (el) {
+          return Array.prototype.some.call(el.options, function (o) { return o.selected !== o.defaultSelected; });
+        })));
     };
     window.addEventListener('beforeunload', function (ev) {
       if (leaving) return;

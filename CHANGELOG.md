@@ -1,5 +1,29 @@
 # Changelog
 
+## Module 7: Settings page (2026-11-29)
+
+**Migration 010** (`database/migrations/010_settings.sql`, run by the user 2026-11-29): one new, empty table
+`settings` (key, value, who changed it, when). A setting with no saved row keeps its `config.php` value.
+
+### Added
+- **Settings** (`admin/settings.php`, IT Manager/Admin only, sidebar System administration; hidden until migrations
+  009 and 010 have run). One form, one Save:
+  - **Due-time targets** per priority (first reply, resolved) as a number plus minutes / hours / office days.
+    Checked: first reply 5 min to 10 office days, resolved 15 min to 60 office days and not before the first reply,
+    and a more urgent priority never gets more time than a less urgent one.
+  - **Office hours**: office days (Mon to Sun pills) and opening / closing time (at least one hour apart).
+  - **Waiting periods**: auto-close resolved tickets after 1 to 60 days; delete saved drafts after 7 to 365 days.
+- Mistakes are shown under each field and nothing is saved; what was typed stays. A warning appears when leaving
+  with unsaved changes. Every save writes one audit entry listing each change in plain words ("Auto-close (days):
+  7 → 9"); changing the office hours also records that office-day targets now mean the new day length.
+- Targets saved in office days stay "office days" when the office hours change.
+- `lib/settings.php` (reading, checking and saving); `sliders` and `calendar` icons.
+
+### Changed
+- Due times (`sla_minutes()`), office hours (`office_hours()`), auto-close and draft clean-up read the Settings
+  page first, then `config.php`. New targets apply to new tickets and to priority changes; existing due times stay.
+- Service levels page links to Settings instead of saying "set in config.php"; FAQs show the auto-close days in use.
+
 ## Module 6: Audit log viewer (2026-11-29)
 
 No database changes (reads the existing `audit_log` table).

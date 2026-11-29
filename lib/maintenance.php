@@ -10,7 +10,7 @@ require_once __DIR__ . '/tickets.php';
 
 function auto_close_days(): int
 {
-    return max(1, (int) (cfg('auto_close_days') ?? 7));
+    return setting_days('auto_close_days', 7);   // Settings page, else config.php
 }
 
 // Returns the number of tickets closed. Each one gets a timeline entry by "System" and the requester is told.
@@ -81,7 +81,7 @@ function cleanup(): array
 {
     $r = (array) (cfg('retention') ?? []);
     $tech = max(7, (int) ($r['technical_days'] ?? 30));
-    $draftDays = max(7, (int) (cfg('drafts_keep_days') ?? 30));
+    $draftDays = setting_days('drafts_keep_days', 30);
     $pdo = db();
     $deleted = [];
     $deleted['sent or failed emails'] = $pdo->exec("DELETE FROM email_queue WHERE status IN ('sent','failed')

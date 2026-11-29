@@ -121,7 +121,8 @@ require __DIR__ . '/../includes/header.php';
 <section class="panel" aria-labelledby="hours-h">
   <h2 id="hours-h" class="no-top">Office hours and targets</h2>
   <p class="hint">Due times count office hours only and stop while a ticket waits on the requester.
-    These values are set in <code>config.php</code>.</p>
+    <?php if (settings_ready()): ?><a href="<?= e(url('admin/settings.php')) ?>">Change them on Settings</a>.
+    <?php else: ?>These values are set in <code>config.php</code>.<?php endif; ?></p>
   <dl class="meta">
     <dt>Office days</dt>
     <dd><?= $hours ? e(implode(', ', array_map(fn(int $d): string => $dayNames[$d], $hours[0]))) : 'Not set: due times use calendar time' ?></dd>
@@ -131,7 +132,7 @@ require __DIR__ . '/../includes/header.php';
       <dt><?= e(priority_label($p)) ?></dt><dd>First reply in <?= e($fmtMinutes($resp)) ?> · resolve in <?= e($fmtMinutes($res)) ?></dd>
     <?php endforeach; ?>
     <dt>"Due soon"</dt><dd>Less than <?= SLA_AT_RISK_MINUTES / 60 ?> office hours or <?= (int) (SLA_AT_RISK_SHARE * 100) ?>% of the time left</dd>
-    <dt>Auto-close</dt><dd>Resolved tickets close after <?= max(1, (int) (cfg('auto_close_days') ?? 7)) ?> days without an answer</dd>
+    <dt>Auto-close</dt><dd>Resolved tickets close after <?= setting_days('auto_close_days', 7) ?> days without an answer</dd>
   </dl>
 </section>
 

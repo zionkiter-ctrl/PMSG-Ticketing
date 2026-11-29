@@ -70,7 +70,7 @@ if (phase4_ready()) {   // Phase 4 statuses and the automatic close
            'reopened'  => 'You said it is still not fixed; the team is looking at it again.']
         + array_slice($statuses, 5, null, true);
     $statuses['resolved'] = 'The team thinks it is fixed. Confirm it (and rate the help), or say it is still a problem. '
-        . 'With no answer it closes by itself after ' . max(1, (int) (cfg('auto_close_days') ?? 7)) . ' days.';
+        . 'With no answer it closes by itself after ' . setting_days('auto_close_days', 7) . ' days.';
 }
 
 $page_title = 'FAQs';

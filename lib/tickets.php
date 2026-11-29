@@ -8,6 +8,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/uploads.php';
 require_once __DIR__ . '/notifications.php';
 require_once __DIR__ . '/sla.php';
+require_once __DIR__ . '/settings.php';
 
 const TICKET_STATUSES   = ['pending_approval', 'new', 'open', 'in_progress', 'waiting', 'escalated', 'reopened', 'resolved', 'closed', 'cancelled', 'rejected'];
 const WORK_STATUSES     = ['new', 'open', 'in_progress', 'waiting', 'escalated', 'reopened', 'resolved', 'closed', 'cancelled'];  // what support teams handle
@@ -553,13 +554,29 @@ const SLA_OFFICE_DEFAULTS = [
     'low'      => ['response' => 540, 'resolution' => 2700],   // 1 office day / 5 office days
 ];
 
+// Since migration 010 a target saved on the Settings page wins ("1d" = one office day of the current office hours).
 function sla_minutes(string $priority): array
 {
-    if (phase4_ready()) {
-        $t = (cfg('sla_office_targets') ?? [])[$priority] ?? SLA_OFFICE_DEFAULTS[$priority] ?? SLA_OFFICE_DEFAULTS['medium'];
-    } else {
+    if (!phase4_ready()) {
         $t = cfg('sla_targets')[$priority] ?? ['response' => 240, 'resolution' => 4320];
+        return [(int) $t['response'], (int) $t['resolution']];
     }
+    $out = sla_config_minutes($priority);
+    $saved = saved_settings();
+    $h = office_hours();
+    foreach (['response', 'resolution'] as $i => $k) {
+        $parts = setting_target_parts($saved["sla.{$priority}.{$k}"] ?? '');
+        if ($parts) {
+            $out[$i] = setting_target_minutes($parts[0], $parts[1], $h ? $h[2] - $h[1] : 540);
+        }
+    }
+    return $out;
+}
+
+// The office-minute targets from config.php (or the built-in defaults).
+function sla_config_minutes(string $priority): array
+{
+    $t = (cfg('sla_office_targets') ?? [])[$priority] ?? SLA_OFFICE_DEFAULTS[$priority] ?? SLA_OFFICE_DEFAULTS['medium'];
     return [(int) $t['response'], (int) $t['resolution']];
 }
 

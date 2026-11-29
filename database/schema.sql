@@ -488,9 +488,19 @@ INSERT IGNORE INTO holidays (holiday_date, name) VALUES
   ('2027-12-24','Christmas Eve'), ('2027-12-25','Christmas Day'), ('2027-12-30','Rizal Day'),
   ('2027-12-31','Last Day of the Year');
 
+-- Settings changed on admin/settings.php (migration 010). A key with no row uses the value in config.php.
+CREATE TABLE IF NOT EXISTS settings (
+  setting_key   VARCHAR(64)  NOT NULL,
+  setting_value VARCHAR(500) NOT NULL,
+  updated_by    INT UNSIGNED NULL,
+  updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (setting_key),
+  CONSTRAINT fk_settings_updated_by FOREIGN KEY (updated_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 INSERT IGNORE INTO schema_migrations (version) VALUES
   ('001_initial'), ('002_auth_hardening'), ('003_core_ticketing'), ('004_request_types_approval'), ('005_user_departments'),
-  ('006_password_reset'), ('007_four_teams'), ('008_ticket_drafts'), ('009_phase4');
+  ('006_password_reset'), ('007_four_teams'), ('008_ticket_drafts'), ('009_phase4'), ('010_settings');
 
 -- The first admin account is created by opening setup.php in the browser
 -- (it hashes the password properly). No passwords are stored in this file.
