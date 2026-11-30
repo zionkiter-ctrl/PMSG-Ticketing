@@ -40,6 +40,9 @@ then add the `reset_*` and `mail` settings from `config.example.php` to `config.
 **007 (four teams, IT Manager/Admin):** back up first (Export → Quick → SQL → Go), then paste
 `database\migrations\007_four_teams.sql`. Add the `office_*` and `retention` settings from `config.example.php`.
 
+**008 to 011** (drafts, Phase 4, Settings page, merge + saved replies): back up first (Backups page → Back up now,
+or Export), then import each file. Until a migration has run, the features that need it stay hidden.
+
 After upgrading to Phase 2, also add the new settings from `config.example.php`
 (`timezone`, `ticket_prefix`, `tickets_per_page`, `sla_targets`, `storage_path`, `upload_max_mb`,
 `upload_max_files`) to your `config.php`.
@@ -60,6 +63,10 @@ After upgrading to Phase 2, also add the new settings from `config.example.php`
 | `storage_path` | Upload folder. **Must be outside the web root** (default `C:\xampp\ticketing-storage`); the app refuses to store files inside it |
 | `upload_max_mb`, `upload_max_files` | Per-file size limit and files per ticket or reply |
 | `reset_code_minutes`, `reset_code_attempts`, `reset_max_per_email`, `reset_max_per_ip` | Forgot-password code lifetime, wrong tries allowed, codes per email / per IP per hour |
+| `office_days`, `office_start`, `office_end`, `sla_office_targets`, `auto_close_days`, `drafts_keep_days` | Defaults only: the IT Manager/Admin changes these on the **Settings** page (saved values win) |
+| `locations` | Suggestions for the "Location" box on new tickets (**demo list: replace with the real sites**) |
+| `retention` | How long data is kept (Philippine Data Privacy Act); the clean-up job only counts until confirmed |
+| `backup_path`, `backup_keep`, `mysql_bin` | Daily backups (Backups page): folder **outside the web root**, how many to keep, where `mysqldump` is |
 | `mail` | Outgoing email. `transport` `file` = test mode (emails saved in `<storage_path>\mail`); `smtp` = really send, using `host`, `port`, `encryption`, `username`, `password`, `from_email`, `from_name` |
 
 ### Before real email is set up (test mode)
@@ -106,16 +113,30 @@ Full rules: [RULES.md §4](RULES.md).
 
 ## Go-live checklist
 
-- [ ] HTTPS only
-- [ ] Dedicated MySQL user (not `root`) with a strong password in `config.php`
+Security
+- [ ] HTTPS only (a certificate on the server; then the app also sends HSTS)
+- [ ] Two-factor sign-in for staff (module 8, deferred until go-live)
+- [ ] Dedicated MySQL user (not `root`) with a strong password in `config.php`. Grant it everything on `ticketing`
+      **and** on `ticketing_restorecheck` (the backup's restore test creates and drops that database)
 - [ ] `setup.php` deleted
 - [ ] `config.php` not in any public repository
 - [ ] `display_errors = Off` in `php.ini`
-- [ ] Daily database backup scheduled and one restore tested
-- [ ] `storage_path` outside the web root and included in backups
-- [ ] QA test accounts (`qa.*@dcicompany.com`) deactivated
+- [ ] QA test accounts (`qa.*`, `emp*`, `itg2`, `tsg1`, `allteams` @dcicompany.com) deactivated in User Management
+
+Data
+- [ ] Backups page shows a working backup made today, and `backup_path` points to another drive or a folder
+      OneDrive copies (a backup on the same disk does not survive a broken disk)
+- [ ] One real restore practised on a spare PC: `php cron\restore.php <name>`
+- [ ] `storage_path` outside the web root (the backups include it)
+- [ ] Retention periods confirmed (`retention` in `config.php`)
+
+Running it
+- [ ] Task Scheduler runs `cron\run.php` every 5 minutes, also when nobody is signed in to Windows
+      ("Run whether user is logged on or not")
 - [ ] `mail` → `transport` set to `smtp` and a test "Forgot password?" email received
-- [ ] Task Scheduler runs `cron\run.php` every 5 minutes
+- [ ] Settings page: real due-time targets, office days and hours; Service levels: this year's holidays
+- [ ] `locations` replaced with the real offices and sites; Help & Support contact card filled in
+- [ ] Categories, departments and saved replies checked by each team lead
 
 ## Folder layout
 

@@ -6,6 +6,7 @@ require __DIR__ . '/includes/bootstrap.php';
 $hasUsers = (int) db()->query('SELECT COUNT(*) FROM users')->fetchColumn() > 0;
 if ($hasUsers) {
     http_response_code(404);
+    header('Content-Type: text/plain; charset=utf-8');   // a one-line notice, not a page
     exit('Setup has already been completed. Delete setup.php from the server.');
 }
 

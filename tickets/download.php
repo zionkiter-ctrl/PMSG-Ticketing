@@ -6,7 +6,7 @@ require __DIR__ . '/../lib/tickets.php';
 
 $st = db()->prepare(
     'SELECT a.original_name, a.stored_name, a.mime, a.size_bytes, a.comment_id, c.is_internal,
-            t.reference, t.requester_id, t.status
+            t.reference, t.requester_id, t.status, t.support_group, t.approval_status, t.requires_approval
      FROM ticket_attachments a
      JOIN tickets t ON t.id = a.ticket_id
      LEFT JOIN ticket_comments c ON c.id = a.comment_id

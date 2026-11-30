@@ -392,7 +392,7 @@ function chat_thread_html(array $me, array $ticket, array $timeline, array $atta
             $day === date('Y-m-d', strtotime('-1 day')) => 'Yesterday',
             default => date($day >= date('Y') . '-01-01' ? 'l, F j' : 'F j, Y', (int) strtotime($d)),
         };
-        return '<li class="chat-day" role="presentation" data-key="day-' . e($day) . '"><span>' . e($label) . '</span></li>';
+        return '<li class="chat-day" data-key="day-' . e($day) . '"><span>' . e($label) . '</span></li>';
     };
 
     $mineRequest = (int) $ticket['requester_id'] === (int) $me['id'];

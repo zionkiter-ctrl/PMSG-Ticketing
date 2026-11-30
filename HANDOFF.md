@@ -90,6 +90,19 @@ The user said: **add features now, polish the UI later** from UI-REVIEW.md. Cand
    backups), live bell count, Knowledge Base (Phase 7). Figma "Messages" (chat) was not wanted so far: ticket
    replies keep the record.
 
+## 2b. Waiting on the user (to-do list given 2026-11-30)
+
+1. Copy backups off this PC (USB / OneDrive) or set `'backup_path'` to a OneDrive folder.
+2. Keep the PC on and signed in so "PMSG cron" makes the daily backup; check a "Daily (automatic)" row appears.
+3. Set the real due-time targets and office days/hours on the Settings page (Saturday was ticked in testing).
+4. Help & Support contact card: real phone numbers, emails, office hours (card not built until then).
+5. Real office locations to replace the 8 demo ones in `config.php` `'locations'`.
+6. SMTP details (server, port, user, password) for real email; until then the Test Mailbox.
+7. Confirm retention periods (tickets 3 y, attachments 1 y, audit log 2 y) or give others.
+8. Yes/no: clean up the "Testing file validation rules." test ticket (5 large test files).
+9. Before go-live: module 8 two-factor sign-in (deferred), HTTPS, delete `setup.php`, a database password
+   (module 11 writes the full go-live checklist).
+
 ## 3. How the user wants to work (important)
 
 - *Exception:* when the user says "build all of it and report" (as for Phase 3 b–f and Phase 4), build the batch
