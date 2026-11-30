@@ -1,5 +1,33 @@
 # Changelog
 
+## Module 11: Quality pass (2026-11-30)
+
+No database changes. Checked on a throwaway copy:
+- **Security:** every page loads the shared start-up, checks sign-in / role, and every form post checks the CSRF
+  token; no request data printed unescaped; no SQL built from user input; no inline script / style (CSP).
+  Refusal test: signed out, employee and agent tried every admin / staff page, other people's tickets, files and
+  token-less posts: all refused (302 / 401 / 403 / 404 / 400). Security headers and cookie flags present.
+- **Accessibility (axe, WCAG 2.1 AA + best practice):** 54 pages for every role, light and dark: no findings after
+  the fixes below. Keyboard: "Skip to content" first; every control shows a focus ring.
+- **Layout:** no sideways scroll on any page at 390, 768, 1024, 1440 and 1920 px; no text cut off by mistake.
+- **Errors:** no PHP warnings or browser errors on any page; all 63 PHP files pass the syntax check; all suites
+  (335 checks) pass, except the known priority-matrix check (the matrix was customised on purpose).
+
+### Fixed
+- **Agents of one team could not download attachments** on their team's tickets (404): the download check did
+  not read the ticket's team. Employees, admins and all-team agents were not affected.
+- Contrast (WCAG AA 4.5:1): green "ok" text (badges, Live, Solution), the red sidebar count, the count on the active
+  tab, the selected office day in dark mode, skipped steps of the progress tracker in dark mode.
+- The conversation's day separators are proper list items (screen readers); the reply box focus ring matches the
+  other inputs; setup.php's "already done" notice is plain text.
+
+### Documentation
+- README: settings added in modules 7–10, upgrade note for migrations 008–011, a full **go-live checklist**.
+- HANDOFF §2b: the user's to-do list.
+
+### Recommended later (needs a migration)
+- An index on `audit_log (action, created_at)` once the log is large (the Audit Log's "Last 7 days" cards).
+
 ## Module 10: Merge duplicate tickets, saved replies (2026-11-29)
 
 **Migration 011** (`database/migrations/011_merge_canned.sql`, run by the user 2026-11-29): three empty columns on

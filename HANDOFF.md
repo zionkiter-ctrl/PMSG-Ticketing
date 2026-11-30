@@ -57,7 +57,7 @@ work. Remaining modules in the agreed order (PLAN.md §6b keeps the same list wi
 | 8 | Two-factor sign-in for staff — **migration**, show first | **Deferred** by the user 2026-11-29 (still in testing): do before real go-live / internet access |
 | 9 | Backups + tested restore | **Done** (no migration; CHANGELOG "Module 9") |
 | 10 | Merge duplicates, canned replies — **migrations** | **Done** (migration 011; CHANGELOG "Module 10") |
-| 11 | Quality pass (tests, static analysis, security, accessibility) | |
+| 11 | Quality pass (tests, static analysis, security, accessibility) | **Done** 2026-11-30 (CHANGELOG "Module 11") |
 
 Module 1 rules (lib/tickets.php): `resolve_ticket()` — resolving always needs a public solution note (10+ characters);
 `change_status(..., 'resolved')` refuses without it; `add_reply(..., 'resolved')` is the note (never internal); the
