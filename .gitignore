@@ -19,3 +19,7 @@ vendor/
 .idea/
 Thumbs.db
 .DS_Store
+
+# One-off local scripts (test accounts with known passwords, full data reset): never commit
+database/seed_test_accounts.sql
+database/reset_all_data.sql
