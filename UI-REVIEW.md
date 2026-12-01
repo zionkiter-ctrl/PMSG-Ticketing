@@ -42,6 +42,28 @@ Size: **S** = small (an hour or two, low risk) · **M** = medium (a few hours, t
 | 9 | Queue – "Assigned to" | "Nobody" repeats on most rows and is visual noise. | A muted "—" or "Unassigned" in italics. | S | Done (polish pass 2026-11-24) |
 | 10 | Details lists on phones (ticket Details, My Profile) | Long values break in the middle of a word, e.g. "qa.admin@dcicompany.c / om" (found 2026-11-24, Part B). | Break only at "@" / "." or let the value use the full width under its label on phones. | S | Done (polish pass 2026-11-24) |
 
+## Admin pages (review of 2026-12-01, after commit `0084b82`)
+
+All 10 admin pages were reviewed against RULES.md §5 and the UI/UX Pro Max guidelines (code review; the changed
+pages were then checked in the browser at 1440 px and 390 px). Audit log and Backups needed nothing.
+
+| # | Page | What is off | Suggested fix | Size | Status |
+| --- | --- | --- | --- | --- | --- |
+| A1 | Roles & permissions | What a box allows was only shown on mouse hover, never on touch or keyboard. | "What these allow" under each module, opened by tap / click / keyboard. | S | Done (`f605e43`, `b9eb579`) |
+| A2 | Roles & permissions | Save changes was only at the top; after scrolling it was out of sight and the unsaved count was easy to miss. | Save bar that stays at the bottom, highlighted with "N unsaved changes". | S | Done (`f605e43`, `b9eb579`) |
+| A3 | Test mailbox | Delete all was not a danger button (RULES 5.1). | Red danger button. | S | Done (`f605e43`) |
+| A4 | Departments, Service levels | Rename / Switch off / Remove were 32 px tall (RULES 5.4: 40 px). | 40 px on phones and touch screens. | S | Done (`f605e43`) |
+| A5 | Users | No pages (RULES 5.3: lists over 25 rows). | 25 per page; actions return to the same page. | S | Done (`f605e43`) |
+| A6 | Service levels | Holiday and matrix mistakes only showed at the top. | Message under the field, field marked. | S | Done (`f605e43`, `b9eb579`) |
+| A7 | Service levels, Reports, Audit log, ticket escalation | Date fields had no field style (small, unlike the other fields). Found while testing A6. | Date, time and number fields use the shared field style. | S | Done (`b9eb579`) |
+| B1 | Users, Roles | The number cards and the tabs below them do the same thing. | Cards as numbers only, or drop the repeated tabs. | S | Open |
+| B2 | Everywhere | One role, three names ("IT Manager/Admin", "IT Group Manager", "Admin"); menu "User Management" vs heading "Users"; "IMG Support" vs "IMS". | One name each, everywhere (user to choose). | S | Open (needs a decision) |
+| B3 | Departments | Every name is an always-open text box with its own Rename button. | An Edit dialog like Users and Categories. | M | Open |
+| B4 | Settings / Service levels | Office hours are edited on Settings but repeated on Service levels; holidays sit on Service levels. | Holidays next to Office hours on Settings; Service levels keeps the priority matrix. | M | Open |
+| B5 | Users | The team / department filter shows codes only. | "ITG – IT Group" etc. | S | Open |
+| B6 | Test mailbox | The only admin page without the small section label above the title. | Add it. | S | Open |
+| B7 | Reports | The period needs a click on Show; the Users filter applies at once. | Apply on change (Show kept without JavaScript). | S | Open |
+
 ---
 
 ## Suggested order

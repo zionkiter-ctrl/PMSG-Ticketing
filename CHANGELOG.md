@@ -1,5 +1,22 @@
 # Changelog
 
+## Admin pages review (2026-12-01, evening)
+
+Review of all 10 admin pages (UI-REVIEW.md "Admin pages", A1–A7 done, B1–B7 open). No database change.
+
+- **Roles & permissions:** "What these allow" under each module shows what every box does (tap, click or keyboard;
+  before it was a mouse-hover tooltip only). Discard / **Save changes** moved into a bar that stays at the bottom of
+  the screen while the grid scrolls, highlighted with "N unsaved changes" (phones: the two buttons side by side).
+- **Test mailbox:** Delete all is a red danger button.
+- **Phones and touch screens:** small buttons (Rename, Switch off, Remove), danger buttons and row-menu items are at
+  least 40 px tall.
+- **Users:** 25 people per page; Edit / Reset password / Deactivate return to the same page.
+- **Service levels:** holiday and priority-matrix mistakes show under the field, with the field marked.
+- **Date, time and number fields** now use the shared field style everywhere (date fields were small and unstyled on
+  Service levels, Reports, Audit log and the escalation form).
+
+Tested in the browser at 1440 and 390 px: no console errors, no sideways scroll on phones.
+
 ## Roles & permissions, per team (2026-12-01, later the same day)
 
 At the user's request: the tabs are now **Employee, ITG Support, CCG Support, TSG Support, IMG Support** (IMG = the
