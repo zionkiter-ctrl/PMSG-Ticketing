@@ -161,14 +161,13 @@ require __DIR__ . '/../includes/header.php';
     <div>
       <label for="h-date">Date</label>
       <input id="h-date" name="date" type="date" required value="<?= e($holidayForm['date']) ?>"<?= $invalid('h-date') ?>>
-      <?= $fieldError('h-date') ?>
     </div>
     <div>
       <label for="h-name">Name</label>
       <input id="h-name" name="name" type="text" maxlength="100" required value="<?= e($holidayForm['name']) ?>" placeholder="e.g. Independence Day"<?= $invalid('h-name') ?>>
-      <?= $fieldError('h-name') ?>
     </div>
     <button type="submit" class="btn btn-quiet">Add</button>
+    <?= $fieldError('h-date') . $fieldError('h-name') ?>
   </form>
   <?php endif; ?>
   <?php if (!$holidays): ?>

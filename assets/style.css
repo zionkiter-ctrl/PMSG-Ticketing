@@ -397,7 +397,8 @@ form.inline { display: inline; margin: 0; }
 
 /* ---------- Forms ---------- */
 label, legend { display: block; font-size: 13px; font-weight: 600; margin: 16px 0 6px; }
-input[type=text], input[type=email], input[type=password], input[type=search], select, textarea {
+input[type=text], input[type=email], input[type=password], input[type=search],
+input[type=date], input[type=time], input[type=number], select, textarea {
   width: 100%; min-height: 44px; padding: 10px 12px; font: inherit; color: var(--text);
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
 }
@@ -1431,6 +1432,7 @@ body.auth .login-submit { height: 54px; padding: 0 20px; border-radius: 10px; ma
 .holiday-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 14px; }
 .holiday-add > div { flex: 1 1 160px; }
 .holiday-add label { margin-top: 0; }
+.holiday-add > .field-error { flex-basis: 100%; margin-top: -4px; }   /* under the row, so the fields stay in line */
 .holiday-list { margin: 0; padding: 0; list-style: none; }
 .holiday-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--border); }
 .holiday-date { min-width: 130px; font-weight: 600; font-size: 13.5px; }
@@ -1724,7 +1726,7 @@ fieldset.has-error .role-option { border-color: var(--error); }
 
 /* ---- Form controls: one look everywhere, clear hover / focus ---- */
 input[type=text]:hover, input[type=email]:hover, input[type=password]:hover, input[type=search]:hover,
-select:hover, textarea:hover { border-color: color-mix(in srgb, var(--brand) 35%, var(--border)); }
+input[type=date]:hover, input[type=time]:hover, input[type=number]:hover, select:hover, textarea:hover { border-color: color-mix(in srgb, var(--brand) 35%, var(--border)); }
 select {
   -webkit-appearance: none; appearance: none; padding-right: 38px; cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%238592a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
@@ -3220,7 +3222,11 @@ details[open] > summary ~ * { animation: pmsg-fade .2s ease both; }
 .perm-foot .hint { margin: 0 0 4px; }
 .perm-pending { margin-right: auto; font-weight: 600; color: var(--text); }
 .perm-help { margin-top: 6px; font-size: 13px; }
-.perm-help summary { display: inline-flex; align-items: center; min-height: 32px; color: var(--brand); font-weight: 600; cursor: pointer; }
+.perm-help summary { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; color: var(--brand); font-weight: 600; cursor: pointer; list-style: none; }
+.perm-help summary::-webkit-details-marker { display: none; }
+.perm-help summary::before { content: ""; width: 6px; height: 6px; margin: 0 4px 0 2px; border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: rotate(-45deg); transition: transform .15s ease; }   /* a small arrow: points down when open */
+.perm-help[open] summary::before { transform: rotate(45deg); }
 @media (max-width: 820px), (pointer: coarse) { .perm-help summary { min-height: 40px; } }
 .perm-help summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .perm-help dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; max-width: 46ch; margin: 6px 0 4px; color: var(--muted); }
@@ -3228,6 +3234,12 @@ details[open] > summary ~ * { animation: pmsg-fade .2s ease both; }
 .perm-help dd { margin: 0; }
 .perm-savebar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px;
   padding: 12px 20px; border-top: 1px solid var(--border); background: var(--surface); }
+.perm-pending:empty { display: none; }
+@media (max-width: 480px) {   /* phones: the count on its own line, the two buttons side by side */
+  .perm-savebar { padding: 10px 16px; }
+  .perm-savebar .perm-pending { flex-basis: 100%; }
+  .perm-savebar .btn { flex: 1 1 0; }
+}
 .perm-savebar.is-dirty { background: color-mix(in srgb, var(--brand) 8%, var(--surface)); box-shadow: 0 -4px 12px color-mix(in srgb, var(--text) 10%, transparent); }
 .view-only-note { display: flex; align-items: center; gap: 8px; }
 .view-only-note .icon { flex: none; }
