@@ -106,16 +106,16 @@ require __DIR__ . '/../includes/header.php';
     <tbody>
       <?php foreach ($rows as $d): $did = (int) $d['id']; $on = (int) $d['is_active'] === 1; ?>
         <tr<?= $on ? '' : ' class="is-off"' ?>>
-          <td data-label="Department">
+          <td data-label="Department" class="cell-main">
             <div class="dept-name">
               <?= isset(SUPPORT_GROUPS[(string) $d['code']]) ? team_badge((string) $d['code']) : '<span class="badge badge-off">' . e((string) ($d['code'] ?? '—')) . '</span>' ?>
               <span class="dept-plain-name"><?= e($d['name']) ?></span>
             </div>
           </td>
-          <td data-label="People"><?= (int) $d['people'] ?></td>
-          <td data-label="Tickets"><?= (int) $d['tickets'] ?></td>
+          <td data-label="People" class="cell-inline"><?= (int) $d['people'] ?></td>
+          <td data-label="Tickets" class="cell-inline"><?= (int) $d['tickets'] ?></td>
           <td data-label="Status"><?= $on ? '<span class="badge badge-ok">Active</span>' : '<span class="badge badge-off">Switched off</span>' ?></td>
-          <td class="dept-actions">
+          <td class="dept-actions cell-full">
             <?php if ($canEdit): ?>
             <div class="dept-action-row">
             <a class="btn btn-quiet btn-sm" href="<?= e(url_with('admin/departments.php', ['edit' => $did])) ?>" data-modal-open="dept-dialog" data-modal-mode="edit"
