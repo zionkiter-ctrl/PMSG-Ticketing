@@ -48,14 +48,35 @@ const REPORT_RESOLVED_SQL = "CASE WHEN t.status IN ('resolved','closed') THEN CO
     (SELECT MAX(e.created_at) FROM ticket_events e WHERE e.ticket_id = t.id AND e.event = 'status_changed'
        AND e.new_value = 'resolved')) END";
 
+// Which tickets this person's reports cover (Roles & permissions): the IT Group Manager every ticket, an agent
+// their own team's (an all-teams agent every ticket), an employee their own department's requests.
+// Returns [SQL to add after WHERE (uses t and r = the requester), params, words for the page].
+function report_scope(array $user): array
+{
+    if ($user['role'] === 'admin' || ($user['role'] === 'agent' && user_group($user) === null)) {
+        return ['', [], ''];
+    }
+    if ($user['role'] === 'agent') {
+        $g = (string) user_group($user);
+        return [' AND t.support_group = ?', [$g], support_group_label($g) . ' tickets only'];
+    }
+    $dept = (int) ($user['department_id'] ?? 0);
+    if ($dept === 0) {
+        return [' AND 1 = 0', [], 'no department set'];
+    }
+    return [' AND COALESCE(t.department_id, r.department_id) = ?', [$dept], 'your department\'s requests only'];
+}
+
 // Tickets raised in the period, with everything the reports need. Approval requests not yet released count too.
-function report_tickets(?string $from, string $to): array
+// $scope: report_scope() of the viewer.
+function report_tickets(?string $from, string $to, array $scope = ['', []]): array
 {
     $p4 = phase4_ready();
     $extra = $p4 ? 't.csat_rating, t.csat_comment, t.csat_at, t.sla_paused_minutes'
                  : 'NULL AS csat_rating, NULL AS csat_comment, NULL AS csat_at, 0 AS sla_paused_minutes';
     $where = 't.created_at < ? + INTERVAL 1 DAY' . ($from !== null ? ' AND t.created_at >= ?' : '')
-           . (merge_ready() ? ' AND t.merged_into_id IS NULL' : '');   // a merged duplicate is not separate work
+           . (merge_ready() ? ' AND t.merged_into_id IS NULL' : '')   // a merged duplicate is not separate work
+           . $scope[0];
     $st = db()->prepare(
         "SELECT t.id, t.reference, t.subject, t.status, t.priority, t.support_group, t.request_type, t.approval_status,
                 t.approval_decided_at, t.created_at, t.first_response_at, t.due_resolution_at, t.closed_at,
@@ -75,7 +96,7 @@ function report_tickets(?string $from, string $to): array
          WHERE {$where}
          ORDER BY t.created_at, t.id"
     );
-    $st->execute($from !== null ? [$to, $from] : [$to]);
+    $st->execute(array_merge($from !== null ? [$to, $from] : [$to], $scope[1]));
     $rows = $st->fetchAll();
     foreach ($rows as &$t) {
         $t += report_ticket_measures($t);
@@ -170,7 +191,7 @@ function report_group(array $rows, callable $keyFn, array $alwaysShow = []): arr
 
 // Tickets created and resolved per bucket (day, week or month, depending on the period length).
 // Returns [[label, created, resolved], ...] oldest first.
-function report_trend(array $rows, ?string $from, string $to): array
+function report_trend(array $rows, ?string $from, string $to, array $scope = ['', []]): array
 {
     $fromDate = new DateTimeImmutable($from ?? ($rows ? substr((string) $rows[0]['created_at'], 0, 10) : $to));
     $toDate = new DateTimeImmutable($to);
@@ -197,9 +218,9 @@ function report_trend(array $rows, ?string $from, string $to): array
         }
     }
     // Resolved in the period (whenever the ticket was raised).
-    $where = 't.status IN (\'resolved\',\'closed\')';
-    $st = db()->prepare("SELECT " . REPORT_RESOLVED_SQL . " AS r FROM tickets t WHERE {$where}");
-    $st->execute();
+    $where = 't.status IN (\'resolved\',\'closed\')' . $scope[0];
+    $st = db()->prepare("SELECT " . REPORT_RESOLVED_SQL . " AS r FROM tickets t JOIN users r ON r.id = t.requester_id WHERE {$where}");
+    $st->execute($scope[1]);
     foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $r) {
         if ($r === null) {
             continue;

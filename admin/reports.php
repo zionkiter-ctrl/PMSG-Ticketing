@@ -1,8 +1,10 @@
 <?php
-// Reports & analytics (IT Manager/Admin): Overview, Agents, Departments, Ratings for a period, each table with a
-// CSV download (GET ...&export=NAME; read-only, written to the audit log). Numbers: lib/reports.php.
+// Reports & analytics (IT Group Manager, or a role given "Reports" on Roles & permissions: then only their own team's
+// tickets, or their own department's requests, see report_scope()): Overview, Agents, Departments, Ratings for a
+// period, each table with a CSV download ("Reports: Export"; GET ...&export=NAME; read-only, written to the audit
+// log). Numbers: lib/reports.php.
 require __DIR__ . '/../includes/bootstrap.php';
-$me = require_role(['admin']);
+$me = require_permission('reports.view');
 require_once __DIR__ . '/../includes/ticket_ui.php';
 require_once __DIR__ . '/../lib/reports.php';
 require_once __DIR__ . '/../includes/report_ui.php';
@@ -11,9 +13,12 @@ require_once __DIR__ . '/../includes/report_ui.php';
 $tab = (string) ($_GET['tab'] ?? 'overview');
 $tab = isset(REPORT_TABS[$tab]) ? $tab : 'overview';
 $keep = ['period' => $pkey] + ($pkey === 'custom' ? ['from' => $from, 'to' => $to] : []);
-$csvHref = fn(string $what): string => url_with('admin/reports.php', $keep + ['tab' => $tab, 'export' => $what]);
+$canExport = user_can($me, 'reports.export');
+$csvHref = fn(string $what): string => $canExport ? url_with('admin/reports.php', $keep + ['tab' => $tab, 'export' => $what]) : '';
 
-$rows = report_tickets($from, $to);
+$scope = report_scope($me);
+$scoped = $scope[0] !== '';
+$rows = report_tickets($from, $to, $scope);
 $total = report_summary($rows);
 $teamLabel = fn(array $t): string => $t['support_group'] ? support_group_label($t['support_group']) : 'No team (older tickets)';
 $groups = [
@@ -21,8 +26,10 @@ $groups = [
     'category'    => report_group($rows, fn($t) => category_display($t['category_name'], $t['parent_category_name'])),
     'priority'    => report_group($rows, fn($t) => priority_label($t['priority'])),
     'status'      => report_group($rows, fn($t) => status_label($t['status'])),
-    'agents'      => report_group($rows, fn($t) => $t['assignee_name'] ?? 'Not assigned', array_column(staff_members(null), 'full_name')),
-    'departments' => report_group($rows, fn($t) => $t['department_name'], array_column(active_departments(), 'name')),
+    'agents'      => report_group($rows, fn($t) => $t['assignee_name'] ?? 'Not assigned',
+                         $scoped ? ($me['role'] === 'agent' ? array_column(staff_members(user_group($me)), 'full_name') : [])
+                                 : array_column(staff_members(null), 'full_name')),
+    'departments' => report_group($rows, fn($t) => $t['department_name'], $scoped ? [] : array_column(active_departments(), 'name')),
 ];
 // Priorities in their natural order, not by size.
 $groups['priority'] = array_filter(array_replace(array_fill_keys(array_map('priority_label', TICKET_PRIORITIES), null),
@@ -31,6 +38,9 @@ $groups['priority'] = array_filter(array_replace(array_fill_keys(array_map('prio
 // ---- CSV downloads ----
 $export = (string) ($_GET['export'] ?? '');
 if ($export !== '') {
+    if (!$canExport) {
+        deny_change();
+    }
     $stamp = $pkey === 'all' ? 'all-time' : ($from . '_to_' . $to);
     if (isset($groups[$export])) {
         $head = REPORT_CSV_HEAD;
@@ -55,7 +65,7 @@ if ($export !== '') {
     } else {
         not_found();
     }
-    audit('report_exported', null, "{$export} ({$plabel})");
+    audit('report_exported', null, "{$export} ({$plabel})" . ($scoped ? ", {$scope[2]}" : ''));
     send_csv("pmsg-report-{$export}-{$stamp}.csv", $out[0], $out[1]);
 }
 
@@ -74,11 +84,13 @@ $card = static function (string $value, string $label, string $ico, string $tone
   <div>
     <p class="eyebrow">Reports &amp; analytics</p>
     <h1>Reports</h1>
-    <p class="sub">How the support teams are doing: <?= e($plabel) ?>. Times are office hours.</p>
+    <p class="sub">How the support teams are doing: <?= e($plabel) ?><?= $scoped ? ' · ' . e($scope[2]) : '' ?>. Times are office hours.</p>
   </div>
+  <?php if ($canExport): ?>
   <div class="hero-actions">
     <a class="btn btn-hero" href="<?= e($csvHref('tickets')) ?>"><?= icon('arrow-down', 15) ?> All tickets (CSV)</a>
   </div>
+  <?php endif; ?>
 </div>
 
 <form method="get" action="<?= e(url('admin/reports.php')) ?>" class="panel report-filters" data-report-filters>
@@ -119,7 +131,7 @@ $card = static function (string $value, string $label, string $ico, string $tone
   <div class="grid-2 rep-grid">
     <section class="panel" aria-labelledby="trend-h">
       <h2 id="trend-h" class="no-top">Raised vs resolved</h2>
-      <?= chart_trend(report_trend($rows, $from, $to)) ?>
+      <?= chart_trend(report_trend($rows, $from, $to, $scope)) ?>
       <p class="hint"><?= e(['day' => 'One pair of bars per day.', 'week' => 'One pair of bars per week (weeks start on Monday).',
                             'month' => 'One pair of bars per month.'][$GLOBALS['report_trend_unit'] ?? 'week']) ?></p>
     </section>
@@ -181,7 +193,7 @@ $card = static function (string $value, string $label, string $ico, string $tone
     </section>
     <section class="panel">
       <div class="report-table-head"><h2 class="no-top">Latest comments</h2>
-        <a class="link-btn" href="<?= e($csvHref('ratings')) ?>"><?= icon('arrow-down', 14) ?> Download CSV</a></div>
+        <?php if ($canExport): ?><a class="link-btn" href="<?= e($csvHref('ratings')) ?>"><?= icon('arrow-down', 14) ?> Download CSV</a><?php endif; ?></div>
       <?php if (!$comments): ?>
         <p class="muted">No comments yet.</p>
       <?php else: ?>

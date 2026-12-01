@@ -1,9 +1,10 @@
 <?php
-// Service levels (Phase 4, IT Manager/Admin only): the Impact x Urgency priority matrix, the days the office is
+// Service levels (Phase 4; IT Group Manager, or a role given "Service levels" on Roles & permissions): the Impact x Urgency priority matrix, the days the office is
 // closed (holidays, skipped by due times) and, read-only, the office hours, due-time targets and auto-close
 // period from config.php. Exists once migration 009 has run (404 before).
 require __DIR__ . '/../includes/bootstrap.php';
-$me = require_role(['admin']);
+$me = require_permission('sla.view');
+$canEdit = user_can($me, 'sla.edit');
 require_once __DIR__ . '/../includes/ticket_ui.php';
 
 if (!phase4_ready()) {
@@ -14,6 +15,9 @@ $error = '';
 $holidayForm = ['date' => '', 'name' => ''];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
+    if (!$canEdit) {
+        deny_change();
+    }
     $action = (string) ($_POST['action'] ?? '');
     if ($action === 'matrix') {
         $error = (string) save_priority_matrix($me, (array) ($_POST['matrix'] ?? []));
@@ -78,6 +82,7 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($error): ?>
   <div class="notice notice-error" role="alert"><?= e($error) ?></div>
 <?php endif; ?>
+<?php if (!$canEdit): ?><?= view_only_notice('the service levels') ?><?php endif; ?>
 
 <section class="panel" aria-labelledby="matrix-h">
   <h2 id="matrix-h" class="no-top">Priority matrix</h2>
@@ -101,7 +106,7 @@ require __DIR__ . '/../includes/header.php';
               <?php foreach (array_reverse(LEVELS) as $u): $id = "m-{$i}-{$u}"; ?>
                 <td data-label="<?= e(level_label($u)) ?> urgency">
                   <label for="<?= e($id) ?>" class="visually-hidden">Impact <?= e($i) ?>, urgency <?= e($u) ?></label>
-                  <select id="<?= e($id) ?>" name="matrix[<?= e($i) ?>][<?= e($u) ?>]">
+                  <select id="<?= e($id) ?>" name="matrix[<?= e($i) ?>][<?= e($u) ?>]"<?= $canEdit ? '' : ' disabled' ?>>
                     <?php foreach (TICKET_PRIORITIES as $p): ?>
                       <option value="<?= e($p) ?>" <?= $matrix[$i][$u] === $p ? 'selected' : '' ?>><?= e(priority_label($p)) ?></option>
                     <?php endforeach; ?>
@@ -113,7 +118,7 @@ require __DIR__ . '/../includes/header.php';
         </tbody>
       </table>
     </div>
-    <p class="form-actions"><button type="submit" class="btn">Save matrix</button></p>
+    <?php if ($canEdit): ?><p class="form-actions"><button type="submit" class="btn">Save matrix</button></p><?php endif; ?>
   </form>
 </section>
 
@@ -121,7 +126,8 @@ require __DIR__ . '/../includes/header.php';
 <section class="panel" aria-labelledby="hours-h">
   <h2 id="hours-h" class="no-top">Office hours and targets</h2>
   <p class="hint">Due times count office hours only and stop while a ticket waits on the requester.
-    <?php if (settings_ready()): ?><a href="<?= e(url('admin/settings.php')) ?>">Change them on Settings</a>.
+    <?php if (settings_ready() && user_can($me, 'settings.view')): ?><a href="<?= e(url('admin/settings.php')) ?>"><?= user_can($me, 'settings.edit') ? 'Change them on Settings' : 'See them on Settings' ?></a>.
+    <?php elseif (settings_ready()): ?>They are set on the Settings page.
     <?php else: ?>These values are set in <code>config.php</code>.<?php endif; ?></p>
   <dl class="meta">
     <dt>Office days</dt>
@@ -138,6 +144,7 @@ require __DIR__ . '/../includes/header.php';
 
 <section class="panel" aria-labelledby="hol-h">
   <h2 id="hol-h" class="no-top">Holidays (office closed)</h2>
+  <?php if ($canEdit): ?>
   <form method="post" action="<?= e(url('admin/service_levels.php')) ?>" class="holiday-add">
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="add_holiday">
@@ -151,8 +158,9 @@ require __DIR__ . '/../includes/header.php';
     </div>
     <button type="submit" class="btn btn-quiet">Add</button>
   </form>
+  <?php endif; ?>
   <?php if (!$holidays): ?>
-    <p class="muted">No upcoming holidays. Add the days the office is closed.</p>
+    <p class="muted">No upcoming holidays.<?= $canEdit ? ' Add the days the office is closed.' : '' ?></p>
   <?php else: ?>
     <?php $hShown = array_slice($holidays, 0, 8); $hMore = array_slice($holidays, 8);
           foreach ([[$hShown, false], [$hMore, true]] as [$hList, $folded]): if (!$hList) continue; ?>
@@ -162,6 +170,7 @@ require __DIR__ . '/../includes/header.php';
         <li<?= $past ? ' class="muted"' : '' ?>>
           <span class="holiday-date"><?= e(date('D, M j, Y', (int) strtotime((string) $h['holiday_date']))) ?></span>
           <span class="holiday-name"><?= e($h['name']) ?></span>
+          <?php if ($canEdit): ?>
           <form method="post" action="<?= e(url('admin/service_levels.php')) ?>"
                 data-confirm="Remove <?= e($h['name']) ?> (<?= e((string) $h['holiday_date']) ?>)? Due times will count it as a working day.">
             <?= csrf_field() ?>
@@ -170,6 +179,7 @@ require __DIR__ . '/../includes/header.php';
             <input type="hidden" name="date" value="<?= e((string) $h['holiday_date']) ?>">
             <button type="submit" class="btn btn-quiet btn-sm"><?= icon('trash', 14) ?> Remove<span class="visually-hidden"> <?= e($h['name']) ?></span></button>
           </form>
+          <?php endif; ?>
         </li>
       <?php endforeach; ?>
     </ul>

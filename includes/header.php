@@ -36,15 +36,28 @@ if ($shell) {
     $navRole    = in_array($viewer['role'], ['admin', 'it_manager'], true) ? 'admin' : $viewer['role'];
     $navIsStaff = is_staff($viewer);
     $navCounts  = dashboard_counts($viewer);
-    $navPending = is_approver($viewer) ? approval_counts($viewer)['pending'] : 0;
+    $navPending = can_see_approvals($viewer) ? approval_counts($viewer)['pending'] : 0;
     $navMyCounts = my_ticket_counts($viewer);
+    $navCan = static fn(string $perm): bool => user_can($viewer, $perm);   // Roles & permissions boxes
 
     // [section title ('' = none) => [key => [label, path, icon, badge]]]
-    $navMine = ['mine' => ['My Tickets', 'tickets/mine.php', 'ticket-check', $navMyCounts['waiting']],
-                'new'  => ['Create New Ticket', 'tickets/new.php', 'file-plus', 0]];
-    $navAccount = ['profile'  => ['My Profile', 'profile.php', 'user', 0],
-                   'help'     => ['FAQs', 'help.php', 'book-open', 0],   // help.php: answers to common questions
-                   'password' => ['Change Password', 'change_password.php', 'key', 0]];
+    $navMine = ($navCan('tickets.view') ? ['mine' => ['My Tickets', 'tickets/mine.php', 'ticket-check', $navMyCounts['waiting']]] : [])
+             + ($navCan('tickets.create') ? ['new' => ['Create New Ticket', 'tickets/new.php', 'file-plus', 0]] : []);
+    $navAccount = ['profile'  => ['My Profile', 'profile.php', 'user', 0]]
+                + ($navCan('faq.view') ? ['help' => ['FAQs', 'help.php', 'book-open', 0]] : [])   // help.php: answers to common questions
+                + ['password' => ['Change Password', 'change_password.php', 'key', 0]];
+    // Admin pages a Roles & permissions box opened up for an employee or agent (admins have their own menu below).
+    $navApprovals = can_see_approvals($viewer) ? ['approvals' => ['Ticket Approvals', 'tickets/approvals.php', 'clipboard-check', $navPending]] : [];
+    $navExtra = array_filter([
+        'reports'     => $navCan('reports.view') ? ['Reports', 'admin/reports.php', 'bar-chart', 0] : null,
+        'users'       => $navCan('users.view') ? ['User Management', 'admin/users.php', 'users', 0] : null,
+        'departments' => $navCan('departments.view') ? ['Departments', 'admin/departments.php', 'building', 0] : null,
+        'categories'  => $navCan('categories.view') ? ['Categories', 'admin/categories.php', 'list-tree', 0] : null,
+        'audit'       => $navCan('audit.view') ? ['Audit Log', 'admin/audit.php', 'shield-check', 0] : null,
+        'service'     => phase4_ready() && $navCan('sla.view') ? ['Service Levels', 'admin/service_levels.php', 'clock', 0] : null,
+        'settings'    => phase4_ready() && settings_ready() && $navCan('settings.view') ? ['Settings', 'admin/settings.php', 'sliders', 0] : null,
+        'backups'     => $navCan('backups.view') ? ['Backups', 'admin/backups.php', 'database', 0] : null,
+    ]);
     $navMenu = match ($navRole) {
         'admin' => [
             'Overview' => ['home' => ['Dashboard', 'dashboard.php', 'dashboard', 0]],
@@ -55,8 +68,9 @@ if ($shell) {
                 'queue-mine'       => ['Assigned to Me', 'tickets/queue.php?view=mine', 'user-check', 0],
             ] + (merge_ready() ? ['canned' => ['Saved Replies', 'tickets/canned.php', 'message', 0]] : []),
             'Reports & Analytics' => ['reports' => ['Reports', 'admin/reports.php', 'bar-chart', 0]],
-            'Users & Organization' => ['users'       => ['User Management', 'admin/users.php', 'users', 0],
-                                       'departments' => ['Departments', 'admin/departments.php', 'building', 0]],
+            'Users & Organization' => ['users'       => ['User Management', 'admin/users.php', 'users', 0]]
+                + (permissions_ready() ? ['roles' => ['Roles & Permissions', 'admin/roles.php', 'key', 0]] : [])
+                + ['departments' => ['Departments', 'admin/departments.php', 'building', 0]],
             'System Administration' => ['categories' => ['Categories', 'admin/categories.php', 'list-tree', 0],
                                         'audit'      => ['Audit Log', 'admin/audit.php', 'shield-check', 0]]
                 + (phase4_ready() ? ['service' => ['Service Levels', 'admin/service_levels.php', 'clock', 0]] : [])
@@ -68,17 +82,21 @@ if ($shell) {
         ],
         'agent' => [
             '' => ['home' => ['Dashboard', 'dashboard.php', 'dashboard', 0]],
-            'Ticket Management' => [
+            'Ticket Management' => ($navCan('tickets.view') ? [
                 'queue-mine'       => ['My Assigned Tickets', 'tickets/queue.php?view=mine', 'user-check', $navCounts['mine']],
                 'queue-unassigned' => ['Available Tickets', 'tickets/queue.php?view=unassigned', 'inbox', $navCounts['unassigned']],
                 'queue-all'        => ['All Team Tickets', 'tickets/queue.php?view=all', 'layers', 0],
-            ] + (merge_ready() ? ['canned' => ['Saved Replies', 'tickets/canned.php', 'message', 0]] : []),
+            ] : []) + $navApprovals
+              + (merge_ready() && $navCan('canned.view') ? ['canned' => ['Saved Replies', 'tickets/canned.php', 'message', 0]] : []),
+            'Administration' => $navExtra,
             'My Requests' => $navMine,
             'Account' => $navAccount,
         ],
         // Employees: FAQs sit under Create New Ticket; Change Password is reached from My Profile / the profile menu.
         default => [
-            '' => ['home' => ['Dashboard', 'dashboard.php', 'dashboard', 0]] + $navMine + ['help' => $navAccount['help']],
+            '' => ['home' => ['Dashboard', 'dashboard.php', 'dashboard', 0]] + $navMine
+                + (isset($navAccount['help']) ? ['help' => $navAccount['help']] : []) + $navApprovals,
+            'Administration' => $navExtra,
             'Account' => ['profile' => $navAccount['profile']],
         ],
     };
@@ -105,6 +123,8 @@ if ($shell) {
         }
     }
     // Search: staff search the queue (all their tickets), everyone else their own tickets.
+    // (No search box for someone whose ticket lists were switched off on Roles & permissions.)
+    $navSearch       = $navCan('tickets.view');
     $navSearchAction = $navIsStaff ? 'tickets/queue.php' : 'tickets/mine.php';
     $navSearchKeep   = $navIsStaff ? ['view' => 'all', 'status' => 'any'] : ['show' => 'all'];
     // Bell (Phase 3): unread count and the latest 5. Read after the page's own work, so a ticket the page
@@ -195,6 +215,7 @@ if ($shell) {
   </nav>
   <?php /* Phones (≤ 820px): only this icon shows; it opens the search box below the top bar (app.js).
            Without JavaScript it goes to the ticket list, which has its own search box. */ ?>
+  <?php if ($navSearch): ?>
   <a class="icon-btn gsearch-toggle" href="<?= e(url_with($navSearchAction, $navSearchKeep)) ?>" data-search-toggle
      aria-label="Search tickets" aria-controls="gsearch" aria-expanded="false"><?= icon('search', 18) ?></a>
   <form class="gsearch" id="gsearch" method="get" action="<?= e(url($navSearchAction)) ?>" role="search">
@@ -204,6 +225,7 @@ if ($shell) {
     <input id="gsearch-q" type="search" name="q" maxlength="100"
            placeholder="<?= $navIsStaff ? 'Search tickets by subject, reference or person…' : 'Search my tickets…' ?>">
   </form>
+  <?php endif; ?>
   <?php /* Bell: a <details> drop-down like the profile menu (opens without JavaScript too). */ ?>
   <?php /* Live (module 3): app.js refreshes the count, the list and the tab title every ~30 s (notifications_poll.php). */ ?>
   <details class="bell-menu" data-dropdown data-bell data-bell-poll="<?= e(url('notifications_poll.php')) ?>" data-bell-since="<?= (int) $navLastNote ?>" data-bell-unread="<?= (int) $navUnread ?>">

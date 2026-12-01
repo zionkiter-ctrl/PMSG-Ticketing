@@ -46,7 +46,7 @@ function has_merged_duplicates(array $ticket): bool
 // May this person merge this ticket into another one?
 function can_merge_ticket(array $user, array $ticket): bool
 {
-    return merge_ready() && can_edit_ticket($user, $ticket) && !is_merged($ticket)
+    return merge_ready() && user_can($user, 'merge.manage') && can_edit_ticket($user, $ticket) && !is_merged($ticket)
         && in_array($ticket['status'], ACTIVE_STATUSES, true);
 }
 

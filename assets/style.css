@@ -3183,3 +3183,52 @@ details[open] > summary ~ * { animation: pmsg-fade .2s ease both; }
   .canned-item { padding-right: 22px; }
   .canned-head { padding-right: 40px; }
 }
+
+/* ---------- Roles & permissions (admin/roles.php) and view-only admin pages ---------- */
+.btn.btn-hero.btn-hero-quiet { background: rgba(255, 255, 255, .14); color: #fff; border-color: rgba(255, 255, 255, .6); box-shadow: none; }
+.btn.btn-hero.btn-hero-quiet .icon { color: #fff; }
+.btn.btn-hero.btn-hero-quiet:hover { background: rgba(255, 255, 255, .24); color: #fff; }
+.perm-stats .stat { justify-content: space-between; }
+.perm-stats .stat-text { gap: 2px; }
+.perm-stats .stat-label { font-weight: 600; color: var(--text); }
+.perm-panel { padding: 0; overflow: hidden; }
+.perm-tabs { margin: 0; padding: 6px 16px 0; border-bottom: 1px solid var(--border); }
+.perm-note { display: flex; align-items: flex-start; gap: 8px; margin: 14px 20px; color: var(--muted); font-size: 13.5px; }
+.perm-note .icon { flex: none; margin-top: 2px; }
+.perm-wrap { border: 0; border-top: 1px solid var(--border); border-radius: 0; overflow-x: auto; }
+.perm-table thead th { background: var(--surface-2); color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.perm-table th.perm-col, .perm-table td { text-align: center; padding: 8px 6px; }
+.perm-table th.perm-module { min-width: 230px; padding: 12px 16px; background: transparent; color: var(--text);
+  font-size: 14px; font-weight: 400; letter-spacing: 0; text-align: left; text-transform: none; }
+.perm-table thead th:first-child { padding-left: 16px; }
+.perm-name { display: block; font-weight: 600; }
+.perm-about { display: block; max-width: 38ch; margin-top: 2px; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.perm-na { color: var(--muted); }
+.perm-box { display: inline-grid; place-items: center; min-width: 40px; min-height: 40px; border-radius: 8px; cursor: pointer; }
+.perm-box:hover { background: var(--surface); }
+.perm-box input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); cursor: pointer; }
+.perm-box input:disabled { cursor: not-allowed; }
+.perm-col-name { display: none; }
+.perm-foot { padding: 12px 20px 16px; border-top: 1px solid var(--border); }
+.perm-foot .hint { margin: 0 0 4px; }
+.perm-pending { margin-left: 6px; font-weight: 600; color: var(--text); }
+.view-only-note { display: flex; align-items: center; gap: 8px; }
+.view-only-note .icon { flex: none; }
+.dept-plain-name { font-weight: 600; }
+.plain-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+@media (max-width: 860px) {
+  /* Phones and tablets: each module is a card with only the boxes that apply, each named. */
+  .perm-table thead { display: none; }
+  .perm-table, .perm-table tbody { display: block; }
+  .perm-wrap { background: none; }
+  .perm-table tbody tr { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 14px 16px;
+    border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; }
+  .perm-table tbody tr:last-child { border-bottom: 0; }
+  .perm-table th.perm-module { display: block; width: 100%; min-width: 0; padding: 0 0 2px; border: 0; }
+  .perm-table td { display: block; width: auto; padding: 0; border: 0; }
+  .perm-table td[data-label]::before { display: none; }   /* the box shows its own name */
+  .perm-table td.perm-na { display: none; }
+  .perm-box { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 12px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); }
+  .perm-col-name { display: inline; font-size: 13.5px; }
+  .perm-about { max-width: none; }
+}

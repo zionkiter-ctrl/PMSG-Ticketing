@@ -1,10 +1,11 @@
 <?php
-// Settings (module 7, IT Manager/Admin only): due-time targets per priority, office days and hours, auto-close
+// Settings (module 7; IT Group Manager, or a role given "Settings" on Roles & permissions; View only = every field greyed out): due-time targets per priority, office days and hours, auto-close
 // and how long saved drafts are kept. Saved in the `settings` table (migration 010); anything not saved here
 // keeps its config.php value. Every change is written to the audit log. 404 until migrations 009 and 010 have run.
 // Rules: lib/settings.php.
 require __DIR__ . '/../includes/bootstrap.php';
-$me = require_role(['admin']);
+$me = require_permission('settings.view');
+$canEdit = user_can($me, 'settings.edit');
 require_once __DIR__ . '/../includes/ticket_ui.php';
 
 if (!phase4_ready() || !settings_ready()) {
@@ -15,6 +16,9 @@ $errors = [];
 $values = settings_current();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
+    if (!$canEdit) {
+        deny_change();
+    }
     [$posted, $errors] = settings_validate($_POST);
     if (!$errors) {
         $changes = settings_save($me, $posted);
@@ -54,9 +58,12 @@ require __DIR__ . '/../includes/header.php';
   <div class="notice notice-error" role="alert">Nothing was saved. Please fix the <?= count($errors) === 1 ? 'field' : count($errors) . ' fields' ?> marked below.</div>
 <?php endif; ?>
 
-<form method="post" action="<?= e(url('admin/settings.php')) ?>" class="settings-form" novalidate data-warn-all-fields
-      data-warn-unsaved="<?= $errors ? 'dirty' : '1' ?>">
+<?php if (!$canEdit): ?><?= view_only_notice('the settings') ?><?php endif; ?>
+<form method="post" action="<?= e(url('admin/settings.php')) ?>" class="settings-form" novalidate
+      <?= $canEdit ? 'data-warn-all-fields data-warn-unsaved="' . ($errors ? 'dirty' : '1') . '"' : '' ?>>
   <?= csrf_field() ?>
+  <?php /* View only: a disabled fieldset greys out and locks every field inside it. */ ?>
+  <fieldset class="plain-fieldset"<?= $canEdit ? '' : ' disabled' ?>>
 
   <section class="panel settings-section" aria-labelledby="set-sla-h">
     <div class="settings-head">
@@ -173,10 +180,13 @@ require __DIR__ . '/../includes/header.php';
         that changing a ticket's priority works it out again with the new targets, and time spent waiting on the
         requester is counted with the new office hours. <?php if ($last): ?>Last changed by <?= e((string) ($last['name'] ?? 'a removed account')) ?>, <?= e(fmt_datetime((string) $last['at'])) ?>.
         <?php else: ?>Nothing has been changed here yet: the values come from <code>config.php</code>.<?php endif; ?></span></p>
+    <?php if ($canEdit): ?>
     <div class="form-actions">
       <a class="btn btn-quiet" href="<?= e(url('admin/settings.php')) ?>">Cancel</a>
       <button type="submit" class="btn"><?= icon('check', 16) ?> Save settings</button>
     </div>
+    <?php endif; ?>
   </div>
+  </fieldset>
 </form>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

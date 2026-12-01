@@ -1,5 +1,5 @@
 <?php
-// Categories (module 4, IT Manager/Admin only): the request catalog employees choose from on Create New Ticket,
+// Categories (module 4; IT Group Manager, or a role given "Categories" on Roles & permissions): the request catalog employees choose from on Create New Ticket,
 // per team and request type, with one level of sub-categories. Add, rename, describe, set "needs approval",
 // reorder, switch off / on. Nothing is deleted (tickets keep their category). Rules: lib/catalog_admin.php.
 //
@@ -8,7 +8,9 @@
 // off / on) sit in a "⋯" menu. Add and Edit open in a dialog: a page URL (?add=1 / ?edit=ID) that also works
 // without JavaScript; app.js opens it in place.
 require __DIR__ . '/../includes/bootstrap.php';
-$me = require_role(['admin']);
+$me = require_permission('categories.view');
+$canAdd = user_can($me, 'categories.create');
+$canEdit = user_can($me, 'categories.edit');
 require_once __DIR__ . '/../includes/ticket_ui.php';
 require_once __DIR__ . '/../lib/catalog_admin.php';
 
@@ -39,6 +41,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'requires_approval' => !empty($_POST['requires_approval'])];
     $done = '';
     $back = $here($openId ? ['open' => $openId] : []);
+    if (!(in_array($action, ['add', 'add_sub'], true) ? $canAdd : $canEdit)) {
+        deny_change();
+    }
     switch ($action) {
         case 'add':
             [$newId, $err] = admin_add_category($me, $team, $type, null, $_POST);
@@ -103,9 +108,9 @@ if ($error !== '' && str_starts_with($errorFor, 'sub-') && !isset($byId[(int) su
 }
 // The dialog from the address (?add=1 / ?edit=ID), unless a POST already decided it
 if ($dialog === null) {
-    if (($_GET['add'] ?? '') === '1') {
+    if (($_GET['add'] ?? '') === '1' && $canAdd) {
         $dialog = ['mode' => 'add', 'id' => 0];
-    } elseif (isset($byId[(int) ($_GET['edit'] ?? 0)])) {
+    } elseif ($canEdit && isset($byId[(int) ($_GET['edit'] ?? 0)])) {
         $dialog = ['mode' => 'edit', 'id' => (int) $_GET['edit']];
     }
 }
@@ -197,10 +202,13 @@ require __DIR__ . '/../includes/header.php';
     <p class="sub">What employees choose on Create New Ticket, per team and request type. Switched-off categories
       disappear for new tickets; tickets that use them keep them.</p>
   </div>
+  <?php if ($canAdd): ?>
   <div class="hero-actions">
     <a class="btn btn-hero" href="<?= e(url($here(['add' => 1]))) ?>" data-cat-add><?= icon('file-plus', 15) ?> Add category</a>
   </div>
+  <?php endif; ?>
 </div>
+<?php if (!$canAdd && !$canEdit): ?><?= view_only_notice('the categories') ?><?php endif; ?>
 
 <div class="list-head">
   <?= filter_tabs('admin/categories.php', 'team', $team, array_combine(array_keys(SUPPORT_GROUPS), array_keys(SUPPORT_GROUPS)), [], $teamCounts) ?>
@@ -235,7 +243,7 @@ require __DIR__ . '/../includes/header.php';
       <span class="empty-icon"><?= icon('list-tree', 24) ?></span>
       <strong>No categories yet</strong>
       <p>Employees cannot raise <?= e(strtolower(REQUEST_TYPES[$type])) ?>s for <?= e($team) ?> until there is at least one.</p>
-      <a class="btn" href="<?= e(url($here(['add' => 1]))) ?>" data-cat-add><?= icon('file-plus', 15) ?> Add the first category</a>
+      <?php if ($canAdd): ?><a class="btn" href="<?= e(url($here(['add' => 1]))) ?>" data-cat-add><?= icon('file-plus', 15) ?> Add the first category</a><?php endif; ?>
     </div>
   <?php else: ?>
     <p class="catx-nomatch" data-cat-nomatch hidden>No category matches that search.</p>
@@ -272,7 +280,7 @@ require __DIR__ . '/../includes/header.php';
                         <?php if ($k['description']): ?><span class="catx-subdesc"><?= e($k['description']) ?></span><?php endif; ?>
                       </span>
                       <span class="catx-count"><?= e($countLine($k)) ?></span>
-                      <?= $menu($k, $j === 0, $j === count($c['children']) - 1, $cid, false) ?>
+                      <?= $canEdit ? $menu($k, $j === 0, $j === count($c['children']) - 1, $cid, false) : '' ?>
                     </li>
                   <?php endforeach; ?>
                 </ol>
@@ -280,6 +288,7 @@ require __DIR__ . '/../includes/header.php';
                 <p class="catx-leafnote"><?= icon('info', 15) ?> No sub-categories: employees choose "<?= e($c['name']) ?>" itself.
                   Adding one turns it into a heading, and approval is then set per sub-category.</p>
               <?php endif; ?>
+              <?php if ($canAdd): ?>
               <form method="post" action="<?= e($selfUrl) ?>" class="catx-addsub" data-busy-form>
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="add_sub"><input type="hidden" name="id" value="<?= $cid ?>">
@@ -294,9 +303,10 @@ require __DIR__ . '/../includes/header.php';
                 <button type="submit" class="btn btn-quiet" data-busy-label="Adding…"><?= icon('file-plus', 15) ?> Add</button>
                 <?php if ($error !== '' && $errorFor === $subKey): ?><p class="field-error catx-err" id="<?= e($subKey) ?>-err"><?= e($error) ?></p><?php endif; ?>
               </form>
+              <?php endif; ?>
             </div>
           </details>
-          <?= $menu($c, $i === 0, $i === count($cats) - 1, 0, $kids > 0) ?>
+          <?= $canEdit ? $menu($c, $i === 0, $i === count($cats) - 1, 0, $kids > 0) : '' ?>
         </li>
       <?php endforeach; ?>
     </ol>
@@ -305,6 +315,7 @@ require __DIR__ . '/../includes/header.php';
 
 <?php /* Add / Edit dialog. Shown by the page itself for ?add=1 / ?edit=ID (and after a mistake), opened in place by
          app.js from the "Add category" button and the Edit items. */ ?>
+<?php if ($canAdd || $canEdit): ?>
 <dialog class="cat-dialog" id="cat-dialog" aria-labelledby="cat-dialog-title" data-cat-dialog<?= $dialog ? ' open data-autoshow' : '' ?>>
   <form method="post" action="<?= e($selfUrl) ?>" data-busy-form>
     <?= csrf_field() ?>
@@ -332,4 +343,5 @@ require __DIR__ . '/../includes/header.php';
     </footer>
   </form>
 </dialog>
+<?php endif; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

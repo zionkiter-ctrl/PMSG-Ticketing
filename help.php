@@ -2,7 +2,7 @@
 // FAQs (sidebar "FAQs"): plain answers to common questions (every signed-in role). Text only, no database.
 // The full Knowledge Base (searchable articles) is planned for Phase 7.
 require __DIR__ . '/includes/bootstrap.php';
-$me = require_login();
+$me = require_permission('faq.view');
 require_once __DIR__ . '/includes/ticket_ui.php';
 
 // Help centre (the employee "Knowledge Base" until Phase 7): [topic key => [title, icon, [question => answer]]].

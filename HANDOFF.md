@@ -22,6 +22,10 @@ Read this first, then PLAN.md (§6 phases, §8 open items), RULES.md, the top of
 | UI/UX review list saved for later | `18997b1` (UI-REVIEW.md) |
 
 Live database (`ticketing`, XAMPP MariaDB) has migrations **001–011** applied (008 and 009 run by the user on 2026-11-23, 010 `settings` and 011 `merge_canned` on 2026-11-29).
+**012 `role_permissions`** (Roles & permissions page, 2026-12-01) is written and tested on a copy; the user runs it
+after a backup. On 2026-12-01 the user emptied the live data (`database/reset_all_data.sql`) and added 9 test
+accounts (`database/seed_test_accounts.sql`, both kept out of git): admin@, ITGSup@ / CCGSup@ / TSGSup@ / IMGSup@
+(agents; IMG = the IMS team), EmplyITG@ / EmplyCCG@ / EmplyTSG@ / EmplyIMG@ (employees).
 Working tree clean after this handoff commit.
 
 ## 1b. Setup on this PC (done 2026-11-24)
@@ -58,6 +62,7 @@ work. Remaining modules in the agreed order (PLAN.md §6b keeps the same list wi
 | 9 | Backups + tested restore | **Done** (no migration; CHANGELOG "Module 9") |
 | 10 | Merge duplicates, canned replies — **migrations** | **Done** (migration 011; CHANGELOG "Module 10") |
 | 11 | Quality pass (tests, static analysis, security, accessibility) | **Done** 2026-11-30 (CHANGELOG "Module 11") |
+| 12 | Roles & permissions page (asked for 2026-12-01) — **migration 012** | **Done** (CHANGELOG "Roles & permissions"); waiting for the user to run 012 |
 
 Module 1 rules (lib/tickets.php): `resolve_ticket()` — resolving always needs a public solution note (10+ characters);
 `change_status(..., 'resolved')` refuses without it; `add_reply(..., 'resolved')` is the note (never internal); the
@@ -142,6 +147,7 @@ without JS) and the unsaved-text warning (`form[data-warn-unsaved]`, value `dirt
 
 | File | Notes |
 | --- | --- |
+| `lib/permissions.php` | Roles & permissions: the grid (`PERMISSION_MODULES`), defaults before migration 012, `user_can()`, `role_can()`, `require_permission()`, `deny_change()`, `permissions_save()`. Admin always true. Page: `admin/roles.php`. |
 | `includes/header.php` | Shell. **Variables prefixed `$nav…`** (runs in page scope). Menu per role (`$navMenu`, `$navAccount` has FAQs + Change Password). Sets `<html data-theme>` from `theme_choice()`; body class `sidebar-pinned`. |
 | `dashboard.php` | All roles. `$main_class = 'page dash-page'` (container queries). Employee: stats → quick cards → attention → recent + ring. Staff: stats → quick cards → attention. |
 | `includes/attention_panel.php` | Shared "Needs your attention" / "You're all caught up" panel. |

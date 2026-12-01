@@ -1,13 +1,17 @@
 <?php
-// User management (IT Manager/Admin only): add accounts, edit details (name, email, role, team, department),
+// User management (IT Group Manager, or a role given "Users" on Roles & permissions; those never touch admin
+// accounts or give the admin role: admin_may_manage(), admin_role_choices()): add accounts, edit details (name, email, role, team, department),
 // hand over open tickets, reset passwords, deactivate / reactivate. Filters by role / status, team or department,
 // and a search. Rules: lib/users_admin.php (module 5, 2026-11-29).
 // Add / Edit / Hand over open in a dialog: a page address (?add=1, ?edit=ID, ?handover=ID) that also works without
 // JavaScript; app.js opens them in place ([data-modal]).
 require __DIR__ . '/../includes/bootstrap.php';
-$me = require_role(['admin']);
+$me = require_permission('users.view');
 require_once __DIR__ . '/../includes/ticket_ui.php';
 require_once __DIR__ . '/../lib/users_admin.php';
+$canAdd = user_can($me, 'users.create');
+$canEdit = user_can($me, 'users.edit');
+$roleChoices = admin_role_choices($me);
 
 const ROLE_HELP = [
     'employee' => 'Raises tickets and follows their own requests.',
@@ -53,6 +57,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['action'] ?? '');
     $id = (int) ($_POST['user_id'] ?? 0);
     $old = array_map(static fn($v) => is_string($v) ? $v : '', $_POST);   // text values only
+    if (!($action === 'create' ? $canAdd : $canEdit)) {
+        deny_change();
+    }
+    $target = $action === 'create' ? null : admin_find_user($id);
+    if ($target && !admin_may_manage($me, $target)) {
+        flash_set('error', ADMIN_ONLY_NOTE);
+        redirect($here());
+    }
     switch ($action) {
         case 'create':
             $name = trim((string) preg_replace('/\s+/u', ' ', (string) ($_POST['full_name'] ?? '')));
@@ -66,8 +78,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = 'Enter the person\'s full name (up to 120 characters).';
             } elseif (!valid_company_email($email)) {
                 $error = 'Use an email ending in @' . cfg('company_domain') . '.';
-            } elseif (!in_array($role, USER_ROLES, true)) {
-                $error = 'Choose a valid role.';
+            } elseif (!in_array($role, $roleChoices, true)) {
+                $error = in_array($role, USER_ROLES, true) ? ADMIN_ONLY_NOTE : 'Choose a valid role.';
             } elseif ($role === 'employee' && $deptId === null) {
                 $error = 'Choose the employee\'s department.';
             } elseif ($exists->fetchColumn()) {
@@ -151,16 +163,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // The dialog from the address, unless a POST already decided it
 if ($dialog === null && $newPassword === null) {
-    if (($_GET['add'] ?? '') === '1') {
+    if (($_GET['add'] ?? '') === '1' && $canAdd) {
         $dialog = ['mode' => 'add', 'id' => 0];
-    } elseif ((int) ($_GET['edit'] ?? 0) > 0) {
+    } elseif ((int) ($_GET['edit'] ?? 0) > 0 && $canEdit) {
         $dialog = ['mode' => 'edit', 'id' => (int) $_GET['edit']];
-    } elseif ((int) ($_GET['handover'] ?? 0) > 0) {
+    } elseif ((int) ($_GET['handover'] ?? 0) > 0 && $canEdit) {
         $dialog = ['mode' => 'handover', 'id' => (int) $_GET['handover']];
     }
 }
 $dUser = $dialog && $dialog['id'] ? admin_find_user($dialog['id']) : null;
-if ($dialog && $dialog['mode'] !== 'add' && !$dUser) {
+if ($dialog && $dialog['mode'] !== 'add' && (!$dUser || !admin_may_manage($me, $dUser))) {
     $dialog = null;
 }
 
@@ -205,14 +217,17 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
   <div>
     <p class="eyebrow">Users &amp; organization</p>
     <h1>Users</h1>
-    <p class="sub">Only the IT Manager/Admin creates accounts. New people get a temporary password that works for
-      <?= $tempHours ?> hours and must be changed at first sign-in.</p>
+    <p class="sub">New people get a temporary password that works for <?= $tempHours ?> hours and must be changed at
+      first sign-in.<?= $me['role'] === 'admin' ? '' : ' IT Group Manager accounts can only be changed by an IT Group Manager.' ?></p>
   </div>
+  <?php if ($canAdd): ?>
   <div class="hero-actions">
     <a class="btn btn-hero" href="<?= e(url($here(['add' => 1]))) ?>" data-modal-open="user-dialog" data-modal-mode="add"
        data-modal-fill='{"user_id":0,"full_name":"","email":"","role":"employee","support_group":"","department_id":"0","self":false}'><?= icon('user', 15) ?> Add user</a>
   </div>
+  <?php endif; ?>
 </div>
+<?php if (!$canAdd && !$canEdit): ?><?= view_only_notice('the users') ?><?php endif; ?>
 
 <?php if ($error !== '' && !$dialog): ?>
   <div class="notice notice-error" role="alert"><?= e($error) ?></div>
@@ -291,6 +306,7 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
       </td>
       <td data-label="Last sign-in" class="small"><?= $u['last_login_at'] ? time_tag($u['last_login_at']) : '<span class="muted">Never</span>' ?></td>
       <td class="user-actions">
+        <?php if ($canEdit && admin_may_manage($me, $u)): ?>
         <details class="row-menu" data-dropdown>
           <summary class="icon-btn row-menu-btn" aria-label="Actions for <?= e($u['full_name']) ?>"><?= icon('more', 18) ?></summary>
           <div class="row-menu-panel">
@@ -314,6 +330,7 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
             <?php endif; ?>
           </div>
         </details>
+        <?php endif; ?>
       </td>
     </tr>
   <?php endforeach; ?>
@@ -323,7 +340,7 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
 <p class="empty" id="no-results" hidden>No users match your search.</p>
 <?php endif; ?>
 
-<?php /* Add / Edit details dialog */ ?>
+<?php /* Add / Edit details dialog */ if ($canAdd || $canEdit): ?>
 <dialog class="cat-dialog user-dialog" id="user-dialog" aria-labelledby="user-dialog-title" data-modal
         data-modal-params="add,edit"<?= $dialog && $dialog['mode'] !== 'handover' ? ' open data-autoshow' : '' ?>>
   <form method="post" action="<?= e(url($here())) ?>" data-busy-form>
@@ -348,7 +365,7 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
     </div>
     <fieldset class="role-picker user-roles" data-role-picker>
       <legend>Role</legend>
-      <?php foreach (USER_ROLES as $r): ?>
+      <?php foreach ($roleChoices as $r): ?>
         <label class="role-option">
           <input type="radio" name="role" value="<?= e($r) ?>" <?= $dlgRole === $r ? 'checked' : '' ?>
                  <?= $editUser && (int) $editUser['id'] === (int) $me['id'] && $r !== $editUser['role'] ? 'disabled' : '' ?>>
@@ -389,8 +406,9 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
     </footer>
   </form>
 </dialog>
+<?php endif; ?>
 
-<?php /* Hand over dialog */
+<?php /* Hand over dialog */ if ($canEdit):
       $hUser = $dialog && $dialog['mode'] === 'handover' ? $dUser : null; $hCount = $hUser ? count(admin_held_tickets((int) $hUser['id'])) : 0; ?>
 <dialog class="cat-dialog" id="handover-dialog" aria-labelledby="handover-title" data-modal data-modal-params="handover"<?= $hUser ? ' open data-autoshow' : '' ?>>
   <form method="post" action="<?= e(url($here())) ?>" data-busy-form>
@@ -419,4 +437,5 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
     </footer>
   </form>
 </dialog>
+<?php endif; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

@@ -40,8 +40,9 @@ then add the `reset_*` and `mail` settings from `config.example.php` to `config.
 **007 (four teams, IT Manager/Admin):** back up first (Export → Quick → SQL → Go), then paste
 `database\migrations\007_four_teams.sql`. Add the `office_*` and `retention` settings from `config.example.php`.
 
-**008 to 011** (drafts, Phase 4, Settings page, merge + saved replies): back up first (Backups page → Back up now,
-or Export), then import each file. Until a migration has run, the features that need it stay hidden.
+**008 to 012** (drafts, Phase 4, Settings page, merge + saved replies, Roles & permissions): back up first (Backups
+page → Back up now, or Export), then import each file. Until a migration has run, the features that need it stay
+hidden. 012 starts every role with the access it already had.
 
 After upgrading to Phase 2, also add the new settings from `config.example.php`
 (`timezone`, `ticket_prefix`, `tickets_per_page`, `sla_targets`, `storage_path`, `upload_max_mb`,
@@ -122,6 +123,9 @@ Security
 - [ ] `config.php` not in any public repository
 - [ ] `display_errors = Off` in `php.ini`
 - [ ] QA test accounts (`qa.*`, `emp*`, `itg2`, `tsg1`, `allteams` @dcicompany.com) deactivated in User Management
+- [ ] The 9 test accounts from `seed_test_accounts.sql` (`admin@`, `*Sup@`, `Emply*@`) given new passwords or
+      deactivated (their passwords were shared in writing, and the admin one is shorter than the 10-character rule)
+- [ ] Admin → Roles & permissions reviewed: Employees and the IT Support Team have only what they need
 
 Data
 - [ ] Backups page shows a working backup made today, and `backup_path` points to another drive or a folder

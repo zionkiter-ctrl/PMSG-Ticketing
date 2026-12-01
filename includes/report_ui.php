@@ -98,8 +98,9 @@ function report_table(string $caption, array $rows, string $csvHref, string $fir
 {
     $head = REPORT_TABLE_HEAD;
     $head[0] = $firstHead;
-    $html = '<div class="report-table-head"><h3>' . e($caption) . '</h3><a class="link-btn" href="' . e($csvHref) . '">'
-          . icon('arrow-down', 14) . ' Download CSV</a></div>';
+    // $csvHref '' = no download link (Roles & permissions: "Reports: Export" is off).
+    $html = '<div class="report-table-head"><h3>' . e($caption) . '</h3>' . ($csvHref !== '' ? '<a class="link-btn" href="' . e($csvHref) . '">'
+          . icon('arrow-down', 14) . ' Download CSV</a>' : '') . '</div>';
     if (!$rows) {
         return $html . '<p class="muted">No tickets in this period.</p>';
     }

@@ -82,3 +82,4 @@ function db(): PDO
 }
 
 require __DIR__ . '/helpers.php';
+require __DIR__ . '/../lib/permissions.php';   // Roles & permissions: user_can(), require_permission()

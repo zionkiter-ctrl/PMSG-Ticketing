@@ -53,7 +53,9 @@ The project plan and phases are in [PLAN.md](PLAN.md).
 - Nothing sensitive in the session except `user_id`, `session_version`, timestamps and the CSRF token. Re-read the user from the database each request (`current_user()`).
 
 ### 4.3 Authorization
-- Role check: `require_role(['agent','admin'])` at the top of the page.
+- Role check: `require_role(['agent','admin'])` at the top of the page, or `require_permission('reports.view')` for
+  anything on the Roles & permissions grid (`lib/permissions.php`; admins always pass). A page someone may only view
+  calls `deny_change()` for every POST it does not allow.
 - Record check: every page or action that takes a ticket/comment/attachment ID calls the single shared check (`can_view_ticket($user, $ticket)`, `can_edit_ticket(...)`). If it fails, respond **404**, not 403, so IDs cannot be probed.
 - Internal notes (`is_internal = 1`) are never sent to employees — filter in the SQL query, not in the template.
 - Admins cannot demote or deactivate themselves; keep at least one active admin.

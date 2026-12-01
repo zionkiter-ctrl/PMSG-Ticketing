@@ -22,7 +22,7 @@ function canned_can_manage(array $user, string $group): bool
     if ($user['role'] === 'admin') {
         return true;
     }
-    if ($user['role'] !== 'agent') {
+    if ($user['role'] !== 'agent' || !user_can($user, 'canned.manage')) {
         return false;
     }
     $own = user_group($user);   // null = works every team

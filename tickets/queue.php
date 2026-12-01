@@ -2,7 +2,7 @@
 // Support queue: unassigned / mine / all, filtered by team, status, priority and category, sorted by due time.
 // Agents see only their own team's tickets (ITG, CCG, TSG or IMS), and only once they need no approval or are approved.
 require __DIR__ . '/../includes/bootstrap.php';
-$me = require_role(['agent', 'admin']);
+$me = require_permission('tickets.view', ['agent', 'admin']);
 require __DIR__ . '/../includes/ticket_ui.php';
 
 const QUEUE_VIEWS = ['unassigned' => 'Unassigned', 'mine' => 'Assigned to me', 'all' => 'All tickets'];

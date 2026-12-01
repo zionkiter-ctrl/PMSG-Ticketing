@@ -7,7 +7,7 @@
 // "Save as draft" keeps the form for later (table ticket_drafts, once migration 008 has run); ?draft=ID opens it
 // again. Sending a ticket from a draft removes the draft. Attachments are not kept in drafts.
 require __DIR__ . '/../includes/bootstrap.php';
-$me = require_login();
+$me = require_permission('tickets.create');
 require __DIR__ . '/../includes/ticket_ui.php';
 
 $catalog = request_catalog();

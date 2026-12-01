@@ -238,6 +238,9 @@ function delete_own_notification(int $userId, int $id): bool
 // Agents of a support team plus agents who work every team. $group null (tickets from before support teams) = all agents.
 function team_agent_ids(?string $group): array
 {
+    if (!role_can('agent', 'tickets.view')) {
+        return [];   // Roles & permissions took the queue away from agents: nothing they could open
+    }
     $st = db()->prepare(
         "SELECT id FROM users WHERE is_active = 1 AND role = 'agent'
            AND (? IS NULL OR support_group IS NULL OR support_group = ?)"
@@ -249,7 +252,7 @@ function team_agent_ids(?string $group): array
 // IT Manager/Admin accounts. $approvers true = everyone who may approve requests.
 function manager_ids(bool $approvers = false): array
 {
-    $roles = $approvers ? APPROVER_ROLES : ['admin'];
+    $roles = $approvers ? roles_with_permission('approvals.approve') : ['admin'];   // incl. roles given "Approvals: Approve"
     $marks = implode(',', array_fill(0, count($roles), '?'));
     $st = db()->prepare("SELECT id FROM users WHERE is_active = 1 AND role IN ({$marks})");
     $st->execute($roles);

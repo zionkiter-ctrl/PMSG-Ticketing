@@ -178,7 +178,15 @@ $solution = resolution_note($ticket);   // what was done (shown with "Is it fixe
 $attachments = ticket_attachments($me, $ticket);
 $canEdit = can_edit_ticket($me, $ticket);
 $canReply = can_reply($me, $ticket);
-$transitions = array_values(array_filter(STAFF_TRANSITIONS[$ticket['status']] ?? [], fn($s) => $s !== 'closed'));
+// Roles & permissions: resolving/closing and assigning are separate boxes.
+$mayResolve = user_can($me, 'tickets.resolve');
+$mayAssign = user_can($me, 'assign.assign');
+$transitions = array_values(array_filter(STAFF_TRANSITIONS[$ticket['status']] ?? [],
+    fn($s) => $s !== 'closed' && ($mayResolve || $s !== 'resolved')));
+if ($ticket['assignee_id'] === null && !$mayAssign) {
+    $transitions = [];   // working an unassigned ticket would assign it to them (staff_status_problem())
+}
+$canConfirm = can_reopen_ticket($me, $ticket);   // "Yes, it's fixed" / "Still a problem?"
 $category = category_display($ticket['category_name'], $ticket['parent_category_name']);
 $assignedToMe = (int) ($ticket['assignee_id'] ?? 0) === (int) $me['id'];
 $canApprove = can_approve_ticket($me, $ticket);
@@ -188,7 +196,8 @@ if (!empty($ticket['escalated_to'])) {
     $st->execute([(int) $ticket['escalated_to']]);
     $escalatedName = (string) $st->fetchColumn();
 }
-$asApprover = !$forRequester && ($me['role'] === 'it_manager' || $canApprove);   // came here to approve
+// Came here to approve: an approver reading a request that is not in their own queue.
+$asApprover = !$forRequester && ($canApprove || (can_see_approvals($me) && !($staff && staff_works_ticket($me, $ticket))));
 
 $page_title = $ref;
 $nav = $forRequester ? 'mine' : ($asApprover ? 'approvals' : ($staff ? 'queue' : 'mine'));
@@ -202,11 +211,11 @@ require __DIR__ . '/../includes/header.php';
 $nextStep = '';
 if ($forRequester && $ticket['status'] === 'waiting' && $canReply) {
     $nextStep = '<a class="btn btn-hero" href="#reply" data-focus-target="body">' . icon('message', 16) . ' Reply to ' . e($supportName) . '</a>';
-} elseif ($forRequester && $ticket['status'] === 'resolved' && $p4) {
+} elseif ($forRequester && $ticket['status'] === 'resolved' && $p4 && $canConfirm) {
     $nextStep = '<a class="btn btn-hero" href="#confirm-fixed" data-open-details="confirm-fixed">' . icon('check-circle', 16) . ' Confirm the fix</a>';
 } elseif ($canApprove) {
     $nextStep = '<a class="btn btn-hero" href="#approve" data-focus-target="approval_comment">' . icon('clipboard-check', 16) . ' Review this request</a>';
-} elseif ($canEdit && $ticket['assignee_id'] === null) {
+} elseif ($canEdit && $ticket['assignee_id'] === null && $mayAssign) {
     $nextStep = '<form method="post" action="' . e(url($self)) . '" class="inline">' . csrf_field()
               . '<input type="hidden" name="action" value="assign"><input type="hidden" name="assignee" value="me">'
               . '<button type="submit" class="btn btn-hero">' . icon('user-check', 16) . ' Pick up this ticket</button></form>';
@@ -267,6 +276,7 @@ $teamShort = support_group_label($ticket['support_group'], true);
         </blockquote>
       <?php endif; ?>
     </div>
+    <?php if ($canConfirm): ?>
     <div class="resolve-actions">
       <?php if ($p4): ?>
         <a href="#confirm-fixed" class="btn" data-open-details="confirm-fixed">Yes, it's fixed</a>
@@ -280,8 +290,9 @@ $teamShort = support_group_label($ticket['support_group'], true);
       <?php endif; ?>
       <a href="#reopen" class="btn btn-quiet" data-open-details="reopen">Still a problem?</a>
     </div>
+    <?php endif; ?>
   </div>
-  <?php if ($p4): /* Figma "Confirm resolution": rate the help, then the ticket closes */ ?>
+  <?php if ($p4 && $canConfirm): /* Figma "Confirm resolution": rate the help, then the ticket closes */ ?>
     <details class="panel confirm-box" id="confirm-fixed"<?= $openBox === 'confirm-fixed' ? ' open' : '' ?>>
       <summary><h2 class="inline-heading">Yes, it's fixed: rate the help and close the ticket</h2></summary>
       <form method="post" action="<?= e(url($self)) ?>" data-busy-form
@@ -385,7 +396,7 @@ $teamShort = support_group_label($ticket['support_group'], true);
               <div class="composer-tools">
                 <label for="attachments" class="composer-attach" title="Attach files (or paste a screenshot)">
                   <?= icon('paperclip', 18) ?><span class="visually-hidden">Attach files</span></label>
-                <?php if ($staff && ($cannedList = canned_for_ticket($ticket))): ?>
+                <?php if ($staff && user_can($me, 'canned.view') && ($cannedList = canned_for_ticket($ticket))): ?>
                   <label for="canned-pick" class="visually-hidden">Insert a saved reply</label>
                   <select id="canned-pick" class="composer-status composer-canned" data-canned-pick data-canned-target="body">
                     <option value="">Saved replies…</option>
@@ -539,6 +550,7 @@ $teamShort = support_group_label($ticket['support_group'], true);
       <section class="panel side-card manage" aria-labelledby="manage-h">
         <h2 id="manage-h" class="side-title"><?= icon('layers', 17) ?> Manage</h2>
 
+        <?php if ($mayAssign): ?>
         <?php if (!$assignedToMe): ?>
           <form method="post" action="<?= e(url($self)) ?>">
             <?= csrf_field() ?>
@@ -562,6 +574,9 @@ $teamShort = support_group_label($ticket['support_group'], true);
             <button type="submit" class="btn btn-quiet">Save</button>
           </div>
         </form>
+        <?php else: ?>
+          <p class="hint">Assigned to: <strong><?= e($ticket['assignee_name'] ?? 'nobody yet') ?></strong></p>
+        <?php endif; ?>
 
         <?php if ($transitions): ?>
         <form method="post" action="<?= e(url($self)) ?>">
@@ -615,7 +630,7 @@ $teamShort = support_group_label($ticket['support_group'], true);
           </div>
         </form>
 
-        <?php if (in_array($ticket['status'], TRANSFER_STATUSES, true)):
+        <?php if (in_array($ticket['status'], TRANSFER_STATUSES, true) && user_can($me, 'transfer.edit')):
               $transferOptions = '';
               foreach (array_keys(SUPPORT_GROUPS) as $g) {
                   if ($g !== $ticket['support_group']) {
@@ -702,7 +717,7 @@ $teamShort = support_group_label($ticket['support_group'], true);
           </details>
         <?php endif; ?>
 
-        <?php if ($ticket['status'] === 'resolved'): ?>
+        <?php if ($ticket['status'] === 'resolved' && $mayResolve): ?>
           <form method="post" action="<?= e(url($self)) ?>" class="danger-zone"
                 data-confirm="Close ticket <?= e($ref) ?> now? Nobody will be able to reply to it or reopen it.">
             <?= csrf_field() ?>

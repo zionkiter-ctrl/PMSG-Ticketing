@@ -1,9 +1,11 @@
 <?php
-// Departments (module 4, IT Manager/Admin only): the departments employees belong to. Add, rename, switch off / on.
+// Departments (module 4; IT Group Manager, or a role given "Departments" on Roles & permissions): the departments employees belong to. Add, rename, switch off / on.
 // The code (ITG, CCG, ...) never changes: badges and the portal colours use it. A department can only be switched
 // off once nobody active is in it. Nothing is deleted (tickets and accounts keep it). Rules: lib/catalog_admin.php.
 require __DIR__ . '/../includes/bootstrap.php';
-$me = require_role(['admin']);
+$me = require_permission('departments.view');
+$canAdd = user_can($me, 'departments.create');
+$canEdit = user_can($me, 'departments.edit');
 require_once __DIR__ . '/../includes/ticket_ui.php';
 require_once __DIR__ . '/../lib/catalog_admin.php';
 
@@ -17,6 +19,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = (int) ($_POST['id'] ?? 0);
     $old = ['code' => (string) ($_POST['code'] ?? ''), 'name' => (string) ($_POST['name'] ?? '')];
     $done = '';
+    if (!($action === 'add' ? $canAdd : $canEdit)) {
+        deny_change();
+    }
     switch ($action) {
         case 'add':
             $error = (string) admin_add_department($me, $_POST);
@@ -63,11 +68,15 @@ require __DIR__ . '/../includes/header.php';
     <p class="sub">The departments people belong to. Each employee's tickets carry their department, and ITG, CCG,
       TSG and IMS have their own portal colour.</p>
   </div>
+  <?php if ($canAdd): ?>
   <div class="hero-actions">
     <a class="btn btn-hero" href="#add-department" data-open-details="add-department"><?= icon('file-plus', 15) ?> Add department</a>
   </div>
+  <?php endif; ?>
 </div>
 
+<?php if (!$canAdd && !$canEdit): ?><?= view_only_notice('the departments') ?><?php endif; ?>
+<?php if ($canAdd): ?>
 <details class="panel dept-add" id="add-department"<?= $error !== '' && $errorFor === 'add' ? ' open' : '' ?>>
   <summary><h2 class="inline-heading">Add a department</h2></summary>
   <form method="post" action="<?= e($self) ?>" class="dept-form" data-busy-form>
@@ -88,6 +97,7 @@ require __DIR__ . '/../includes/header.php';
       ITG, CCG, TSG and IMS use the standard colour.</p>
   </form>
 </details>
+<?php endif; ?>
 
 <div class="table-wrap">
   <table class="ticket-table dept-table">
@@ -102,6 +112,9 @@ require __DIR__ . '/../includes/header.php';
           <td data-label="Department">
             <div class="dept-name">
               <?= isset(SUPPORT_GROUPS[(string) $d['code']]) ? team_badge((string) $d['code']) : '<span class="badge badge-off">' . e((string) ($d['code'] ?? '—')) . '</span>' ?>
+              <?php if (!$canEdit): ?>
+                <span class="dept-plain-name"><?= e($d['name']) ?></span>
+              <?php else: ?>
               <form method="post" action="<?= e($self) ?>" class="dept-rename">
                 <?= csrf_field() ?><input type="hidden" name="action" value="rename"><input type="hidden" name="id" value="<?= $did ?>">
                 <label for="dn-<?= $did ?>" class="visually-hidden">Name of <?= e((string) $d['code']) ?></label>
@@ -109,6 +122,7 @@ require __DIR__ . '/../includes/header.php';
                        value="<?= e($nameBad ? ($old['name'] ?? '') : $d['name']) ?>"<?= $nameBad ? ' aria-invalid="true" aria-describedby="dn-err-' . $did . '"' : '' ?>>
                 <button type="submit" class="btn btn-quiet btn-sm">Rename</button>
               </form>
+              <?php endif; ?>
             </div>
             <?php if ($nameBad): ?><p class="field-error" id="dn-err-<?= $did ?>"><?= e($error) ?></p><?php endif; ?>
           </td>
@@ -116,11 +130,13 @@ require __DIR__ . '/../includes/header.php';
           <td data-label="Tickets"><?= (int) $d['tickets'] ?></td>
           <td data-label="Status"><?= $on ? '<span class="badge badge-ok">Active</span>' : '<span class="badge badge-off">Switched off</span>' ?></td>
           <td class="dept-actions">
+            <?php if ($canEdit): ?>
             <form method="post" action="<?= e($self) ?>"<?= $on ? ' data-confirm="Switch off ' . e($d['name']) . '? It will no longer appear for new accounts. Tickets keep it."' : '' ?>>
               <?= csrf_field() ?><input type="hidden" name="action" value="switch"><input type="hidden" name="id" value="<?= $did ?>">
               <input type="hidden" name="to" value="<?= $on ? 'off' : 'on' ?>">
               <button type="submit" class="btn btn-quiet btn-sm"><?= $on ? 'Switch off' : 'Switch on' ?><span class="visually-hidden"> <?= e($d['name']) ?></span></button>
             </form>
+            <?php endif; ?>
           </td>
         </tr>
       <?php endforeach; ?>

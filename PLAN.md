@@ -239,6 +239,7 @@ One module at a time (build → test on a throwaway copy → review → commit �
 | 9 | Backups + tested restore | Admin | No | S–M | ✅ 2026-11-29 |
 | 10 | Merge duplicates, canned replies | Agents | Yes | M each | ✅ 2026-11-29 |
 | 11 | Quality pass (Phase 6) | All | No | L | ✅ 2026-11-30 |
+| 12 | Roles & permissions page (per role; admin locked) | Admin → all | Yes (012) | M–L | ✅ 2026-12-01 (migration waits for the user) |
 
 Module 1 result: 52/52 rule checks (good, wrong and stale input, every movable state, approval path), browser checks
 for agent / employee / admin at 1440, 1024 and 390 px light and dark, notification suite 23/23 and Phase 4 suite

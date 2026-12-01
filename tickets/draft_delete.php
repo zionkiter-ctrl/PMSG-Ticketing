@@ -2,7 +2,7 @@
 // Deletes one of the signed-in person's own saved drafts (My Tickets → Drafts). POST + CSRF only.
 // Another person's draft id is simply not found (404), so ids cannot be probed.
 require __DIR__ . '/../includes/bootstrap.php';
-$me = require_login();
+$me = require_permission('tickets.create');
 require_once __DIR__ . '/../lib/tickets.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !drafts_available()) {

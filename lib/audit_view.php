@@ -46,6 +46,7 @@ const AUDIT_EVENTS = [
     'ticket_merged'              => ['Duplicate ticket merged', 'tickets', 'info'],
     // Settings & reports
     'settings_changed'           => ['Settings changed', 'settings', 'warn'],
+    'permissions_changed'        => ['Role permissions changed', 'settings', 'warn'],
     'report_exported'            => ['Report exported (CSV)', 'settings', 'info'],
     'audit_exported'             => ['Audit log exported (CSV)', 'settings', 'info'],
     'test_mailbox_read'          => ['Test mailbox email opened', 'settings', 'info'],
@@ -69,7 +70,7 @@ const AUDIT_WATCH = [
     'locked'   => ['Lock-outs', ['login_locked_email', 'login_locked_ip', 'password_reset_throttled']],
     'refused'  => ['Access refused', ['access_denied', 'ticket_access_denied', 'attachment_access_denied']],
     'accounts' => ['Account changes', ['user_created', 'role_changed', 'user_deactivated', 'user_reactivated', 'password_reset']],
-    'settings' => ['Settings changes', ['settings_changed']],
+    'settings' => ['Settings changes', ['settings_changed', 'permissions_changed']],
 ];
 const AUDIT_PER_PAGE = 50;
 const AUDIT_EXPORT_MAX = 10000;
@@ -85,10 +86,35 @@ function audit_group_actions(string $group): array
     return array_keys(array_filter(AUDIT_EVENTS, fn($e) => $e[1] === $group));
 }
 
+// Whose entries this person may read (Roles & permissions): the IT Group Manager everything; an agent entries by or
+// about their own team's agents (an all-teams agent: any agent); an employee entries by or about people in their
+// own department. Returns [SQL condition on ac (who did it) / tg (who it is about), params, words] or null = everything.
+function audit_scope(array $user): ?array
+{
+    if ($user['role'] === 'admin') {
+        return null;
+    }
+    if ($user['role'] === 'agent') {
+        $g = user_group($user);
+        if ($g === null) {
+            return ["(ac.role = 'agent' OR tg.role = 'agent')", [], 'support team members only'];
+        }
+        return ["((ac.role = 'agent' AND ac.support_group = ?) OR (tg.role = 'agent' AND tg.support_group = ?))", [$g, $g],
+                support_group_label($g) . ' team members only'];
+    }
+    $dept = (int) ($user['department_id'] ?? 0);
+    if ($dept === 0) {
+        return ['1 = 0', [], 'no department set'];
+    }
+    return ['(ac.department_id = ? OR tg.department_id = ?)', [$dept, $dept], 'people in your department only'];
+}
+
 // Reads the filters from the query string, checked. Returns [filters, error or ''].
-function audit_filters(array $in): array
+// $scope: audit_scope() of the viewer (kept in the filters so every count and list uses it).
+function audit_filters(array $in, ?array $scope = null): array
 {
     $f = [
+        'scope'  => $scope,
         'group'  => isset(AUDIT_GROUPS[(string) ($in['group'] ?? '')]) ? (string) $in['group'] : 'all',
         'period' => isset(AUDIT_PERIODS[(string) ($in['period'] ?? '')]) ? (string) $in['period'] : '7',
         'action' => isset(AUDIT_EVENTS[(string) ($in['action'] ?? '')]) ? (string) $in['action'] : '',
@@ -127,6 +153,10 @@ function audit_base_where(array $f): array
 {
     $where = [];
     $params = [];
+    if (!empty($f['scope'])) {
+        $where[] = $f['scope'][0];
+        array_push($params, ...$f['scope'][1]);
+    }
     switch ($f['period']) {
         case 'today':
             $where[] = 'a.created_at >= CURDATE()';
@@ -217,13 +247,14 @@ function audit_group_counts(array $f): array
 }
 
 // The warning cards: counts of things worth a look in the last 7 days.
-function audit_watch_counts(): array
+function audit_watch_counts(?array $scope = null): array
 {
     $out = [];
     foreach (AUDIT_WATCH as $k => [, $actions]) {
         $marks = implode(',', array_fill(0, count($actions), '?'));
-        $st = db()->prepare("SELECT COUNT(*) FROM audit_log WHERE action IN ({$marks}) AND created_at >= CURDATE() - INTERVAL 6 DAY");
-        $st->execute($actions);
+        $st = db()->prepare('SELECT COUNT(*)' . AUDIT_FROM . " WHERE a.action IN ({$marks}) AND a.created_at >= CURDATE() - INTERVAL 6 DAY"
+                            . ($scope ? ' AND ' . $scope[0] : ''));
+        $st->execute(array_merge($actions, $scope[1] ?? []));
         $out[$k] = (int) $st->fetchColumn();
     }
     return $out;

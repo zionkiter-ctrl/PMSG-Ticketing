@@ -177,6 +177,8 @@ function approval_label(string $status): string
 }
 
 // ---------- Permissions (the ONE place these are decided, RULES.md §4.3) ----------
+// The role decides which tickets someone works with; the boxes on Roles & permissions (lib/permissions.php,
+// user_can()) decide what they may do with them. Admins always may.
 
 function is_staff(array $user): bool
 {
@@ -188,9 +190,16 @@ function is_requester(array $user, array $ticket): bool
     return (int) $ticket['requester_id'] === (int) $user['id'];
 }
 
+// May approve or reject requests: the IT Group Manager, or a role given "Approvals: Approve".
 function is_approver(array $user): bool
 {
-    return in_array($user['role'], APPROVER_ROLES, true);
+    return in_array($user['role'], APPROVER_ROLES, true) || user_can($user, 'approvals.approve');
+}
+
+// May open Ticket Approvals and read the requests waiting there ("Approvals: View").
+function can_see_approvals(array $user): bool
+{
+    return in_array($user['role'], APPROVER_ROLES, true) || user_can($user, 'approvals.view');
 }
 
 // The support team an agent works in, or null if they work both (admins always see both).
@@ -208,23 +217,46 @@ function ticket_released(array $ticket): bool
 
 function can_view_ticket(array $user, array $ticket): bool
 {
-    if (is_requester($user, $ticket) || $user['role'] === 'admin') {
+    if ($user['role'] === 'admin') {
         return true;
     }
-    if ($user['role'] === 'agent') {
-        $group = user_group($user);
-        return ticket_released($ticket) && ($group === null || $ticket['support_group'] === $group);
+    if (is_requester($user, $ticket) && user_can($user, 'tickets.view')) {
+        return true;
     }
-    if ($user['role'] === 'it_manager') {
-        return (int) $ticket['requires_approval'] === 1;
+    if ($user['role'] === 'agent' && user_can($user, 'tickets.view') && staff_works_ticket($user, $ticket)) {
+        return true;
     }
-    return false;
+    // Approvers read the requests that needed approval (not every ticket).
+    return can_see_approvals($user) && (int) $ticket['requires_approval'] === 1;
+}
+
+// In this staff member's queue: admins every ticket, an agent the released tickets of their team.
+function staff_works_ticket(array $user, array $ticket): bool
+{
+    if ($user['role'] === 'admin') {
+        return true;
+    }
+    $group = user_group($user);
+    return $user['role'] === 'agent' && ticket_released($ticket) && ($group === null || $ticket['support_group'] === $group);
+}
+
+// Why this person may not move the ticket to $to, or null. Resolving and closing need "Tickets: Resolve";
+// working an unassigned ticket assigns it to them, which needs "Assignments: Assign".
+function staff_status_problem(array $user, array $ticket, string $to): ?string
+{
+    if (in_array($to, ['resolved', 'closed'], true) && !user_can($user, 'tickets.resolve')) {
+        return 'You may not resolve or close tickets. Ask your IT Group Manager.';
+    }
+    if ($ticket['assignee_id'] === null && !user_can($user, 'assign.assign')) {
+        return 'Nobody is assigned to this ticket yet. Ask someone who can assign tickets to give it to you first.';
+    }
+    return null;
 }
 
 // Assign, change status/priority/category, write internal notes. Not while waiting for approval.
 function can_edit_ticket(array $user, array $ticket): bool
 {
-    return is_staff($user) && can_view_ticket($user, $ticket) && ticket_released($ticket)
+    return is_staff($user) && user_can($user, 'tickets.edit') && can_view_ticket($user, $ticket) && ticket_released($ticket)
         && !in_array($ticket['status'], FINAL_STATUSES, true) && $ticket['status'] !== 'pending_approval';
 }
 
@@ -253,25 +285,26 @@ function can_reply(array $user, array $ticket): bool
     }
     // While waiting for approval the conversation is between the requester and the approver.
     if ($ticket['status'] === 'pending_approval') {
-        return is_requester($user, $ticket) || is_approver($user);
+        return (is_requester($user, $ticket) && user_can($user, 'tickets.edit')) || is_approver($user);
     }
-    if (!is_staff($user) && !is_requester($user, $ticket)) {
-        return false;   // the IT Manager reads approved tickets but does not work them
+    if (is_staff($user) && user_can($user, 'tickets.edit')) {
+        return true;
     }
-    // A requester answers a resolved ticket by reopening it (see reopen_ticket()).
-    return is_staff($user) || $ticket['status'] !== 'resolved';
+    // A requester answers a resolved ticket by reopening it (see reopen_ticket()). Approvers who only read
+    // approved requests do not work them.
+    return is_requester($user, $ticket) && user_can($user, 'tickets.edit') && $ticket['status'] !== 'resolved';
 }
 
 // Not when other people's reports were merged into it: their problem would be left behind (module 10).
 function can_cancel_ticket(array $user, array $ticket): bool
 {
-    return is_requester($user, $ticket) && in_array($ticket['status'], ['new', 'pending_approval'], true)
-        && !has_merged_duplicates($ticket);
+    return is_requester($user, $ticket) && user_can($user, 'tickets.edit')
+        && in_array($ticket['status'], ['new', 'pending_approval'], true) && !has_merged_duplicates($ticket);
 }
 
 function can_reopen_ticket(array $user, array $ticket): bool
 {
-    return is_requester($user, $ticket) && $ticket['status'] === 'resolved';
+    return is_requester($user, $ticket) && user_can($user, 'tickets.edit') && $ticket['status'] === 'resolved';
 }
 
 // ---------- Lookups ----------
@@ -777,6 +810,9 @@ function change_status(array $actor, array $ticket, string $to): ?string
     if (!in_array($to, STAFF_TRANSITIONS[$from] ?? [], true)) {
         return 'A ticket that is ' . status_label($from) . ' cannot be moved to ' . status_label($to) . '.';
     }
+    if ($problem = staff_status_problem($actor, $ticket, $to)) {
+        return $problem;
+    }
     if ($to === 'resolved') {
         return RESOLUTION_NEEDED;   // resolving goes through resolve_ticket(), with the note
     }
@@ -799,6 +835,9 @@ function assign_ticket(array $actor, array $ticket, ?int $assigneeId): ?string
 {
     if (!can_edit_ticket($actor, $ticket)) {
         return 'This ticket can no longer be changed.';
+    }
+    if (!user_can($actor, 'assign.assign')) {
+        return 'You may not assign tickets. Ask your IT Group Manager.';
     }
     $current = $ticket['assignee_id'] !== null ? (int) $ticket['assignee_id'] : null;
     if ($current === $assigneeId) {
@@ -940,6 +979,9 @@ function add_reply(array $author, array $ticket, string $body, bool $internal, a
                               || $setStatus === 'closed')) {
         return 'Choose a valid status, or keep the current one.';
     }
+    if ($setStatus !== '' && ($problem = staff_status_problem($author, $ticket, $setStatus))) {
+        return $problem;
+    }
     if ($setStatus === 'resolved') {   // the reply is the solution note: the requester must be able to read it
         if ($internal) {
             return 'The solution note goes to the requester, so it cannot be an internal note. Untick "Internal note".';
@@ -1022,6 +1064,9 @@ function transfer_ticket(array $actor, array $ticket, int $categoryId, string $r
 {
     if (!can_edit_ticket($actor, $ticket)) {
         return 'This ticket can no longer be changed.';
+    }
+    if (!user_can($actor, 'transfer.edit')) {
+        return 'You may not move tickets to another team. Ask your IT Group Manager.';
     }
     if (!in_array($ticket['status'], TRANSFER_STATUSES, true)) {
         return 'A ticket that is ' . status_label((string) $ticket['status']) . ' cannot be moved to another team.';
@@ -1415,7 +1460,8 @@ function escalation_level_label(?string $level): string
 
 function can_escalate_ticket(array $user, array $ticket): bool
 {
-    return phase4_ready() && can_edit_ticket($user, $ticket) && in_array($ticket['status'], ESCALATE_FROM, true);
+    return phase4_ready() && user_can($user, 'escalate.create') && can_edit_ticket($user, $ticket)
+        && in_array($ticket['status'], ESCALATE_FROM, true);
 }
 
 // Staff hand a ticket on to a specialist, the IT Manager/Admin or a vendor (Figma "Escalate ticket").

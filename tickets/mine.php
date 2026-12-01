@@ -1,7 +1,7 @@
 <?php
 // The signed-in person's own tickets, with status filters.
 require __DIR__ . '/../includes/bootstrap.php';
-$me = require_login();
+$me = require_permission('tickets.view');
 require __DIR__ . '/../includes/ticket_ui.php';
 
 const MINE_TABS = [

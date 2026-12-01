@@ -4,7 +4,7 @@
 // Add / Edit open in a dialog (also as a page address, ?add=1 / ?edit=ID, so it works without JavaScript).
 // Switched off instead of deleted. Rules: lib/canned.php. Hidden until migration 011 has run.
 require __DIR__ . '/../includes/bootstrap.php';
-$me = require_role(['agent', 'admin']);
+$me = require_permission('canned.view', ['agent', 'admin']);
 require_once __DIR__ . '/../includes/ticket_ui.php';
 require_once __DIR__ . '/../lib/canned.php';
 

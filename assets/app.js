@@ -931,6 +931,39 @@
     });
   }
 
+  // ---- Roles & permissions: ticking a box ticks what it needs; unticking one unticks what depends on it ----
+  // (e.g. Export needs View). The server applies the same rule (permission_normalize()). Counts unsaved changes.
+  var permForm = $('[data-perm-grid]');
+  if (permForm) {
+    var permBoxes = $$('input[data-perm]', permForm);
+    var permBox = function (key) { return $('input[data-perm="' + key + '"]', permForm); };
+    var permNeeds = function (el) { return (el.getAttribute('data-needs') || '').split(' ').filter(Boolean); };
+    var permOn = function (el) {
+      permNeeds(el).forEach(function (k) {
+        var b = permBox(k);
+        if (b && !b.checked) { b.checked = true; permOn(b); }
+      });
+    };
+    var permOff = function (key) {
+      permBoxes.forEach(function (b) {
+        if (b.checked && permNeeds(b).indexOf(key) >= 0) { b.checked = false; permOff(b.getAttribute('data-perm')); }
+      });
+    };
+    var permPending = $('[data-perm-pending]', permForm);
+    var permCount = function () {
+      if (!permPending) return;
+      var n = permBoxes.filter(function (b) { return b.checked !== b.defaultChecked; }).length;
+      permPending.textContent = n ? n + (n === 1 ? ' unsaved change' : ' unsaved changes') : '';
+    };
+    permForm.addEventListener('change', function (ev) {
+      var el = ev.target;
+      if (!el.matches || !el.matches('input[data-perm]')) return;
+      if (el.checked) permOn(el); else permOff(el.getAttribute('data-perm'));
+      permCount();
+    });
+    permForm.addEventListener('reset', function () { setTimeout(permCount, 0); });
+  }
+
   // ---- New ticket: team → request type → category → sub-category ----
   // Each step only lists what fits the step above it; changing a step clears everything below it.
   // The server checks the same chain again (tickets/new.php, resolve_request()).

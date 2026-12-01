@@ -1,14 +1,18 @@
 <?php
-// Backups (module 9, IT Manager/Admin only): the restore-tested backups (database + uploaded files), "Back up now",
+// Backups (module 9; IT Group Manager, or a role given "Backups" on Roles & permissions): the restore-tested backups (database + uploaded files), "Back up now",
 // where they are kept and how to restore. Backups cannot be downloaded or restored from the web on purpose: a
 // stolen admin password must not be enough to take or overwrite the whole database. Rules: lib/backup.php.
 require __DIR__ . '/../includes/bootstrap.php';
-$me = require_role(['admin']);
+$me = require_permission('backups.view');
+$canBackup = user_can($me, 'backups.create');
 require_once __DIR__ . '/../includes/ticket_ui.php';
 require_once __DIR__ . '/../lib/backup.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
+    if (!$canBackup) {
+        deny_change();
+    }
     if (($_POST['action'] ?? '') === 'backup') {
         $r = backup_run($me, 'manual');
         flash_set($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Backup made and restore-tested: ' . $r['message'] . '.' : 'The backup did not work: ' . $r['message']);
@@ -43,6 +47,7 @@ require __DIR__ . '/../includes/header.php';
     <p class="sub">A copy of the whole database and every uploaded file, made each day and tested by restoring it into a
       temporary database. The newest <?= backup_keep() ?> are kept.</p>
   </div>
+  <?php if ($canBackup): ?>
   <div class="hero-actions">
     <form method="post" action="<?= e(url('admin/backups.php')) ?>" data-busy-form>
       <?= csrf_field() ?>
@@ -50,7 +55,9 @@ require __DIR__ . '/../includes/header.php';
       <button type="submit" class="btn btn-hero" data-busy-label="Backing up and testing…"><?= icon('database', 15) ?> <span>Back up now</span></button>
     </form>
   </div>
+  <?php endif; ?>
 </div>
+<?php if (!$canBackup): ?><?= view_only_notice('the backups') ?><?php endif; ?>
 
 <?php if ($folderProblem !== ''): ?>
   <div class="notice notice-error" role="alert"><?= e($folderProblem) ?></div>

@@ -18,10 +18,15 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good
 $staff = is_staff($me);
 $counts = dashboard_counts($me);
 $mine = my_ticket_counts($me);
-$approvals = is_approver($me) ? approval_counts($me) : null;
+$approvals = can_see_approvals($me) ? approval_counts($me) : null;
+// Roles & permissions: only what this person may open is shown.
+$canSeeOwn = user_can($me, 'tickets.view');      // employees: their tickets; agents: also their team's queue
+$canCreate = user_can($me, 'tickets.create');
+$canFaq = user_can($me, 'faq.view');
+$staffQueue = $staff && $canSeeOwn;
 // Employee view: stat cards, quick access, "Needs your attention", recent tickets and the status chart.
 // Staff views: the same card style with their own counts and quick access.
-$isEmployee = !$staff && $approvals === null;
+$isEmployee = $me['role'] === 'employee';
 $emp     = $isEmployee ? employee_dashboard_counts($me) : [];
 $recent  = $isEmployee ? recent_own_tickets($me, 6) : [];
 // "Needs your attention" (always shown, with "You're all caught up" when empty). Rows: [subject, reference, what to do].
@@ -33,7 +38,7 @@ if ($isEmployee) {
         $attentionRows[] = [$t['subject'], $t['reference'],
             $t['status'] === 'waiting' ? 'Reply to ' . ($t['support_group'] ?? 'the support team') : 'Review the resolution'];
     }
-} elseif ($staff) {
+} elseif ($staffQueue) {
     // Tickets assigned to them where the requester replied, and overdue tickets (theirs or nobody's).
     $staffAttention = staff_attention_tickets($me);
     $attentionTotal = count($staffAttention);
@@ -45,7 +50,7 @@ if ($isEmployee) {
 } else {
     $attentionTotal = 0;
 }
-$noTickets = $isEmployee && $emp['total'] === 0;   // brand-new employee: friendly start instead of zeros
+$noTickets = $isEmployee && $canCreate && $emp['total'] === 0;   // brand-new employee: friendly start instead of zeros
 $draftCount = $isEmployee && drafts_available() ? count_own_drafts($me) : null;   // null until migration 008 has run
 
 $page_title = 'Home';
@@ -71,10 +76,12 @@ require __DIR__ . '/includes/header.php';
     <h1><?= e($greeting) ?>, <?= e($firstName) ?></h1>
     <p class="sub"><?= e($intro[$me['role']] ?? '') ?></p>
   </div>
+  <?php if ($canSeeOwn || $canCreate): ?>
   <div class="hero-actions">
-    <a class="btn btn-hero" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>"><?= icon('ticket-check', 16) ?> My requests</a>
-    <a class="btn btn-hero" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a>
+    <?php if ($canSeeOwn): ?><a class="btn btn-hero" href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>"><?= icon('ticket-check', 16) ?> My requests</a><?php endif; ?>
+    <?php if ($canCreate): ?><a class="btn btn-hero" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a><?php endif; ?>
   </div>
+  <?php endif; ?>
 </div>
 
 <?php
@@ -101,13 +108,19 @@ $plural = static fn (int $n, string $word): string => $n . ' ' . $word . ($n ===
       <p class="dash-empty-drafts">You have <?= (int) $draftCount ?> saved draft<?= $draftCount === 1 ? '' : 's' ?>.
         <a href="<?= e(url_with('tickets/mine.php', ['show' => 'drafts'])) ?>">Continue a draft →</a></p>
     <?php endif; ?>
+    <?php if ($approvals !== null): /* Roles & permissions gave employees "Approvals" */ ?>
+      <p class="dash-empty-drafts"><?= $approvals['pending'] > 0 ? (int) $approvals['pending'] . ' request' . ($approvals['pending'] === 1 ? ' is' : 's are') . ' waiting for a decision.' : 'No requests are waiting for approval.' ?>
+        <a href="<?= e(url('tickets/approvals.php')) ?>">Open Ticket Approvals →</a></p>
+    <?php endif; ?>
   </section>
 <?php else: ?>
 <?php
-$statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals !== null ? 5 : 4) : 3);
+$statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staffQueue ? ($approvals !== null ? 5 : 4) : 3);
+$showStats = $isEmployee ? $canSeeOwn : ($staffQueue || $approvals !== null);
 ?>
+<?php if ($showStats): ?>
 <div class="stats stats-5 stats-cols-<?= (int) $statCols ?>">
-<?php if ($staff): ?>
+<?php if ($staffQueue): ?>
   <?php if ($approvals !== null): ?>
     <?= $stat(url('tickets/approvals.php'), $approvals['pending'], 'Waiting for approval', 'clipboard-check', 'warn', $approvals['pending'] > 0,
               $approvals['pending'] > 0 ? 'Need your decision' : 'Nothing to decide') ?>
@@ -120,7 +133,7 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
             $staffTeam ? 'Across ' . $staffTeam : 'Across all teams') ?>
   <?= $stat(url_with('tickets/queue.php', ['view' => 'all']), $counts['overdue'], 'Overdue', 'alert-triangle', 'bad', $counts['overdue'] > 0,
             $counts['overdue'] > 0 ? 'Past the due time' : 'All on time') ?>
-<?php elseif ($approvals !== null): /* a former IT Manager account not yet converted by migration 007 */ ?>
+<?php elseif (!$isEmployee): /* approvals only: a former IT Manager account, or staff whose queue was switched off */ ?>
   <?= $stat(url('tickets/approvals.php'), $approvals['pending'], 'Waiting for approval', 'clipboard-check', 'warn', $approvals['pending'] > 0,
             'Need your decision') ?>
   <?= $stat(url_with('tickets/approvals.php', ['show' => 'all']), $approvals['decided_today'], 'Decided today', 'check-circle', 'ok', false,
@@ -144,8 +157,9 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
   <?php endif; ?>
 <?php endif; ?>
 </div>
+<?php endif; ?>
 
-<?php if ($isEmployee):
+<?php if ($isEmployee && ($canCreate || $approvals !== null)):
     // Quick access: a card per support team (opens Create New Ticket with that team chosen), FAQs, My requests.
     $quickTeams = [
         'ITG' => ['IT Support', 'Devices, systems, access'],
@@ -155,7 +169,14 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
     ];
 ?>
 <nav class="quick-grid quick-grid-4" aria-label="Start a request">
-  <?php foreach ($quickTeams as $qTeam => [$qTitle, $qText]): ?>
+  <?php if ($approvals !== null): /* Roles & permissions gave employees "Approvals" */ ?>
+    <a class="quick-card quick-warn" href="<?= e(url('tickets/approvals.php')) ?>">
+      <span class="quick-icon"><?= icon('clipboard-check', 22) ?></span>
+      <span class="quick-text"><strong>Ticket approvals</strong><span><?= $approvals['pending'] > 0 ? (int) $approvals['pending'] . ' waiting for a decision' : 'Nothing waiting' ?></span></span>
+      <span class="quick-arrow"><?= icon('arrow-right', 18) ?></span>
+    </a>
+  <?php endif; ?>
+  <?php foreach ($canCreate ? $quickTeams : [] as $qTeam => [$qTitle, $qText]): ?>
     <a class="quick-card quick-<?= e(strtolower($qTeam)) ?>" href="<?= e(url_with('tickets/new.php', ['team' => $qTeam])) ?>">
       <span class="quick-icon"><?= icon(TEAM_ICONS[$qTeam] ?? 'ticket', 22) ?></span>
       <span class="quick-text"><strong><span class="visually-hidden">New ticket for </span><?= e($qTitle) ?></strong><span><?= e($qText) ?></span></span>
@@ -165,10 +186,11 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
 </nav>
 <?php endif; ?>
 
-<?php if ($isEmployee) { require __DIR__ . '/includes/attention_panel.php'; } ?>
+<?php if ($isEmployee && $canSeeOwn) { require __DIR__ . '/includes/attention_panel.php'; } ?>
 
-<?php if ($isEmployee): ?>
+<?php if ($isEmployee && ($canSeeOwn || $canFaq)): ?>
 <div class="dash-grid">
+<?php if ($canSeeOwn): ?>
 <section class="panel recent-panel" aria-labelledby="recent-title">
   <div class="panel-head">
     <h2 id="recent-title">My recent tickets</h2>
@@ -192,7 +214,9 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
     </ul>
   <?php endif; ?>
 </section>
+<?php endif; ?>
 
+<?php if ($canFaq): ?>
 <div class="dash-side">
   <?php // The questions employees ask most; each opens the FAQs page at its topic.
   $dashFaqs = [
@@ -216,6 +240,7 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
     <a class="btn btn-quiet faq-dash-more" href="<?= e(url('help.php')) ?>"><?= icon('search', 15) ?> Search all answers</a>
   </section>
 </div>
+<?php endif; ?>
 </div>
 <?php endif; ?>
 <?php endif; /* $noTickets */ ?>
@@ -227,7 +252,7 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
         $quick[] = ['quick-warn', 'clipboard-check', 'Ticket approvals',
                     $approvals['pending'] > 0 ? $approvals['pending'] . ' waiting for a decision' : 'Nothing waiting', url('tickets/approvals.php')];
     }
-    if ($staff) {
+    if ($staffQueue) {
         $quick[] = ['quick-help', 'inbox', $me['role'] === 'admin' ? 'Unassigned tickets' : 'Available tickets',
                     $counts['unassigned'] > 0 ? $counts['unassigned'] . ' to pick up' : 'Nothing to pick up',
                     url_with('tickets/queue.php', ['view' => 'unassigned'])];
@@ -236,11 +261,13 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
     }
     if ($me['role'] === 'admin') {
         $quick[] = ['quick-mine', 'users', 'User management', 'Accounts, roles and passwords', url('admin/users.php')];
-    } elseif ($staff) {
+    } elseif ($staffQueue) {
         $quick[] = ['quick-ok', 'layers', 'All team tickets', $staffTeam ? 'Everything for ' . $staffTeam : 'Everything for every team',
                     url_with('tickets/queue.php', ['view' => 'all'])];
     }
-    $quick[] = ['quick-tinted quick-help', 'book-open', 'FAQs', 'Answers to common questions', url('help.php')];
+    if ($canFaq) {
+        $quick[] = ['quick-tinted quick-help', 'book-open', 'FAQs', 'Answers to common questions', url('help.php')];
+    }
 ?>
 <nav class="quick-grid quick-grid-staff" aria-label="Quick access">
   <?php foreach ($quick as [$qClass, $qIcon, $qTitle, $qText, $qHref]): ?>
@@ -251,6 +278,6 @@ $statCols = $isEmployee ? ($draftCount !== null ? 6 : 5) : ($staff ? ($approvals
     </a>
   <?php endforeach; ?>
 </nav>
-<?php if ($staff) { require __DIR__ . '/includes/attention_panel.php'; } ?>
+<?php if ($staffQueue) { require __DIR__ . '/includes/attention_panel.php'; } ?>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

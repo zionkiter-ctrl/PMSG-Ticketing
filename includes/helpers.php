@@ -426,11 +426,12 @@ function current_user(): ?array
 // ---------- Where each role lands, and which colours they see ----------
 
 // The role comes from the account (set by an admin), never from the sign-in form.
-// Agents land on the queue, which already shows only their own team's tickets (ITG or CCG).
+// Agents land on the queue, which already shows only their own team's tickets (ITG or CCG), unless
+// Roles & permissions took the queue away from them.
 function home_for(array $user): string
 {
     return match ($user['role']) {
-        'agent' => 'tickets/queue.php',
+        'agent' => user_can($user, 'tickets.view') ? 'tickets/queue.php' : 'dashboard.php',
         default => 'dashboard.php',   // employee dashboard, or the IT Manager / admin view of it
     };
 }

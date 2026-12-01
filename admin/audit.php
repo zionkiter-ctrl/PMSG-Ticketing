@@ -4,18 +4,23 @@
 // exports. Read-only. Filters: group (tabs), period, event type, search (person, details, IP, ticket reference).
 // CSV export of the filtered entries (itself recorded). Rules: lib/audit_view.php.
 require __DIR__ . '/../includes/bootstrap.php';
-$me = require_role(['admin']);
+$me = require_permission('audit.view');   // IT Group Manager, or a role given "Audit log" (then limited: audit_scope())
 require_once __DIR__ . '/../includes/ticket_ui.php';
 require_once __DIR__ . '/../lib/audit_view.php';
 require_once __DIR__ . '/../lib/reports.php';   // send_csv()
 
-[$f, $filterError] = audit_filters($_GET);
+$scope = audit_scope($me);
+$canExport = user_can($me, 'audit.export');
+[$f, $filterError] = audit_filters($_GET, $scope);
 $keep = array_filter(['group' => $f['group'] === 'all' ? '' : $f['group'], 'period' => $f['period'] === '7' ? '' : $f['period'],
                       'action' => $f['action'], 'watch' => $f['watch'], 'q' => $f['q'], 'from' => $f['from'], 'to' => $f['to']]);
 $who = static fn(?string $name, ?string $email): string => $name !== null ? $name . ' (' . $email . ')' : '';
 
 // ---- CSV of what is filtered ----
 if (($_GET['export'] ?? '') === 'csv' && $filterError === '') {
+    if (!$canExport) {
+        deny_change();
+    }
     [$rows, $total] = audit_rows($f, 1, AUDIT_EXPORT_MAX);
     $cut = $total > count($rows);
     audit('audit_exported', null, ($cut ? count($rows) . ' of ' . $total : count($rows)) . ' entries ('
@@ -43,7 +48,7 @@ if (!$rows && $total > 0) {   // a page past the end (old bookmark): show the la
 }
 // with a half-filled custom period nothing is listed, so the tabs count nothing either
 $counts = $filterError === '' ? audit_group_counts($f) : array_fill_keys(array_keys(AUDIT_GROUPS), 0);
-$watch = audit_watch_counts();
+$watch = audit_watch_counts($scope);
 $eventOptions = $f['group'] === 'all' ? array_keys(AUDIT_EVENTS) : audit_group_actions($f['group']);
 
 // Details text: escaped, with ticket references as links to the ticket.
@@ -60,11 +65,13 @@ require __DIR__ . '/../includes/header.php';
     <p class="eyebrow">System administration</p>
     <h1>Audit log</h1>
     <p class="sub">Who did what, and when: sign-ins, account and settings changes, ticket actions and refused access.
-      Read-only; entries cannot be changed or deleted here.</p>
+      Read-only; entries cannot be changed or deleted here.<?= $scope ? ' Showing ' . e($scope[2]) . '.' : '' ?></p>
   </div>
+  <?php if ($canExport): ?>
   <div class="hero-actions">
     <a class="btn btn-hero" href="<?= e(url_with('admin/audit.php', $keep + ['export' => 'csv'])) ?>"><?= icon('arrow-down', 15) ?> Export CSV</a>
   </div>
+  <?php endif; ?>
 </div>
 
 <p class="audit-watch-title">Last 7 days</p>

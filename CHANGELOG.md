@@ -1,5 +1,40 @@
 # Changelog
 
+## Roles & permissions (2026-12-01)
+
+**Database: migration 012** (`database/migrations/012_role_permissions.sql`, one new table `role_permissions`, filled
+with what each role could already do, so nothing changes until a box is changed). Until it has run, everyone keeps
+today's access and the page stays hidden.
+
+- **New page Admin → Roles & permissions** (`admin/roles.php`, IT Group Manager only), as in the Figma design: three
+  cards with the number of active users per role, tabs **Employee / IT Support Team / IT Group Manager**, a grid of
+  modules × View, Create, Edit, Approve, Assign, Resolve, Export, Manage. "—" where a box does not apply; the design's
+  Delete column is left out (nothing is deleted, only switched off). Save changes / Discard, a warning before leaving
+  with unsaved changes, "N unsaved changes", last changed by whom. Phones: one card per module with named boxes.
+- **IT Group Manager tab is locked** (every box ticked, greyed out): admins always have everything, so nobody can be
+  locked out. Permissions are per role, not per person.
+- **Ticking a box ticks what it needs** (Export needs View, Resolve / Assign / Move / Merge / Escalate / Saved replies
+  need Tickets: Edit); unticking one unticks what depends on it. The server applies the same rule.
+- **Checked on the server everywhere** (`user_can()`, `require_permission()` in `lib/permissions.php`): ticket rules
+  (`can_view_ticket`, `can_edit_ticket`, `can_reply`, cancel / reopen / confirm, assign, change status, resolve, close,
+  move team, merge, escalate, saved replies), Ticket Approvals, every admin page, Reports and Audit log CSV downloads.
+  The sidebar, dashboard and buttons only show what the person may use; typing an address gives "not allowed".
+- **View only:** an admin page given "View" without "Create" / "Edit" shows a "View only" note, hides every button and
+  form (Settings: every field greyed out) and refuses changes on the server.
+- **Safety rules:** only IT Group Managers open Roles & permissions; someone given "Users" can never edit, deactivate,
+  reset or hand over an IT Group Manager account, or make anyone (themselves included) an IT Group Manager; support
+  staff still only see their own team's queue; Reports and the Audit log given to an agent show only their team (an
+  employee: only their department); an employee given "Approvals" reads only requests that need approval and never
+  approves their own. People given "Approvals: Approve" are told about new requests. The **Test mailbox stays
+  admin-only** (it holds everyone's "Forgot password?" codes).
+- Every save is in the Audit log as "Role permissions changed", in words (e.g. "IT Support Team: allowed Reports:
+  View; removed Tickets: Resolve").
+
+Tested on a throwaway copy: 16 checks before the migration (old behaviour unchanged), migration run twice, 54 rule
+checks after it, browser checks for admin, agent and employee (grid, ticking rules, Discard, Save, view-only pages,
+refusals), axe WCAG 2.1 AA light and dark at 390 and 1440 px: no findings; no sideways scroll at 390–1920 px; no
+browser or PHP errors.
+
 ## Module 11: Quality pass (2026-11-30)
 
 No database changes. Checked on a throwaway copy:

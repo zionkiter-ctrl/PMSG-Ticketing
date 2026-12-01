@@ -107,12 +107,30 @@ function admin_user_counts(): array
             'admin' => (int) $r['admin'], 'pending' => (int) $r['pending'], 'inactive' => (int) $r['inactive']];
 }
 
+// Roles & permissions: someone given "Users" who is not an IT Group Manager may never touch an admin account or
+// make anyone an admin (otherwise they could promote themselves).
+const ADMIN_ONLY_NOTE = 'Only the IT Group Manager can change IT Group Manager accounts.';
+
+function admin_may_manage(array $actor, array $target): bool
+{
+    return $actor['role'] === 'admin' || !in_array($target['role'], ['admin', 'it_manager'], true);
+}
+
+// The roles this person may give an account.
+function admin_role_choices(array $actor): array
+{
+    return $actor['role'] === 'admin' ? USER_ROLES : array_values(array_diff(USER_ROLES, ['admin', 'it_manager']));
+}
+
 // Edit details. $departments: the departments that can be chosen (id => row with code). Returns null or a message.
 function admin_update_user(array $actor, int $id, array $in, array $departments): ?string
 {
     $u = admin_find_user($id);
     if (!$u) {
         return 'That person no longer exists.';
+    }
+    if (!admin_may_manage($actor, $u)) {
+        return ADMIN_ONLY_NOTE;
     }
     $isSelf = (int) $u['id'] === (int) $actor['id'];
     $text = static fn(string $k): string => is_string($in[$k] ?? null) ? $in[$k] : '';   // never arrays
@@ -133,6 +151,9 @@ function admin_update_user(array $actor, int $id, array $in, array $departments)
     }
     if (!in_array($role, USER_ROLES, true)) {
         return 'Choose a valid role.';
+    }
+    if ($role !== $u['role'] && !in_array($role, admin_role_choices($actor), true)) {
+        return ADMIN_ONLY_NOTE;
     }
     if ($isSelf && $role !== $u['role']) {
         return 'You cannot change your own role. Ask another IT Manager/Admin to do it.';
@@ -197,6 +218,9 @@ function admin_hand_over(array $actor, int $fromId, int $toId): array|string
     if (!$from) {
         return 'That person no longer exists.';
     }
+    if (!admin_may_manage($actor, $from)) {
+        return ADMIN_ONLY_NOTE;
+    }
     $to = $toId ? admin_find_user($toId) : null;
     if ($toId && (!$to || (int) $to['is_active'] !== 1 || !in_array($to['role'], STAFF_ROLES, true) || $toId === $fromId)) {
         return 'Choose an active support team member or IT Manager/Admin to hand the tickets to.';
@@ -251,6 +275,9 @@ function admin_set_user_active(array $actor, int $id, bool $active): ?string
     }
     if ((int) $u['id'] === (int) $actor['id']) {
         return 'You cannot deactivate your own account.';
+    }
+    if (!admin_may_manage($actor, $u)) {
+        return ADMIN_ONLY_NOTE;
     }
     if (!$active) {
         $n = count(admin_held_tickets($id));
