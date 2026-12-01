@@ -510,8 +510,9 @@ tr.row-link.is-current:hover td { background: var(--brand-soft); }
 }
 details.panel > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
 details.panel > summary::-webkit-details-marker { display: none; }
-details.panel > summary::before { content: "+"; font-weight: 700; color: var(--brand); width: 14px; }
-details.panel[open] > summary::before { content: "−"; }
+details.panel > summary::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 0 2px; border: solid var(--brand);
+  border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s ease; }   /* a small arrow: down when open */
+details.panel[open] > summary::before { transform: rotate(45deg); }
 details.panel[open] > summary { margin-bottom: 4px; }
 .inline-heading { display: inline; margin: 0; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
@@ -2229,6 +2230,7 @@ fieldset.has-error .role-option.team-option { border-color: var(--error); }
 .ticket-hero-main { min-width: 0; }
 .ticket-hero-ref { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13px; font-weight: 600; opacity: .9; }
 .ticket-hero-ref .ref { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .02em; }
+@media (max-width: 640px) { .ticket-hero-ref { flex-direction: column; align-items: flex-start; gap: 2px; } .ticket-hero-ref .dot { display: none; } }
 .ticket-hero h1 { margin: 0; overflow-wrap: anywhere; }
 .ticket-hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 12px 0 0; font-size: 14px; }
 .ticket-hero-meta .head-badges { margin: 0; }

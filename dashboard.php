@@ -247,12 +247,15 @@ $showStats = $isEmployee ? $canSeeOwn : ($staffQueue || $approvals !== null);
 
 <?php if (!$isEmployee):
     // Staff quick access: [colour class, icon, title, one line, link]
+    // Cards that would only repeat a number card above (approvals, unassigned, assigned to me, all team tickets)
+    // are left out when those number cards are shown (UI-REVIEW S6, 2026-12-01).
     $quick = [];
-    if ($approvals !== null) {
+    $dup = $showStats ?? false;
+    if ($approvals !== null && !$dup) {
         $quick[] = ['quick-warn', 'clipboard-check', 'Ticket approvals',
                     $approvals['pending'] > 0 ? $approvals['pending'] . ' waiting for a decision' : 'Nothing waiting', url('tickets/approvals.php')];
     }
-    if ($staffQueue) {
+    if ($staffQueue && !$dup) {
         $quick[] = ['quick-help', 'inbox', $me['role'] === 'admin' ? 'Unassigned tickets' : 'Available tickets',
                     $counts['unassigned'] > 0 ? $counts['unassigned'] . ' to pick up' : 'Nothing to pick up',
                     url_with('tickets/queue.php', ['view' => 'unassigned'])];
@@ -261,9 +264,12 @@ $showStats = $isEmployee ? $canSeeOwn : ($staffQueue || $approvals !== null);
     }
     if ($me['role'] === 'admin') {
         $quick[] = ['quick-mine', 'users', 'User management', 'Accounts, roles and passwords', url('admin/users.php')];
-    } elseif ($staffQueue) {
+    } elseif ($staffQueue && !$dup) {
         $quick[] = ['quick-ok', 'layers', 'All team tickets', $staffTeam ? 'Everything for ' . $staffTeam : 'Everything for every team',
                     url_with('tickets/queue.php', ['view' => 'all'])];
+    }
+    if ($staffQueue && user_can($me, 'canned.view')) {
+        $quick[] = ['quick-brand', 'message', 'Saved replies', 'Ready answers for common questions', url('tickets/canned.php')];
     }
     if ($canFaq) {
         $quick[] = ['quick-tinted quick-help', 'book-open', 'FAQs', 'Answers to common questions', url('help.php')];

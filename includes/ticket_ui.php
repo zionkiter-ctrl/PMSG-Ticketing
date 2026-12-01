@@ -318,7 +318,7 @@ function ticket_progress_steps(array $t, array $timeline, bool $forRequester): a
                 if ($state === 'done') {
                     $sub = trim(($t['assignee_name'] ?? '') . ($assignedAt ? ' · ' . $when($assignedAt) : ''), ' ·');
                 } elseif ($state === 'current') {
-                    $sub = 'Waiting for ' . $team;
+                    $sub = $t['assignee_id'] === null ? 'Waiting to be picked up by ' . $team : 'Waiting for ' . $team;
                 }
                 break;
             case 'progress':

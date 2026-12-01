@@ -81,7 +81,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             case 'status':
                 $to = (string) ($_POST['status'] ?? '');
-                if ($to === 'resolved') {   // resolving needs the solution note (module 1)
+                if ($to === '') {
+                    $error = 'Choose the new status first.';
+                } elseif ($to === 'resolved') {   // resolving needs the solution note (module 1)
                     $resolutionText = clean_text((string) ($_POST['resolution'] ?? ''));
                     $error = (string) resolve_ticket($me, $ticket, $resolutionText);
                     $openBox = 'resolve';
@@ -209,6 +211,7 @@ require __DIR__ . '/../includes/header.php';
 <?php
 // The one clear next step for this person and state (UI-REVIEW item 2). Links jump to the form on this page.
 $nextStep = '';
+$heroPicksUp = false;   // the banner offers "Pick up this ticket": Manage then does not repeat it
 if ($forRequester && $ticket['status'] === 'waiting' && $canReply) {
     $nextStep = '<a class="btn btn-hero" href="#reply" data-focus-target="body">' . icon('message', 16) . ' Reply to ' . e($supportName) . '</a>';
 } elseif ($forRequester && $ticket['status'] === 'resolved' && $p4 && $canConfirm) {
@@ -219,6 +222,7 @@ if ($forRequester && $ticket['status'] === 'waiting' && $canReply) {
     $nextStep = '<form method="post" action="' . e(url($self)) . '" class="inline">' . csrf_field()
               . '<input type="hidden" name="action" value="assign"><input type="hidden" name="assignee" value="me">'
               . '<button type="submit" class="btn btn-hero">' . icon('user-check', 16) . ' Pick up this ticket</button></form>';
+    $heroPicksUp = true;
 } elseif ($staff && $assignedToMe && $canReply && in_array($ticket['status'], ['new', 'open', 'in_progress', 'reopened', 'escalated'], true)) {
     $nextStep = '<a class="btn btn-hero" href="#reply" data-focus-target="body">' . icon('message', 16) . ' Reply to ' . e($ticket['requester_name']) . '</a>';
 }
@@ -551,7 +555,7 @@ $teamShort = support_group_label($ticket['support_group'], true);
         <h2 id="manage-h" class="side-title"><?= icon('layers', 17) ?> Manage</h2>
 
         <?php if ($mayAssign): ?>
-        <?php if (!$assignedToMe): ?>
+        <?php if (!$assignedToMe && !$heroPicksUp): ?>
           <form method="post" action="<?= e(url($self)) ?>">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="assign">
@@ -582,16 +586,16 @@ $teamShort = support_group_label($ticket['support_group'], true);
         <form method="post" action="<?= e(url($self)) ?>">
           <?= csrf_field() ?>
           <input type="hidden" name="action" value="status">
-          <label for="status">Status</label>
+          <label for="status">Status <span class="muted">(now <?= e(status_label($ticket['status'])) ?>)</span></label>
           <div class="row-form">
-            <select id="status" name="status" data-resolve-select>
+            <select id="status" name="status" data-resolve-select required>
+              <option value=""<?= $openBox === 'resolve' ? '' : ' selected' ?> disabled>Change to…</option>
               <?php foreach ($transitions as $s): ?>
                 <option value="<?= e($s) ?>" <?= $openBox === 'resolve' && $s === 'resolved' ? 'selected' : '' ?>><?= e(status_label($s)) ?></option>
               <?php endforeach; ?>
             </select>
-            <button type="submit" class="btn btn-quiet">Change</button>
+            <button type="submit" class="btn btn-quiet">Save</button>
           </div>
-          <p class="hint">Now: <?= e(status_label($ticket['status'])) ?></p>
           <?php if (in_array('resolved', $transitions, true)): ?>
             <div class="resolve-note-field" data-resolve-note>
               <label for="resolution">Solution note <span class="muted">(shown to the requester)</span></label>
