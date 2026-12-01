@@ -1,5 +1,5 @@
 <?php
-// Categories (module 4; IT Group Manager, or a role given "Categories" on Roles & permissions): the request catalog employees choose from on Create New Ticket,
+// Categories (module 4; IT Manager/Admin, or a role given "Categories" on Roles & permissions): the request catalog employees choose from on Create New Ticket,
 // per team and request type, with one level of sub-categories. Add, rename, describe, set "needs approval",
 // reorder, switch off / on. Nothing is deleted (tickets keep their category). Rules: lib/catalog_admin.php.
 //

@@ -57,7 +57,7 @@ pages were then checked in the browser at 1440 px and 390 px). Audit log and Bac
 | A6 | Service levels | Holiday and matrix mistakes only showed at the top. | Message under the field, field marked. | S | Done (`f605e43`, `b9eb579`) |
 | A7 | Service levels, Reports, Audit log, ticket escalation | Date fields had no field style (small, unlike the other fields). Found while testing A6. | Date, time and number fields use the shared field style. | S | Done (`b9eb579`) |
 | B1 | Users, Roles | The number cards and the tabs below them do the same thing. | Cards as numbers only, or drop the repeated tabs. | S | Open |
-| B2 | Everywhere | One role, three names ("IT Manager/Admin", "IT Group Manager", "Admin"); menu "User Management" vs heading "Users"; "IMG Support" vs "IMS". | One name each, everywhere (user to choose). | S | Open (needs a decision) |
+| B2 | Everywhere | One role, three names ("IT Manager/Admin", "IT Group Manager", "Admin"); menu "User Management" vs heading "Users"; "IMG Support" vs "IMS". | One name each, everywhere. User chose **IT Manager/Admin** and **IMS**; the Users page is now headed **User Management** like the menu. | S | Done |
 | B3 | Departments | Every name is an always-open text box with its own Rename button. | An Edit dialog like Users and Categories. | M | Open |
 | B4 | Settings / Service levels | Office hours are edited on Settings but repeated on Service levels; holidays sit on Service levels. | Holidays next to Office hours on Settings; Service levels keeps the priority matrix. | M | Open |
 | B5 | Users | The team / department filter shows codes only. | "ITG – IT Group" etc. | S | Open |

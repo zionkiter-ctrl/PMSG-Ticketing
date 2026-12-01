@@ -86,7 +86,7 @@ function audit_group_actions(string $group): array
     return array_keys(array_filter(AUDIT_EVENTS, fn($e) => $e[1] === $group));
 }
 
-// Whose entries this person may read (Roles & permissions): the IT Group Manager everything; an agent entries by or
+// Whose entries this person may read (Roles & permissions): the IT Manager/Admin everything; an agent entries by or
 // about their own team's agents (an all-teams agent: any agent); an employee entries by or about people in their
 // own department. Returns [SQL condition on ac (who did it) / tg (who it is about), params, words] or null = everything.
 function audit_scope(array $user): ?array

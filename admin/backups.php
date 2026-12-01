@@ -1,5 +1,5 @@
 <?php
-// Backups (module 9; IT Group Manager, or a role given "Backups" on Roles & permissions): the restore-tested backups (database + uploaded files), "Back up now",
+// Backups (module 9; IT Manager/Admin, or a role given "Backups" on Roles & permissions): the restore-tested backups (database + uploaded files), "Back up now",
 // where they are kept and how to restore. Backups cannot be downloaded or restored from the web on purpose: a
 // stolen admin password must not be enough to take or overwrite the whole database. Rules: lib/backup.php.
 require __DIR__ . '/../includes/bootstrap.php';

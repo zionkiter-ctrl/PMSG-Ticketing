@@ -48,7 +48,7 @@ const REPORT_RESOLVED_SQL = "CASE WHEN t.status IN ('resolved','closed') THEN CO
     (SELECT MAX(e.created_at) FROM ticket_events e WHERE e.ticket_id = t.id AND e.event = 'status_changed'
        AND e.new_value = 'resolved')) END";
 
-// Which tickets this person's reports cover (Roles & permissions): the IT Group Manager every ticket, an agent
+// Which tickets this person's reports cover (Roles & permissions): the IT Manager/Admin every ticket, an agent
 // their own team's (an all-teams agent every ticket), an employee their own department's requests.
 // Returns [SQL to add after WHERE (uses t and r = the requester), params, words for the page].
 function report_scope(array $user): array

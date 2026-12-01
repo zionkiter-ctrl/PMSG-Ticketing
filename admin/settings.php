@@ -1,5 +1,5 @@
 <?php
-// Settings (module 7; IT Group Manager, or a role given "Settings" on Roles & permissions; View only = every field greyed out): due-time targets per priority, office days and hours, auto-close
+// Settings (module 7; IT Manager/Admin, or a role given "Settings" on Roles & permissions; View only = every field greyed out): due-time targets per priority, office days and hours, auto-close
 // and how long saved drafts are kept. Saved in the `settings` table (migration 010); anything not saved here
 // keeps its config.php value. Every change is written to the audit log. 404 until migrations 009 and 010 have run.
 // Rules: lib/settings.php.

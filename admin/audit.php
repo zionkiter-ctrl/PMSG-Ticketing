@@ -4,7 +4,7 @@
 // exports. Read-only. Filters: group (tabs), period, event type, search (person, details, IP, ticket reference).
 // CSV export of the filtered entries (itself recorded). Rules: lib/audit_view.php.
 require __DIR__ . '/../includes/bootstrap.php';
-$me = require_permission('audit.view');   // IT Group Manager, or a role given "Audit log" (then limited: audit_scope())
+$me = require_permission('audit.view');   // IT Manager/Admin, or a role given "Audit log" (then limited: audit_scope())
 require_once __DIR__ . '/../includes/ticket_ui.php';
 require_once __DIR__ . '/../lib/audit_view.php';
 require_once __DIR__ . '/../lib/reports.php';   // send_csv()

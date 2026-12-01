@@ -190,7 +190,7 @@ function is_requester(array $user, array $ticket): bool
     return (int) $ticket['requester_id'] === (int) $user['id'];
 }
 
-// May approve or reject requests: the IT Group Manager, or a role given "Approvals: Approve".
+// May approve or reject requests: the IT Manager/Admin, or a role given "Approvals: Approve".
 function is_approver(array $user): bool
 {
     return in_array($user['role'], APPROVER_ROLES, true) || user_can($user, 'approvals.approve');
@@ -245,7 +245,7 @@ function staff_works_ticket(array $user, array $ticket): bool
 function staff_status_problem(array $user, array $ticket, string $to): ?string
 {
     if (in_array($to, ['resolved', 'closed'], true) && !user_can($user, 'tickets.resolve')) {
-        return 'You may not resolve or close tickets. Ask your IT Group Manager.';
+        return 'You may not resolve or close tickets. Ask your IT Manager/Admin.';
     }
     if ($ticket['assignee_id'] === null && !user_can($user, 'assign.assign')) {
         return 'Nobody is assigned to this ticket yet. Ask someone who can assign tickets to give it to you first.';
@@ -837,7 +837,7 @@ function assign_ticket(array $actor, array $ticket, ?int $assigneeId): ?string
         return 'This ticket can no longer be changed.';
     }
     if (!user_can($actor, 'assign.assign')) {
-        return 'You may not assign tickets. Ask your IT Group Manager.';
+        return 'You may not assign tickets. Ask your IT Manager/Admin.';
     }
     $current = $ticket['assignee_id'] !== null ? (int) $ticket['assignee_id'] : null;
     if ($current === $assigneeId) {
@@ -1066,7 +1066,7 @@ function transfer_ticket(array $actor, array $ticket, int $categoryId, string $r
         return 'This ticket can no longer be changed.';
     }
     if (!user_can($actor, 'transfer.edit')) {
-        return 'You may not move tickets to another team. Ask your IT Group Manager.';
+        return 'You may not move tickets to another team. Ask your IT Manager/Admin.';
     }
     if (!in_array($ticket['status'], TRANSFER_STATUSES, true)) {
         return 'A ticket that is ' . status_label((string) $ticket['status']) . ' cannot be moved to another team.';

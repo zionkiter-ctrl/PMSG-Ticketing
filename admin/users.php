@@ -1,5 +1,5 @@
 <?php
-// User management (IT Group Manager, or a role given "Users" on Roles & permissions; those never touch admin
+// User management (IT Manager/Admin, or a role given "Users" on Roles & permissions; those never touch admin
 // accounts or give the admin role: admin_may_manage(), admin_role_choices()): add accounts, edit details (name, email, role, team, department),
 // hand over open tickets, reset passwords, deactivate / reactivate. Filters by role / status, team or department,
 // and a search. Rules: lib/users_admin.php (module 5, 2026-11-29).
@@ -208,7 +208,7 @@ $fillFor = static fn(array $u): string => json_encode([
     'department_id_label' => $u['department_id'] ? trim(($u['department_code'] ?? '') . ' ' . ($u['department_name'] ?? '')) . ' (current)' : '',
 ], JSON_UNESCAPED_UNICODE);
 
-$page_title = 'Users';
+$page_title = 'User Management';
 $nav = 'users';
 require __DIR__ . '/../includes/header.php';
 
@@ -225,9 +225,9 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
 <div class="page-head dash-hero">
   <div>
     <p class="eyebrow">Users &amp; organization</p>
-    <h1>Users</h1>
+    <h1>User Management</h1>
     <p class="sub">New people get a temporary password that works for <?= $tempHours ?> hours and must be changed at
-      first sign-in.<?= $me['role'] === 'admin' ? '' : ' IT Group Manager accounts can only be changed by an IT Group Manager.' ?></p>
+      first sign-in.<?= $me['role'] === 'admin' ? '' : ' IT Manager/Admin accounts can only be changed by an IT Manager/Admin.' ?></p>
   </div>
   <?php if ($canAdd): ?>
   <div class="hero-actions">

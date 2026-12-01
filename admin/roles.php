@@ -1,7 +1,7 @@
 <?php
-// Roles & permissions (IT Group Manager only): what Employees and each support team (ITG, CCG, TSG, IMG = IMS) may
+// Roles & permissions (IT Manager/Admin only): what Employees and each support team (ITG, CCG, TSG, IMG = IMS) may
 // do, as a grid of boxes per tab (Figma "Roles & permissions"). Every cell is a box; a box that does not apply to
-// that tab is greyed out and cannot be ticked. IT Group Managers always have everything (not a tab), so nobody can
+// that tab is greyed out and cannot be ticked. IT Manager/Admins always have everything (not a tab), so nobody can
 // be locked out. Saving writes role_permissions and the audit log. 404 until migration 012 has run.
 // Rules and the list of boxes: lib/permissions.php.
 require __DIR__ . '/../includes/bootstrap.php';
@@ -52,7 +52,7 @@ require __DIR__ . '/../includes/header.php';
   <div>
     <p class="eyebrow">Users &amp; organization</p>
     <h1>Roles &amp; permissions</h1>
-    <p class="sub">Review and adjust what each group can do. Changes are recorded in the Audit log. IT Group Managers
+    <p class="sub">Review and adjust what each group can do. Changes are recorded in the Audit log. IT Manager/Admins
       always have every permission.</p>
   </div>
 </div>

@@ -1,5 +1,5 @@
 <?php
-// Service levels (Phase 4; IT Group Manager, or a role given "Service levels" on Roles & permissions): the Impact x Urgency priority matrix, the days the office is
+// Service levels (Phase 4; IT Manager/Admin, or a role given "Service levels" on Roles & permissions): the Impact x Urgency priority matrix, the days the office is
 // closed (holidays, skipped by due times) and, read-only, the office hours, due-time targets and auto-close
 // period from config.php. Exists once migration 009 has run (404 before).
 require __DIR__ . '/../includes/bootstrap.php';

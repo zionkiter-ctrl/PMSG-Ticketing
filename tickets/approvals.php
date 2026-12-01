@@ -1,8 +1,8 @@
 <?php
-// Requests that need approval before they reach their support team (IT Group Manager, or a role given "Approvals: View").
+// Requests that need approval before they reach their support team (IT Manager/Admin, or a role given "Approvals: View").
 // Approve or reject on the ticket page (tickets/view.php, decide_approval()).
 require __DIR__ . '/../includes/bootstrap.php';
-$me = require_permission('approvals.view');   // IT Group Manager, or a role given "Approvals: View"
+$me = require_permission('approvals.view');   // IT Manager/Admin, or a role given "Approvals: View"
 require __DIR__ . '/../includes/ticket_ui.php';
 
 const APPROVAL_TABS = [

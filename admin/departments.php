@@ -1,5 +1,5 @@
 <?php
-// Departments (module 4; IT Group Manager, or a role given "Departments" on Roles & permissions): the departments employees belong to. Add, rename, switch off / on.
+// Departments (module 4; IT Manager/Admin, or a role given "Departments" on Roles & permissions): the departments employees belong to. Add, rename, switch off / on.
 // The code (ITG, CCG, ...) never changes: badges and the portal colours use it. A department can only be switched
 // off once nobody active is in it. Nothing is deleted (tickets and accounts keep it). Rules: lib/catalog_admin.php.
 require __DIR__ . '/../includes/bootstrap.php';

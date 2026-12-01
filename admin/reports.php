@@ -1,5 +1,5 @@
 <?php
-// Reports & analytics (IT Group Manager, or a role given "Reports" on Roles & permissions: then only their own team's
+// Reports & analytics (IT Manager/Admin, or a role given "Reports" on Roles & permissions: then only their own team's
 // tickets, or their own department's requests, see report_scope()): Overview, Agents, Departments, Ratings for a
 // period, each table with a CSV download ("Reports: Export"; GET ...&export=NAME; read-only, written to the audit
 // log). Numbers: lib/reports.php.

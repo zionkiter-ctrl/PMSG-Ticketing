@@ -107,9 +107,9 @@ function admin_user_counts(): array
             'admin' => (int) $r['admin'], 'pending' => (int) $r['pending'], 'inactive' => (int) $r['inactive']];
 }
 
-// Roles & permissions: someone given "Users" who is not an IT Group Manager may never touch an admin account or
+// Roles & permissions: someone given "Users" who is not an IT Manager/Admin may never touch an admin account or
 // make anyone an admin (otherwise they could promote themselves).
-const ADMIN_ONLY_NOTE = 'Only the IT Group Manager can change IT Group Manager accounts.';
+const ADMIN_ONLY_NOTE = 'Only the IT Manager/Admin can change IT Manager/Admin accounts.';
 
 function admin_may_manage(array $actor, array $target): bool
 {

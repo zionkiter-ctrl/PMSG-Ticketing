@@ -2,7 +2,7 @@
 // Roles & permissions: what Employees and each support team (ITG, CCG, TSG, IMS) may do (admin/roles.php,
 // migration 012).
 //
-// The IT Group Manager (role 'admin') always has every permission and cannot be restricted, so nobody can lock
+// The IT Manager/Admin (role 'admin') always has every permission and cannot be restricted, so nobody can lock
 // the system's managers out. Employees share one set of boxes; each support team has its own (agents of that team).
 // An agent who works every team ("All teams") may do something only when all four teams may. Saved in
 // role_permissions (role = 'employee' or the team code). Until migration 012 has run, PERMISSION_DEFAULTS
@@ -20,7 +20,7 @@ const PERMISSION_ROLES = [
     'ITG'      => 'ITG Support',
     'CCG'      => 'CCG Support',
     'TSG'      => 'TSG Support',
-    'IMS'      => 'IMG Support',
+    'IMS'      => 'IMS Support',
 ];
 const PERMISSION_EDITABLE_ROLES = ['employee', 'ITG', 'CCG', 'TSG', 'IMS'];
 const PERMISSION_TEAMS = ['ITG', 'CCG', 'TSG', 'IMS'];
@@ -61,7 +61,7 @@ const PERMISSION_MODULES = [
     'merge' => ['Merge duplicates', 'Join reports of the same problem into one ticket.', [
         'manage' => ['merge.manage', 'Merge a duplicate ticket into another', ['agent']],
     ]],
-    'escalate' => ['Escalations', 'Hand a ticket on to a specialist, the IT Group Manager or a vendor.', [
+    'escalate' => ['Escalations', 'Hand a ticket on to a specialist, the IT Manager/Admin or a vendor.', [
         'create' => ['escalate.create', 'Escalate tickets', ['agent']],
     ]],
     'faq' => ['Knowledge base (FAQs)', 'Answers to common questions.', [
@@ -71,7 +71,7 @@ const PERMISSION_MODULES = [
         'view'   => ['canned.view', 'Use saved replies and open the Saved Replies page', ['agent']],
         'manage' => ['canned.manage', 'Add, change and switch off their own team\'s saved replies', ['agent']],
     ]],
-    'users' => ['Users', 'Accounts. Never admin accounts: only the IT Group Manager manages those.', [
+    'users' => ['Users', 'Accounts. Never admin accounts: only the IT Manager/Admin manages those.', [
         'view'   => ['users.view', 'See the list of users', ['employee', 'agent']],
         'create' => ['users.create', 'Add employee and support team accounts', ['employee', 'agent']],
         'edit'   => ['users.edit', 'Change accounts, reset passwords, switch accounts off and hand over tickets', ['employee', 'agent']],
@@ -345,10 +345,10 @@ function permission_label(string $key): string
 function permissions_save(array $actor, string $role, array $ticked): array
 {
     if ($actor['role'] !== 'admin') {
-        return [0, 'Only the IT Group Manager can change roles and permissions.'];
+        return [0, 'Only the IT Manager/Admin can change roles and permissions.'];
     }
     if (!in_array($role, PERMISSION_EDITABLE_ROLES, true)) {
-        return [0, 'Choose Employee or one of the support teams. The IT Group Manager always has every permission.'];
+        return [0, 'Choose Employee or one of the support teams. The IT Manager/Admin always has every permission.'];
     }
     if (!permissions_ready() || permissions_upgrade_needed()) {
         return [0, 'Run the current database migration 012 first (database/migrations/012_role_permissions.sql).'];
@@ -413,5 +413,5 @@ function permissions_last_change(string $role): ?array
 function view_only_notice(string $what = 'this page'): string
 {
     return '<p class="notice notice-info view-only-note" role="note">' . icon('lock', 15)
-         . ' <span>View only: you can look at ' . e($what) . ' but not change it. Your IT Group Manager decides this on Roles &amp; permissions.</span></p>';
+         . ' <span>View only: you can look at ' . e($what) . ' but not change it. Your IT Manager/Admin decides this on Roles &amp; permissions.</span></p>';
 }
