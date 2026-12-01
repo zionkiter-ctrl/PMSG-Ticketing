@@ -11,10 +11,18 @@ require_once __DIR__ . '/sla.php';
 require_once __DIR__ . '/settings.php';
 require_once __DIR__ . '/merge.php';   // module 10
 
-const TICKET_STATUSES   = ['pending_approval', 'new', 'open', 'in_progress', 'waiting', 'escalated', 'reopened', 'resolved', 'closed', 'cancelled', 'rejected'];
-const WORK_STATUSES     = ['new', 'open', 'in_progress', 'waiting', 'escalated', 'reopened', 'resolved', 'closed', 'cancelled'];  // what support teams handle
-const ACTIVE_STATUSES   = ['new', 'open', 'in_progress', 'waiting', 'escalated', 'reopened'];   // escalated/reopened: migration 009
-const ESCALATE_FROM     = ['new', 'open', 'in_progress', 'waiting', 'reopened'];
+// The IT Ticketing Process Map's Status Matrix (migration 013) adds Assigned, Investigation, Pending other team,
+// Pending vendor and On hold. Until 013 has run nobody can choose them (status_usable()); lists that only read
+// or filter may already name them.
+const PROCESS_STATUSES  = ['assigned', 'investigation', 'pending_team', 'pending_vendor', 'on_hold'];
+const TICKET_STATUSES   = ['pending_approval', 'new', 'open', 'assigned', 'in_progress', 'investigation', 'waiting', 'pending_team',
+                           'pending_vendor', 'on_hold', 'escalated', 'reopened', 'resolved', 'closed', 'cancelled', 'rejected'];
+const WORK_STATUSES     = ['new', 'open', 'assigned', 'in_progress', 'investigation', 'waiting', 'pending_team', 'pending_vendor',
+                           'on_hold', 'escalated', 'reopened', 'resolved', 'closed', 'cancelled'];  // what support teams handle
+const ACTIVE_STATUSES   = ['new', 'open', 'assigned', 'in_progress', 'investigation', 'waiting', 'pending_team', 'pending_vendor',
+                           'on_hold', 'escalated', 'reopened'];   // escalated/reopened: migration 009
+const ESCALATE_FROM     = ['new', 'open', 'assigned', 'in_progress', 'investigation', 'waiting', 'pending_team', 'pending_vendor',
+                           'on_hold', 'reopened'];
 // Impact x Urgency (Phase 4): the person answers two plain questions; the priority comes from priority_matrix.
 const LEVELS = ['low', 'medium', 'high'];
 const IMPACT_CHOICES = [
@@ -27,12 +35,47 @@ const URGENCY_CHOICES = [
     'medium' => ['It slows me down', 'I can still work, with a workaround.'],
     'high'   => ['I cannot work', 'Work has stopped or a deadline is at risk now.'],
 ];
+// Escalation before migration 013, and the labels of tickets escalated then.
 const ESCALATION_LEVELS = [
     'sme'     => 'Level 2 – Subject matter expert',
     'manager' => 'Level 3 – IT Manager/Admin',
     'vendor'  => 'Vendor / external support',
 ];
+// The Process Map's Escalation Matrix (migration 013). Tier 1 is FAQ / IT Support: a ticket that is not escalated.
+const ESCALATION_TIERS = [
+    'tier2' => 'Tier 2 – IT Support / subject matter expert',
+    'tier3' => 'Tier 3 – IT Manager/Admin',
+    'tier4' => 'Tier 4 – IT Manager/Admin, Top Management informed',
+    'tier5' => 'Tier 5 – External vendor, Top Management informed',
+];
+const TOP_MANAGEMENT_TIERS = ['tier4', 'tier5'];          // Top Management is copied in (Escalation Matrix)
+const TOP_MANAGEMENT_PRIORITIES = ['critical', 'high'];   // P1 / P2: inform Top Management (RACI matrix)
 const LOCATION_MAX = 120;
+// Extra create-ticket fields from the Process Map (migration 013), all optional: [label, max length, hint].
+const PROCESS_FIELDS = [
+    'contact_number' => ['Contact number', 30, 'Mobile or local number, so IT can call you.'],
+    'affected_user'  => ['Affected user', 120, 'Only if the problem is someone else\'s, e.g. a new colleague.'],
+    'affected_asset' => ['Affected asset', 120, 'Asset tag or item, e.g. "Laptop DCI-0457" or "2F printer".'],
+    'device_name'    => ['Device name', 120, 'The computer name, e.g. DCI-PC-0457 (Settings > System > About).'],
+];
+
+// The four fields from a posted form, cleaned and checked. Returns [values, field => error].
+function read_process_fields(array $in): array
+{
+    $v = [];
+    $err = [];
+    foreach (PROCESS_FIELDS as $k => [$label, $max]) {
+        $v[$k] = clean_line((string) ($in[$k] ?? ''));
+        if (mb_strlen($v[$k]) > $max) {
+            $err[$k] = "{$label}: {$max} characters at most.";
+        }
+    }
+    if ($v['contact_number'] !== '' && !isset($err['contact_number'])
+        && !preg_match('/^\+?[0-9][0-9 ()\-]{5,28}$/', $v['contact_number'])) {
+        $err['contact_number'] = 'Enter a phone number with digits only (spaces, dashes and a leading + are fine), e.g. 0917 123 4567.';
+    }
+    return [$v, $err];
+}
 const JUSTIFICATION_MAX = 2000;
 const CSAT_LABELS = [1 => 'Very poor', 2 => 'Poor', 3 => 'Okay', 4 => 'Good', 5 => 'Excellent'];
 const FINAL_STATUSES    = ['closed', 'cancelled', 'rejected'];
@@ -80,12 +123,17 @@ const GROUP_REQUEST_TYPES = [
 const STAFF_TRANSITIONS = [
     'pending_approval' => [],   // only the IT Manager moves it on (decide_approval())
     'rejected'    => [],
-    'new'         => ['open', 'in_progress', 'waiting', 'resolved'],
-    'open'        => ['in_progress', 'waiting', 'resolved'],
-    'in_progress' => ['open', 'waiting', 'resolved'],
-    'waiting'     => ['in_progress', 'resolved'],
-    'escalated'   => ['in_progress', 'waiting', 'resolved'],   // set by escalate_ticket(), not the status list
-    'reopened'    => ['in_progress', 'waiting', 'resolved'],   // set when the requester reopens (Phase 4)
+    'new'         => ['open', 'assigned', 'in_progress', 'investigation', 'waiting', 'pending_team', 'pending_vendor', 'on_hold', 'resolved'],
+    'open'        => ['assigned', 'in_progress', 'investigation', 'waiting', 'pending_team', 'pending_vendor', 'on_hold', 'resolved'],
+    'assigned'    => ['open', 'in_progress', 'investigation', 'waiting', 'pending_team', 'pending_vendor', 'on_hold', 'resolved'],
+    'in_progress' => ['open', 'investigation', 'waiting', 'pending_team', 'pending_vendor', 'on_hold', 'resolved'],
+    'investigation'  => ['in_progress', 'waiting', 'pending_team', 'pending_vendor', 'on_hold', 'resolved'],
+    'waiting'        => ['in_progress', 'investigation', 'pending_team', 'pending_vendor', 'on_hold', 'resolved'],
+    'pending_team'   => ['in_progress', 'investigation', 'waiting', 'pending_vendor', 'on_hold', 'resolved'],
+    'pending_vendor' => ['in_progress', 'investigation', 'waiting', 'pending_team', 'on_hold', 'resolved'],
+    'on_hold'        => ['in_progress', 'investigation', 'waiting', 'pending_team', 'pending_vendor', 'resolved'],
+    'escalated'   => ['in_progress', 'investigation', 'waiting', 'pending_team', 'pending_vendor', 'on_hold', 'resolved'],   // set by escalate_ticket()
+    'reopened'    => ['in_progress', 'investigation', 'waiting', 'pending_team', 'pending_vendor', 'on_hold', 'resolved'],   // set when the requester reopens
     'resolved'    => ['in_progress', 'closed'],
     'closed'      => [],
     'cancelled'   => [],
@@ -94,11 +142,18 @@ const STAFF_TRANSITIONS = [
 const TICKET_CONFLICT = 'Someone else changed this ticket a moment ago. Check the latest details and try again.';
 
 // Resolving needs a short note for the requester: what was done (module 1, 2026-11-24).
-const RESOLUTION_MIN = 10;
-const RESOLUTION_NEEDED = 'Write what was done (at least ' . RESOLUTION_MIN . ' characters). The requester reads it before confirming the fix.';
+// The Process Map's "Resolution box: 50 words, required field" (2026-12-01).
+const RESOLUTION_MIN_WORDS = 50;
+const RESOLUTION_NEEDED = 'Write what was done in at least ' . RESOLUTION_MIN_WORDS . ' words: the cause, the fix and anything the requester should know. The requester reads it before confirming the fix.';
+
+function word_count(string $text): int
+{
+    return count(preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: []);
+}
 
 // Teams a ticket can be moved to, and the statuses in which it can be moved (still being worked on).
-const TRANSFER_STATUSES = ['new', 'open', 'in_progress', 'waiting', 'escalated', 'reopened'];
+const TRANSFER_STATUSES = ['new', 'open', 'assigned', 'in_progress', 'investigation', 'waiting', 'pending_team', 'pending_vendor',
+                           'on_hold', 'escalated', 'reopened'];
 const TRANSFER_REASON_MIN = 10;
 const SUBJECT_MAX = 150;
 const TEXT_MAX    = 10000;
@@ -114,6 +169,11 @@ function status_label(string $status, bool $forRequester = false): string
         'open'        => 'Open',
         'in_progress' => 'In progress',
         'waiting'     => $forRequester ? 'Waiting on you' : 'Waiting on requester',
+        'assigned'    => 'Assigned',
+        'investigation'  => 'Investigation',
+        'pending_team'   => $forRequester ? 'With another team' : 'Pending other team / expert',
+        'pending_vendor' => $forRequester ? 'Waiting for a supplier' : 'Pending vendor',
+        'on_hold'     => 'On hold',
         'escalated'   => 'Escalated',
         'reopened'    => 'Reopened',
         'resolved'    => 'Resolved',
@@ -123,9 +183,56 @@ function status_label(string $status, bool $forRequester = false): string
     };
 }
 
+// The Process Map's Priority Matrix: P1 = Critical ... P4 = Low.
+const PRIORITY_CODES = ['critical' => 'P1', 'high' => 'P2', 'medium' => 'P3', 'low' => 'P4'];
+
 function priority_label(string $priority): string
 {
-    return ucfirst($priority);
+    return isset(PRIORITY_CODES[$priority]) ? PRIORITY_CODES[$priority] . ' – ' . ucfirst($priority) : ucfirst($priority);
+}
+
+// What each status means (the Process Map's Status Matrix, in plain words). Help page and badge tooltips.
+const STATUS_DESCRIPTIONS = [
+    'pending_approval' => 'The request needs approval from the IT Manager/Admin before IT can start.',
+    'new'            => 'The ticket was created and sent by the requester.',
+    'open'           => 'The ticket was reviewed and accepted, and is waiting to be assigned to a support person.',
+    'assigned'       => 'The ticket is assigned to a support person or subject matter expert for action.',
+    'in_progress'    => 'The IT team is working on it: investigating, troubleshooting or fixing.',
+    'investigation'  => 'The cause, impact or right fix is being analysed before changes are made.',
+    'waiting'        => 'Waiting for the requester to give more information, do something, or confirm the fix.',
+    'pending_team'   => 'Waiting for help, input or action from another IT team or a subject matter expert.',
+    'pending_vendor' => 'Waiting for an outside vendor, service provider or manufacturer (repair, replacement or support).',
+    'on_hold'        => 'Paused for a good reason, such as a scheduled maintenance window, a business decision or another task.',
+    'escalated'      => 'Handed on to a higher support tier (see the Escalation Matrix on Service levels).',
+    'reopened'       => 'The requester said it is still not fixed, so it is being looked at again.',
+    'resolved'       => 'IT finished the work and is waiting for the requester to confirm before it is closed.',
+    'closed'         => 'Done: confirmed by the requester, or closed automatically after the waiting period.',
+    'cancelled'      => 'Cancelled because the request is no longer needed.',
+    'rejected'       => 'Not approved: failed approval, policy, not enough justification or another business reason.',
+];
+
+// Migration 013 (Process Map): the new statuses, create-ticket fields, escalation tiers and ticket numbers.
+function process_ready(): bool
+{
+    static $ok = null;
+    if ($ok === null) {
+        $st = db()->prepare('SELECT COUNT(*) FROM schema_migrations WHERE version = ?');
+        $st->execute(['013_process_map']);
+        $ok = (int) $st->fetchColumn() > 0;
+    }
+    return $ok;
+}
+
+// May a ticket be moved to $status now? The Process Map statuses only once migration 013 has run.
+function status_usable(string $status): bool
+{
+    return !in_array($status, PROCESS_STATUSES, true) || process_ready();
+}
+
+// The escalation choices offered now: Tier 2-5 after migration 013, the three older levels before.
+function escalation_levels(): array
+{
+    return process_ready() ? ESCALATION_TIERS : ESCALATION_LEVELS;
 }
 
 function priority_help(string $priority): string
@@ -309,9 +416,24 @@ function can_reopen_ticket(array $user, array $ticket): bool
 
 // ---------- Lookups ----------
 
+// PMSG-2026-000123 (before migration 013) or INC-2026-0001 / SRE-2026-0001 / ARE-2026-0001 (Process Map).
 function valid_reference_format(string $ref): bool
 {
-    return (bool) preg_match('/^[A-Z]{2,10}-\d{4}-\d{6,10}$/', $ref);
+    return (bool) preg_match('/^[A-Z]{2,10}-\d{4}-\d{4,10}$/', $ref);
+}
+
+// Ticket number prefix per request type (the Process Map; CHR is kept for Change Requests once they exist).
+const TYPE_PREFIXES = ['incident' => 'INC', 'service' => 'SRE', 'access' => 'ARE'];
+
+// The next number for a type and year, e.g. INC-2026-0007. Runs inside the create transaction: the counter row
+// is updated with LAST_INSERT_ID(), so two tickets raised at the same moment never get the same number.
+function next_type_reference(string $type, int $year): string
+{
+    $prefix = TYPE_PREFIXES[$type] ?? (string) cfg('ticket_prefix');
+    db()->prepare('INSERT INTO ticket_counters (prefix, year, last_number) VALUES (?, ?, LAST_INSERT_ID(1))
+                   ON DUPLICATE KEY UPDATE last_number = LAST_INSERT_ID(last_number + 1)')->execute([$prefix, $year]);
+    $n = (int) db()->query('SELECT LAST_INSERT_ID()')->fetchColumn();
+    return sprintf('%s-%d-%04d', $prefix, $year, $n);
 }
 
 function find_ticket(string $ref): ?array
@@ -675,6 +797,13 @@ function create_ticket(array $user, array $form, array $leaf, array $files): str
         $extra = $p4 ? [$form['impact'] ?? null, $form['urgency'] ?? null,
                         ($form['location'] ?? '') !== '' ? $form['location'] : null,
                         $needsApproval && ($form['justification'] ?? '') !== '' ? $form['justification'] : null] : [];
+        if (process_ready()) {   // contact number, affected user / asset, device name (migration 013)
+            foreach (array_keys(PROCESS_FIELDS) as $k) {
+                $extraCols .= ", {$k}";
+                $extraMarks .= ', ?';
+                $extra[] = ($form[$k] ?? '') !== '' ? $form[$k] : null;
+            }
+        }
         db()->prepare(
             "INSERT INTO tickets (requester_id, category_id, request_type, support_group, requires_approval, approval_status,
                                   department_id, subject, description, priority, status{$extraCols}, due_response_at, due_resolution_at)
@@ -685,8 +814,14 @@ function create_ticket(array $user, array $form, array $leaf, array $files): str
                     $extra, $dueValues));
         $id = (int) db()->lastInsertId();
 
-        db()->prepare("UPDATE tickets SET reference = CONCAT(?, '-', YEAR(created_at), '-', LPAD(id, 6, '0')) WHERE id = ?")
-            ->execute([(string) cfg('ticket_prefix'), $id]);
+        if (process_ready()) {   // INC- / SRE- / ARE-2026-0001 (Process Map)
+            $year = (int) db()->query('SELECT YEAR(created_at) FROM tickets WHERE id = ' . $id)->fetchColumn();
+            db()->prepare('UPDATE tickets SET reference = ? WHERE id = ?')
+                ->execute([next_type_reference((string) $leaf['request_type'], $year), $id]);
+        } else {
+            db()->prepare("UPDATE tickets SET reference = CONCAT(?, '-', YEAR(created_at), '-', LPAD(id, 6, '0')) WHERE id = ?")
+                ->execute([(string) cfg('ticket_prefix'), $id]);
+        }
         $st = db()->prepare('SELECT reference FROM tickets WHERE id = ?');
         $st->execute([$id]);
         $reference = (string) $st->fetchColumn();
@@ -696,6 +831,11 @@ function create_ticket(array $user, array $form, array $leaf, array $files): str
             add_event($id, null, 'approval_requested', null, (string) $leaf['support_group']);
         }
         store_uploads($files, $id, null, (int) $user['id'], $moved);
+        if (in_array($form['priority'], TOP_MANAGEMENT_PRIORITIES, true)) {
+            notify_top_management(['id' => $id, 'reference' => $reference, 'subject' => $form['subject']],
+                "{$reference} was raised as " . priority_label($form['priority']) . " by {$user['full_name']}: \"{$form['subject']}\""
+                . ($needsApproval ? ' (waiting for approval).' : '.'));
+        }
         notify_ticket_created(['id' => $id, 'subject' => $form['subject'], 'requester_id' => (int) $user['id'],
                                'support_group' => $leaf['support_group'], 'assignee_id' => null],
                               $needsApproval, (string) $user['full_name']);
@@ -807,7 +947,7 @@ function change_status(array $actor, array $ticket, string $to): ?string
         return 'This ticket can no longer be changed.';
     }
     $from = (string) $ticket['status'];
-    if (!in_array($to, STAFF_TRANSITIONS[$from] ?? [], true)) {
+    if (!in_array($to, STAFF_TRANSITIONS[$from] ?? [], true) || !status_usable($to)) {
         return 'A ticket that is ' . status_label($from) . ' cannot be moved to ' . status_label($to) . '.';
     }
     if ($problem = staff_status_problem($actor, $ticket, $to)) {
@@ -852,10 +992,12 @@ function assign_ticket(array $actor, array $ticket, ?int $assigneeId): ?string
     }
     $from = (string) $ticket['status'];
     $to = $from;
-    if ($assigneeId !== null && $from === 'new') {
+    if ($assigneeId !== null && process_ready() && in_array($from, ['new', 'open'], true)) {
+        $to = 'assigned';   // Process Map: New -> Open (accepted) -> Assigned (someone has it)
+    } elseif ($assigneeId !== null && $from === 'new') {
         $to = 'open';
     } elseif ($assigneeId === null) {
-        if (!in_array($from, ['new', 'open'], true)) {
+        if (!in_array($from, ['new', 'open', 'assigned'], true)) {
             return 'A ticket that is ' . status_label($from) . ' needs an owner. Assign it to someone else instead.';
         }
         $to = 'new';
@@ -976,7 +1118,7 @@ function add_reply(array $author, array $ticket, string $body, bool $internal, a
     }
     $internal = $internal && is_staff($author);
     if ($setStatus !== '' && (!is_staff($author) || !in_array($setStatus, STAFF_TRANSITIONS[$ticket['status']] ?? [], true)
-                              || $setStatus === 'closed')) {
+                              || $setStatus === 'closed' || !status_usable($setStatus))) {
         return 'Choose a valid status, or keep the current one.';
     }
     if ($setStatus !== '' && ($problem = staff_status_problem($author, $ticket, $setStatus))) {
@@ -986,7 +1128,7 @@ function add_reply(array $author, array $ticket, string $body, bool $internal, a
         if ($internal) {
             return 'The solution note goes to the requester, so it cannot be an internal note. Untick "Internal note".';
         }
-        if (mb_strlen(trim($body)) < RESOLUTION_MIN) {
+        if (word_count($body) < RESOLUTION_MIN_WORDS) {
             return RESOLUTION_NEEDED;
         }
     }
@@ -1378,7 +1520,7 @@ function dashboard_counts(array $user): array
         $st->execute(array_merge([(int) $user['id']], $params));
     } else {
         $st = db()->prepare(
-            "SELECT COALESCE(SUM(status IN ('pending_approval','new','open','in_progress','escalated','reopened')), 0) AS in_hand,
+            "SELECT COALESCE(SUM(status IN ('pending_approval','new','open','assigned','in_progress','investigation','pending_team','pending_vendor','on_hold','escalated','reopened')), 0) AS in_hand,
                     COALESCE(SUM(status = 'waiting'), 0)                    AS waiting,
                     COALESCE(SUM(status = 'resolved'), 0)                   AS resolved,
                     COUNT(*)                                                AS total
@@ -1455,7 +1597,7 @@ function save_priority_matrix(array $actor, array $values): ?string
 
 function escalation_level_label(?string $level): string
 {
-    return ESCALATION_LEVELS[$level] ?? '—';
+    return ESCALATION_TIERS[$level] ?? ESCALATION_LEVELS[$level] ?? '—';
 }
 
 function can_escalate_ticket(array $user, array $ticket): bool
@@ -1471,8 +1613,8 @@ function escalate_ticket(array $actor, array $ticket, string $level, int $respon
     if (!can_escalate_ticket($actor, $ticket)) {
         return 'This ticket cannot be escalated now.';
     }
-    if (!isset(ESCALATION_LEVELS[$level])) {
-        return 'Choose an escalation level.';
+    if (!isset(escalation_levels()[$level])) {
+        return 'Choose an escalation tier.';
     }
     $responsible = find_staff($responsibleId, $ticket['support_group']);
     if (!$responsible) {
@@ -1496,13 +1638,17 @@ function escalate_ticket(array $actor, array $ticket, string $level, int $respon
         db()->prepare('UPDATE tickets SET escalation_level = ?, escalation_reason = ?, escalated_to = ?, escalated_at = NOW(),
                        escalation_target = ? WHERE id = ?')
             ->execute([$level, $reason, (int) $responsible['id'], $target, (int) $ticket['id']]);
-        add_event((int) $ticket['id'], $actorId, 'escalated', ESCALATION_LEVELS[$level], (string) $responsible['full_name']);
+        add_event((int) $ticket['id'], $actorId, 'escalated', escalation_level_label($level), (string) $responsible['full_name']);
         audit('ticket_escalated', (int) $responsible['id'], "{$ticket['reference']}: {$level} -> {$responsible['full_name']}");
         if ($ticket['assignee_id'] === null) {
             add_event((int) $ticket['id'], $actorId, 'assigned', null, $actor['full_name']);
             notify_assigned($ticket, $actorId, (string) $actor['full_name'], $actorId);
         }
         notify_escalated($ticket, $level, $responsible, $actor);
+        if (in_array($level, TOP_MANAGEMENT_TIERS, true)) {
+            notify_top_management($ticket, "{$ticket['reference']} was escalated to " . escalation_level_label($level)
+                . " by {$actor['full_name']}. Responsible: {$responsible['full_name']}. Reason: {$reason}");
+        }
         return null;
     });
 }
@@ -1563,6 +1709,10 @@ function draft_to_form(array $draft): array
         'urgency'       => (string) ($draft['urgency'] ?? ''),
         'location'      => (string) ($draft['location'] ?? ''),
         'justification' => (string) ($draft['justification'] ?? ''),
+        'contact_number' => (string) ($draft['contact_number'] ?? ''),   // migration 013
+        'affected_user'  => (string) ($draft['affected_user'] ?? ''),
+        'affected_asset' => (string) ($draft['affected_asset'] ?? ''),
+        'device_name'    => (string) ($draft['device_name'] ?? ''),
     ];
 }
 
@@ -1591,6 +1741,12 @@ function save_draft(array $user, array $form, int $draftId): array
         $values[] = in_array($form['urgency'] ?? '', LEVELS, true) ? $form['urgency'] : null;
         $values[] = mb_substr((string) ($form['location'] ?? ''), 0, LOCATION_MAX) ?: null;
         $values[] = mb_substr((string) ($form['justification'] ?? ''), 0, JUSTIFICATION_MAX) ?: null;
+    }
+    if (process_ready()) {   // the four Process Map fields (migration 013)
+        foreach (PROCESS_FIELDS as $k => [, $max]) {
+            $cols[] = $k;
+            $values[] = mb_substr((string) ($form[$k] ?? ''), 0, $max) ?: null;
+        }
     }
     if ($draftId > 0) {
         if (!find_own_draft($user, $draftId)) {
@@ -1624,9 +1780,9 @@ function employee_dashboard_counts(array $user): array
 {
     $st = db()->prepare(
         "SELECT COUNT(*)                                                         AS total,
-                COALESCE(SUM(status IN ('pending_approval','new','open','reopened')), 0) AS open,
+                COALESCE(SUM(status IN ('pending_approval','new','open','assigned','reopened')), 0) AS open,
                 COALESCE(SUM(status = 'pending_approval'), 0)                    AS pending_approval,
-                COALESCE(SUM(status IN ('in_progress','escalated')), 0)          AS in_progress,
+                COALESCE(SUM(status IN ('in_progress','investigation','pending_team','pending_vendor','on_hold','escalated')), 0) AS in_progress,
                 COALESCE(SUM(status = 'waiting'), 0)                             AS waiting,
                 COALESCE(SUM(status = 'resolved'), 0)                            AS resolved,
                 COALESCE(SUM(status = 'closed'), 0)                              AS closed,
@@ -1673,7 +1829,7 @@ function own_attention_tickets(array $user, int $limit = 5): array
 function my_ticket_counts(array $user): array
 {
     $st = db()->prepare(
-        "SELECT COALESCE(SUM(status IN ('pending_approval','new','open','in_progress','escalated','reopened')), 0) AS in_hand,
+        "SELECT COALESCE(SUM(status IN ('pending_approval','new','open','assigned','in_progress','investigation','pending_team','pending_vendor','on_hold','escalated','reopened')), 0) AS in_hand,
                 COALESCE(SUM(status = 'waiting'), 0) AS waiting,
                 COALESCE(SUM(status = 'pending_approval'), 0) AS pending_approval
          FROM tickets WHERE requester_id = ?"

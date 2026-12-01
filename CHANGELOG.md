@@ -1,5 +1,35 @@
 # Changelog
 
+## IT Ticketing Process Map adopted (2026-12-01, evening)
+
+From the workbook "IT Ticketing - Process Map.xlsx" (process map, matrices, categories). **Database: migration 013**
+(`database/migrations/013_process_map.sql`) - until the user runs it, the parts marked (013) stay hidden and the
+system works as before.
+
+Done through the admin pages (data, no code): COSMOS Password Reset and a Security service category (Phishing, Malware,
+Virus, Spam), and the due times P1 15 min / 4 h, P2 30 min / 8 h, P3 1 h / 1 office day, P4 4 h / 3 office days.
+
+- **Priorities are P1–P4** everywhere: "P1 – Critical" ... "P4 – Low" (badges, forms, Settings, reports, emails).
+- **Solution note: at least 50 words** (was 10 characters), with a live "N of 50 words" counter.
+- **Top Management** (Settings): company email addresses that get an email for every P1 / P2 ticket (raised or
+  raised to it) and every Tier 4–5 escalation.
+- **Help** explains P1–P4 with their due times, the escalation tiers and every status (badges show the meaning on hover).
+- (013) **Ticket numbers per type:** INC-2026-0001 (incident), SRE-2026-0001 (service), ARE-2026-0001 (access),
+  restarting each year. Tickets raised before keep their PMSG number.
+- (013) **Five more statuses** from the Status Matrix: Assigned (picking up / assigning now gives Assigned),
+  Investigation, Pending other team / expert, Pending vendor (the workbook's "hh" row), On hold. Only "Waiting on
+  requester" pauses the due time, as before.
+- (013) **Escalation Tier 2–5** (Tier 1 = FAQ / IT Support); older levels map to Tier 2 / 3 / 5.
+- (013) **Create ticket: contact number, affected user, affected asset, device name** (optional; phone checked),
+  kept in drafts, shown in Ticket details and the review step, and in the "All tickets" CSV.
+- Tests: `tests/ProcessMapTest.php` (42 tests in all). Checked on a throwaway copy before and after 013 (013 run
+  twice): every step above worked, no PHP warnings.
+
+Not adopted (need the user or the workbook's author): People Manager approval (the user said earlier to leave People
+Managers out), approval for incidents, the Change Request type (only a title in the workbook), the Oscar entry
+point, the empty RACI for service / access requests and expert levels L1–L5, and the workbook's own mistakes
+(see HANDOFF.md §2b).
+
 ## Staff pages polish, tests, faster updates (2026-12-01, late)
 
 - **Staff pages** (UI-REVIEW.md S1–S6): no second "Assign to me" under the banner's Pick up; the Status box shows the

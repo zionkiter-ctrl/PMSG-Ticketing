@@ -209,6 +209,24 @@ require __DIR__ . '/../includes/header.php';
     </section>
   </div>
 
+  <section class="panel settings-section" aria-labelledby="set-top-h">
+    <div class="settings-head">
+      <span class="settings-icon settings-icon-sla"><?= icon('alert-triangle', 18) ?></span>
+      <div>
+        <h2 id="set-top-h">Top Management</h2>
+        <p class="hint">They get an email when a ticket is raised or raised to <?= e(priority_label('critical')) ?> or
+          <?= e(priority_label('high')) ?>, and when a ticket is escalated to Tier 4 or 5 (the IT Ticketing Process Map).</p>
+      </div>
+    </div>
+    <div class="field">
+      <label for="s-top">Email addresses <span class="muted">(optional, separated by commas)</span></label>
+      <textarea id="s-top" name="top_management_emails" rows="2" maxlength="500" placeholder="e.g. president@<?= e(cfg('company_domain')) ?>, coo@<?= e(cfg('company_domain')) ?>"
+                <?= $bad('top_management_emails', 's-top') ?>><?= e($values['top_management_emails']) ?></textarea>
+      <p class="hint">Company addresses only, up to ten. Leave empty to inform nobody.</p>
+      <?= $err('top_management_emails', 's-top') ?>
+    </div>
+  </section>
+
   <div class="panel settings-save">
     <p class="settings-note"><?= icon('info', 16) ?>
       <span>New targets and office hours apply to tickets raised from now on. Open tickets keep their due times, except

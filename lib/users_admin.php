@@ -14,7 +14,8 @@ declare(strict_types=1);
 const USER_ROLES = ['employee', 'agent', 'admin'];
 // Tickets still in someone's hands: being worked on, or resolved and waiting for the requester to confirm
 // (a reopen notifies the assignee).
-const HELD_STATUSES = ['new', 'open', 'in_progress', 'waiting', 'escalated', 'reopened', 'resolved'];
+const HELD_STATUSES = ['new', 'open', 'assigned', 'in_progress', 'investigation', 'waiting', 'pending_team', 'pending_vendor',
+                       'on_hold', 'escalated', 'reopened', 'resolved'];
 
 function admin_find_user(int $id): ?array
 {

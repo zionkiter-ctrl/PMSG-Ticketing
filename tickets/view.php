@@ -184,7 +184,7 @@ $canReply = can_reply($me, $ticket);
 $mayResolve = user_can($me, 'tickets.resolve');
 $mayAssign = user_can($me, 'assign.assign');
 $transitions = array_values(array_filter(STAFF_TRANSITIONS[$ticket['status']] ?? [],
-    fn($s) => $s !== 'closed' && ($mayResolve || $s !== 'resolved')));
+    fn($s) => $s !== 'closed' && ($mayResolve || $s !== 'resolved') && status_usable($s)));
 if ($ticket['assignee_id'] === null && !$mayAssign) {
     $transitions = [];   // working an unassigned ticket would assign it to them (staff_status_problem())
 }
@@ -494,6 +494,10 @@ $teamShort = support_group_label($ticket['support_group'], true);
           <div><dt>Urgency</dt><dd><?= e(URGENCY_CHOICES[$ticket['urgency']][0] ?? level_label($ticket['urgency'])) ?></dd></div>
         <?php endif; ?>
         <?php if (!empty($ticket['location'])): ?><div><dt>Location</dt><dd><?= e($ticket['location']) ?></dd></div><?php endif; ?>
+        <?php foreach (PROCESS_FIELDS as $pk => [$pLabel]): if (empty($ticket[$pk])) continue; ?>
+          <div><dt><?= e($pLabel) ?></dt><dd><?= $pk === 'contact_number'
+              ? '<a href="tel:' . e(preg_replace('/[^0-9+]/', '', (string) $ticket[$pk])) . '">' . e($ticket[$pk]) . '</a>' : e($ticket[$pk]) ?></dd></div>
+        <?php endforeach; ?>
         <?php if (!empty($ticket['department_name'])): ?><div><dt>Department</dt><dd><?= e($ticket['department_name']) ?></dd></div><?php endif; ?>
       </dl>
 
@@ -602,7 +606,8 @@ $teamShort = support_group_label($ticket['support_group'], true);
               <textarea id="resolution" name="resolution" rows="3" maxlength="<?= TEXT_MAX ?>"
                         placeholder="What was done to fix it…"<?= $openBox === 'resolve' && $error !== '' ? ' aria-invalid="true" aria-describedby="resolution-err"' : '' ?>><?= e($resolutionText) ?></textarea>
               <?php if ($openBox === 'resolve' && $error !== ''): ?><p class="field-error" id="resolution-err"><?= e($error) ?></p><?php endif; ?>
-              <p class="hint">Needed when you resolve: the requester reads it before confirming the fix.</p>
+              <p class="hint">Needed when you resolve: at least <?= RESOLUTION_MIN_WORDS ?> words on the cause, the fix and anything the
+                requester should know. They read it before confirming the fix. <span data-word-count="resolution" aria-live="polite"></span></p>
             </div>
           <?php endif; ?>
         </form>
@@ -697,9 +702,9 @@ $teamShort = support_group_label($ticket['support_group'], true);
             <form method="post" action="<?= e(url($self)) ?>" data-busy-form>
               <?= csrf_field() ?>
               <input type="hidden" name="action" value="escalate">
-              <label for="esc-level">Escalation level</label>
+              <label for="esc-level">Escalation tier <a class="muted small" href="<?= e(url('help.php')) ?>#how-tickets-work">(see the tiers)</a></label>
               <select id="esc-level" name="level" required>
-                <?php foreach (ESCALATION_LEVELS as $lv => $lvLabel): ?>
+                <?php foreach (escalation_levels() as $lv => $lvLabel): ?>
                   <option value="<?= e($lv) ?>" <?= ($_POST['level'] ?? '') === $lv ? 'selected' : '' ?>><?= e($lvLabel) ?></option>
                 <?php endforeach; ?>
               </select>

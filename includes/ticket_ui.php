@@ -12,8 +12,9 @@ function status_badge(string $status, bool $forRequester = false): string
     $class = match ($status) {
         'new'       => 'badge-info',
         'open'      => 'badge-open',
-        'in_progress' => 'badge-progress',
-        'waiting', 'pending_approval' => 'badge-warn',
+        'in_progress', 'investigation' => 'badge-progress',
+        'assigned'  => 'badge-open',
+        'waiting', 'pending_approval', 'pending_team', 'pending_vendor', 'on_hold' => 'badge-warn',
         'rejected'  => 'badge-error',
         'escalated' => 'badge-escalated',
         'reopened'  => 'badge-reopened',
@@ -21,7 +22,9 @@ function status_badge(string $status, bool $forRequester = false): string
         'closed', 'cancelled' => 'badge-off',
         default     => 'badge-off',
     };
-    return '<span class="badge ' . $class . '">' . e(status_label($status, $forRequester)) . '</span>';
+    $about = STATUS_DESCRIPTIONS[$status] ?? '';   // what it means, on hover (and on the Help page)
+    return '<span class="badge ' . $class . '"' . ($about !== '' ? ' title="' . e($about) . '"' : '') . '>'
+         . e(status_label($status, $forRequester)) . '</span>';
 }
 
 function priority_badge(string $priority): string
@@ -274,7 +277,7 @@ function ticket_progress_steps(array $t, array $timeline, bool $forRequester): a
     $needsApproval = (int) $t['requires_approval'] === 1;
     $team = $t['support_group'] ? $t['support_group'] . ' support' : 'the support team';
     $assignedAt = $first(fn($e) => $e['event'] === 'assigned' && (string) $e['new_value'] !== '');
-    $workAt = $first(fn($e) => $e['event'] === 'status_changed' && in_array($e['new_value'], ['in_progress', 'waiting', 'escalated'], true));
+    $workAt = $first(fn($e) => $e['event'] === 'status_changed' && in_array($e['new_value'], ['in_progress', 'investigation', 'waiting', 'pending_team', 'pending_vendor', 'on_hold', 'escalated'], true));
     $resolvedAt = $t['resolved_at'] ?: $first(fn($e) => $e['event'] === 'status_changed' && $e['new_value'] === 'resolved');
     $autoClosed = $first(fn($e) => $e['event'] === 'auto_closed') !== null;
 
@@ -282,7 +285,8 @@ function ticket_progress_steps(array $t, array $timeline, bool $forRequester): a
     $current = match ($status) {
         'pending_approval', 'rejected' => 'approval',
         'new'                          => 'assigned',
-        'open', 'in_progress', 'waiting', 'escalated', 'reopened' => 'progress',
+        'open', 'assigned', 'in_progress', 'investigation', 'waiting', 'pending_team', 'pending_vendor', 'on_hold',
+        'escalated', 'reopened' => 'progress',
         'resolved'                     => 'fixed',
         'closed'                       => 'end',
         'cancelled'                    => ($needsApproval && $t['approval_status'] === 'pending' ? 'approval' : 'assigned'),
@@ -325,6 +329,11 @@ function ticket_progress_steps(array $t, array $timeline, bool $forRequester): a
                 if ($state === 'current') {
                     [$state, $sub] = match ($status) {
                         'open'      => ['current', 'Starting soon'],
+                        'assigned'  => ['current', 'Assigned: starting soon'],
+                        'investigation'  => ['current', 'Looking into the cause'],
+                        'pending_team'   => ['current', $forRequester ? 'Another team is helping' : 'Waiting on another team / expert'],
+                        'pending_vendor' => ['current', $forRequester ? 'Waiting for a supplier' : 'Waiting on the vendor'],
+                        'on_hold'   => ['current', 'On hold for now'],
                         'waiting'   => ['waiting', $forRequester ? 'Waiting on you: please reply' : 'Waiting on requester'],
                         'escalated' => ['current', 'Escalated to a specialist'],
                         'reopened'  => ['current', 'Reopened: looking at it again'],

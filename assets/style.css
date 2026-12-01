@@ -692,6 +692,7 @@ tbody tr.row-overdue td:first-child { box-shadow: inset 4px 0 0 var(--error); }
 .help-layout > .panel { flex: 2 1 520px; min-width: 0; }
 .help-side { flex: 1 1 320px; min-width: 0; }
 .help-h2 { margin: 0 0 12px; font-size: 16px; }
+.help-h3 { margin: 16px 0 8px; font-size: 14px; }
 .faq-list { display: grid; }
 .faq { border-top: 1px solid var(--border); }
 .faq:first-child { border-top: 0; }

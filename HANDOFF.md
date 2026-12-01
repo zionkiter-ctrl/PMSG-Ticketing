@@ -97,6 +97,12 @@ The user said: **add features now, polish the UI later** from UI-REVIEW.md. Cand
 
 ## 2b. Waiting on the user (to-do list given 2026-11-30)
 
+0. **Run migration 013** (`database/migrations/013_process_map.sql`, IT Ticketing Process Map) in phpMyAdmin after
+   a backup; then fill in Settings > Top Management. Open questions from the workbook review (2026-12-01): People
+   Manager approval, approval for incidents, Change Request steps/categories, Oscar link, RACI for service / access,
+   expert levels L1–L5, and the workbook's own mistakes ("hh" status = Pending vendor, ">15 mins" means "within",
+   Network / Microsoft / Other access examples are copies of one list, Stage 2 vs Stage 3 "adjust escalation").
+
 1. Copy backups off this PC (USB / OneDrive) or set `'backup_path'` to a OneDrive folder.
 2. Keep the PC on and signed in so "PMSG cron" makes the daily backup; check a "Daily (automatic)" row appears.
 3. Set the real due-time targets and office days/hours on the Settings page (Saturday was ticked in testing).

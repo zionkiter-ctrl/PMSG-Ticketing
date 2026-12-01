@@ -14,7 +14,8 @@ $catalog = request_catalog();
 
 $form = ['support_group' => '', 'request_type' => '', 'category' => 0, 'subcategory' => 0,
          'subject' => '', 'department_id' => 0, 'priority' => 'medium', 'description' => '',
-         'impact' => '', 'urgency' => '', 'location' => '', 'justification' => ''];
+         'impact' => '', 'urgency' => '', 'location' => '', 'justification' => '',
+         'contact_number' => '', 'affected_user' => '', 'affected_asset' => '', 'device_name' => ''];
 $error = '';
 $errorField = '';   // which field the error belongs to (UI-REVIEW E5): the message is shown under it
 $draftsOn = drafts_available();
@@ -25,6 +26,8 @@ if ($myDept > 0 && !department_is_active($myDept)) {
 }
 // Phase 4 (migration 009): Impact x Urgency instead of choosing the priority, plus Location and Justification.
 $p4 = phase4_ready();
+// Process Map (migration 013): contact number, affected user, affected asset and device name, all optional.
+$pm = process_ready();
 
 // The Phase 4 answers from $in, cleaned. The priority follows from Impact x Urgency (priority_matrix).
 function read_phase4_fields(array $in): array
@@ -99,6 +102,9 @@ if ($draft && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     if ($p4) {
         $form = read_phase4_fields($saved) + $form;
     }
+    if ($pm) {
+        $form = read_process_fields($saved)[0] + $form;
+    }
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -118,6 +124,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($form['impact'] === '' || $form['urgency'] === '') {
                 $form['priority'] = 'medium';   // not used: the check below asks for both answers first
             }
+        }
+        $processErrors = [];
+        if ($pm) {
+            [$processValues, $processErrors] = read_process_fields($_POST);
+            $form = $processValues + $form;
         }
         $refreshOnly = (string) ($_POST['step'] ?? '') === 'refresh';
         if ($refreshOnly && !in_array($form['priority'], TICKET_PRIORITIES, true)) {
@@ -152,6 +163,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 };
             } else {
                 [$errorField, $error] = new_ticket_check($form, (int) ($leaf['requires_approval'] ?? 0) === 1) ?? ['', ''];
+                if ((string) $error === '' && $processErrors) {
+                    $errorField = (string) array_key_first($processErrors);
+                    $error = $processErrors[$errorField];
+                }
             }
             $error = (string) $error;
             $valid = [];
@@ -367,6 +382,21 @@ require __DIR__ . '/../includes/header.php';
       <?php endif; ?>
       <p class="hint" id="location-hint">Where the problem is, so the team knows where to go.</p>
 
+      <?php if ($pm): /* Process Map "Create ticket" fields, all optional */ ?>
+      <div class="grid-2 process-fields">
+        <?php foreach (PROCESS_FIELDS as $pk => [$pLabel, $pMax, $pHint]): ?>
+          <div>
+            <label for="<?= e($pk) ?>"><?= e($pLabel) ?> <span class="muted">(optional)</span></label>
+            <input id="<?= e($pk) ?>" name="<?= e($pk) ?>" type="<?= $pk === 'contact_number' ? 'tel' : 'text' ?>" maxlength="<?= (int) $pMax ?>"
+                   value="<?= e($form[$pk]) ?>"<?= $pk === 'contact_number' ? ' autocomplete="tel" inputmode="tel"' : ' autocomplete="off"' ?>
+                   <?= $invalid($pk, $pk . '-hint') ?>>
+            <?= $fieldErr($pk) ?>
+            <p class="hint" id="<?= e($pk) ?>-hint"><?= e($pHint) ?></p>
+          </div>
+        <?php endforeach; ?>
+      </div>
+      <?php endif; ?>
+
       <fieldset class="choice-grid choice-grid-3<?= $errClass('impact') ?>"<?= $invalid('impact') ?>>
         <legend>How many people are affected?</legend>
         <?= $fieldErr('impact') ?>
@@ -457,6 +487,9 @@ require __DIR__ . '/../includes/header.php';
       <div><dt>Category</dt><dd data-rv="category"></dd></div>
       <div data-rv-row="department"><dt>Your department</dt><dd data-rv="department"></dd></div>
       <div data-rv-row="location"><dt>Location</dt><dd data-rv="location"></dd></div>
+      <?php if ($pm): foreach (PROCESS_FIELDS as $pk => [$pLabel]): ?>
+        <div data-rv-row="<?= e($pk) ?>" hidden><dt><?= e($pLabel) ?></dt><dd data-rv="<?= e($pk) ?>"></dd></div>
+      <?php endforeach; endif; ?>
       <div data-rv-row="impact"><dt>People affected</dt><dd data-rv="impact"></dd></div>
       <div data-rv-row="urgency"><dt>Effect on your work</dt><dd data-rv="urgency"></dd></div>
     </dl>

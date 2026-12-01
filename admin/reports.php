@@ -57,6 +57,13 @@ if ($export !== '') {
                     $t['resolved_eff'] ?? '', $t['m_first'] === null ? '' : round($t['m_first'] / 60, 1),
                     $t['m_resolve'] === null ? '' : round($t['m_resolve'] / 60, 1), $t['m_sla'] ?? '', $t['csat_rating'] ?? '',
                     $t['reopened']], $rows)];
+        if (process_ready()) {   // the Process Map's create-ticket fields (migration 013)
+            $out[0] = array_merge($out[0], ['Location', 'Contact number', 'Affected user', 'Affected asset', 'Device name']);
+            foreach ($rows as $i => $t) {
+                $out[1][$i] = array_merge($out[1][$i], [$t['location'] ?? '', $t['contact_number'] ?? '', $t['affected_user'] ?? '',
+                                                          $t['affected_asset'] ?? '', $t['device_name'] ?? '']);
+            }
+        }
     } elseif ($export === 'ratings') {
         $rated = array_values(array_filter($rows, fn($t) => $t['csat_rating'] !== null));
         $out = [['Reference', 'Subject', 'Team', 'Assigned to', 'Rating (1-5)', 'Comment', 'Rated'],

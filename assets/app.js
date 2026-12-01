@@ -523,6 +523,19 @@
     });
   });
 
+  // ---- Live word count, e.g. the solution note needs 50 words (Process Map) ----
+  $$('[data-word-count]').forEach(function (out) {
+    var field = document.getElementById(out.getAttribute('data-word-count'));
+    if (!field) return;
+    var need = 50;
+    var show = function () {
+      var n = field.value.trim() === '' ? 0 : field.value.trim().split(/\s+/).length;
+      out.textContent = n + ' of ' + need + ' words' + (n >= need ? ' ✓' : '');
+    };
+    field.addEventListener('input', show);
+    show();
+  });
+
   // ---- Copy to clipboard ----
   $$('[data-copy]').forEach(function (btn) {
     var target = document.getElementById(btn.getAttribute('data-copy'));
@@ -1230,6 +1243,12 @@
         var loc = $('#location', requestForm);
         row('location', !!loc);
         if (loc) rv('location').textContent = loc.value.trim() || 'Not given';
+        ['contact_number', 'affected_user', 'affected_asset', 'device_name'].forEach(function (k) {   // Process Map fields
+          var f = $('#' + k, requestForm), out = rv(k);
+          if (!f || !out) return;
+          out.textContent = f.value.trim();
+          row(k, f.value.trim() !== '');
+        });
         var hasImpact = !!$('input[name="impact"]', requestForm);
         row('impact', hasImpact); row('urgency', hasImpact);
         if (hasImpact) { rv('impact').textContent = choiceTitle('impact'); rv('urgency').textContent = choiceTitle('urgency'); }

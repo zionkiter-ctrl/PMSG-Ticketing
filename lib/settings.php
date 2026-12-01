@@ -12,6 +12,7 @@ declare(strict_types=1);
 //   office_start/_end  "08:00"
 //   auto_close_days    "7"
 //   drafts_keep_days   "30"
+//   top_management_emails  "ceo@dcicompany.com, coo@dcicompany.com" (informed of P1/P2 and Tier 4-5; Process Map)
 
 const SETTINGS_MIGRATION = '010_settings';
 const SETTING_UNITS = ['m' => 'minutes', 'h' => 'hours', 'd' => 'office days'];
@@ -141,6 +142,7 @@ function settings_current(): array
     $out['office_end'] = setting_office_time('end');
     $out['auto_close_days'] = (string) setting_days('auto_close_days', 7);
     $out['drafts_keep_days'] = (string) setting_days('drafts_keep_days', 30);
+    $out['top_management_emails'] = implode(', ', top_management_emails());
     return $out;
 }
 
@@ -201,7 +203,7 @@ function settings_validate(array $in): array
         [$a, $b] = [TICKET_PRIORITIES[$i], TICKET_PRIORITIES[$i + 1]];
         foreach (['response' => 'first reply', 'resolution' => 'resolve'] as $k => $word) {
             if (isset($mins[$a][$k], $mins[$b][$k]) && $mins[$a][$k] > $mins[$b][$k] && !isset($err["sla.{$a}.{$k}"])) {
-                $err["sla.{$a}.{$k}"] = ucfirst($a) . " cannot have longer to {$word} than " . ucfirst($b) . '.';
+                $err["sla.{$a}.{$k}"] = priority_label($a) . " cannot have longer to {$word} than " . priority_label($b) . '.';
             }
         }
     }
@@ -214,7 +216,24 @@ function settings_validate(array $in): array
             $v[$k] = (string) (int) $v[$k];
         }
     }
+    // Top Management: company email addresses, separated by commas, spaces or new lines (may be empty)
+    $raw = is_string($in['top_management_emails'] ?? null) ? $in['top_management_emails'] : '';
+    $list = array_values(array_unique(array_filter(array_map('strtolower', preg_split('/[\s,;]+/', $raw) ?: []))));
+    $bad = array_filter($list, fn(string $m): bool => !valid_company_email($m));
+    $v['top_management_emails'] = implode(', ', $list);
+    if ($bad) {
+        $err['top_management_emails'] = 'Use company email addresses ending in @' . cfg('company_domain') . ' (check: ' . implode(', ', $bad) . ').';
+    } elseif (count($list) > 10 || strlen($v['top_management_emails']) > 500) {
+        $err['top_management_emails'] = 'Ten addresses at most.';
+    }
     return [$v, $err];
+}
+
+// Who is told about P1 / P2 tickets and Tier 4-5 escalations (Settings page). Empty until someone is entered.
+function top_management_emails(): array
+{
+    $raw = saved_settings()['top_management_emails'] ?? '';
+    return array_values(array_filter(array_map('trim', explode(',', $raw)), fn(string $m): bool => $m !== '' && valid_company_email($m)));
 }
 
 // Plain words for the audit log / messages.
@@ -222,6 +241,9 @@ function setting_describe(string $key, string $value): string
 {
     if (str_starts_with($key, 'sla.')) {
         return setting_target_label($value);
+    }
+    if ($key === 'top_management_emails') {
+        return $value === '' ? 'nobody' : $value;
     }
     if ($key === 'office_days') {
         return implode(' ', array_map(fn($d) => SETTING_DAY_NAMES[(int) $d] ?? '?', array_filter(explode(',', $value))));
@@ -232,10 +254,11 @@ function setting_describe(string $key, string $value): string
 function setting_name(string $key): string
 {
     if (preg_match('/^sla\.(\w+)\.(response|resolution)$/', $key, $m)) {
-        return ucfirst($m[1]) . ($m[2] === 'response' ? ' first reply' : ' resolve');
+        return priority_label($m[1]) . ($m[2] === 'response' ? ' first reply' : ' resolve');
     }
     return ['office_days' => 'Office days', 'office_start' => 'Office opens', 'office_end' => 'Office closes',
-            'auto_close_days' => 'Auto-close (days)', 'drafts_keep_days' => 'Drafts kept (days)'][$key] ?? $key;
+            'auto_close_days' => 'Auto-close (days)', 'drafts_keep_days' => 'Drafts kept (days)',
+            'top_management_emails' => 'Top Management'][$key] ?? $key;
 }
 
 // Saves the values that changed. Returns the list of changes in plain words ([] when nothing changed).

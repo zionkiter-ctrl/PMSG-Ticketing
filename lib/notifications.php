@@ -18,6 +18,7 @@ const NOTIFY_SUBJECT_MAX = 70;   // the subject is shortened inside messages so 
 // Notification types => the title shown above the message (bell, notifications page).
 const NOTIFICATION_TYPES = [
     'submitted'        => 'Ticket submitted',
+    'top_management'   => 'For Top Management: high-priority ticket',
     'awaiting_approval'=> 'Waiting for approval',
     'approval_needed'  => 'Approval needed',
     'approved'         => 'Request approved',
@@ -339,8 +340,23 @@ function notify_reply(array $ticket, array $author, bool $internal, string $stat
     }
 }
 
+// Top Management is informed of P1 / P2 tickets and Tier 4-5 escalations (the Process Map's RACI and Escalation
+// Matrix). They usually have no account here, so this is an email only, to the addresses on the Settings page.
+function notify_top_management(array $ticket, string $message): void
+{
+    foreach (top_management_emails() as $email) {
+        [$subject, $text, $html] = notification_email('', 'top_management', $message,
+                                                      (string) ($ticket['reference'] ?? '') ?: null);
+        mail_queue($email, null, $subject, $text, $html);
+    }
+}
+
 function notify_priority_changed(array $ticket, string $to, array $actor): void
 {
+    if (in_array($to, TOP_MANAGEMENT_PRIORITIES, true) && !in_array((string) $ticket['priority'], TOP_MANAGEMENT_PRIORITIES, true)) {
+        notify_top_management($ticket, "{$actor['full_name']} raised {$ticket['reference']} (\"{$ticket['subject']}\") to "
+            . priority_label($to) . '.');
+    }
     notify([(int) $ticket['requester_id'], $ticket['assignee_id']], (int) $ticket['id'], 'priority_changed',
         "{$actor['full_name']} changed the priority of " . notify_subject($ticket) . ' from '
         . priority_label((string) $ticket['priority']) . ' to ' . priority_label($to) . '.', (int) $actor['id']);
@@ -393,7 +409,7 @@ function notify_escalated(array $ticket, string $level, array $responsible, arra
     $id = (int) $ticket['id'];
     $subject = notify_subject($ticket);
     $actorId = (int) $actor['id'];
-    $levelLabel = ESCALATION_LEVELS[$level] ?? $level;
+    $levelLabel = escalation_level_label($level);
     notify([(int) $responsible['id']], $id, 'escalated',
         "{$actor['full_name']} escalated {$subject} to you ({$levelLabel}).", $actorId);
     notify(manager_ids(), $id, 'escalated',

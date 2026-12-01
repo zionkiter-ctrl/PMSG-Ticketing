@@ -72,6 +72,28 @@ if (phase4_ready()) {   // Phase 4 statuses and the automatic close
     $statuses['resolved'] = 'The team thinks it is fixed. Confirm it (and rate the help), or say it is still a problem. '
         . 'With no answer it closes by itself after ' . setting_days('auto_close_days', 7) . ' days.';
 }
+if (process_ready()) {   // the Process Map's Status Matrix (migration 013)
+    $statuses['open'] = 'Accepted by the team; waiting to be given to a support person.';
+    $at = array_search('in_progress', array_keys($statuses), true) + 1;
+    $statuses = array_slice($statuses, 0, $at - 1, true)
+        + ['assigned'       => 'A support person has it and will start soon.']
+        + array_slice($statuses, $at - 1, 1, true)
+        + ['investigation'  => 'The team is finding the cause before fixing it.',
+           'pending_team'   => 'Another IT team or an expert is helping.',
+           'pending_vendor' => 'Waiting for a supplier, e.g. a repair or a replacement part.',
+           'on_hold'        => 'Paused for a good reason, e.g. a planned maintenance window.']
+        + array_slice($statuses, $at, null, true);
+}
+// Priorities with their due times (Settings) and the escalation tiers: the Process Map's matrices, in plain words.
+$hours = office_hours();
+$dayMin = $hours ? $hours[2] - $hours[1] : 1440;
+$fmtMin = static function (int $m) use ($dayMin): string {
+    if ($m >= $dayMin && $m % $dayMin === 0) {
+        $d = intdiv($m, $dayMin);
+        return $d . ' office day' . ($d === 1 ? '' : 's');
+    }
+    return $m % 60 === 0 ? ($m / 60) . ' hour' . ($m === 60 ? '' : 's') : $m . ' minutes';
+};
 
 $page_title = 'FAQs';
 $nav = 'help';
@@ -137,6 +159,25 @@ require __DIR__ . '/includes/header.php';
           <dt><?= status_badge($st, true) ?></dt><dd><?= e($meaning) ?></dd>
         <?php endforeach; ?>
       </dl>
+    </section>
+
+    <section class="panel" id="how-tickets-work" aria-labelledby="prio-title">
+      <h2 id="prio-title" class="help-h2">Priorities and due times</h2>
+      <dl class="help-statuses">
+        <?php foreach (TICKET_PRIORITIES as $p): [$resp, $res] = sla_minutes($p); ?>
+          <dt><?= priority_badge($p) ?></dt><dd>First reply within <?= e($fmtMin($resp)) ?>, fixed within <?= e($fmtMin($res)) ?>
+            <span class="muted">(office hours)</span>.</dd>
+        <?php endforeach; ?>
+      </dl>
+      <?php if (process_ready()): ?>
+      <h3 class="help-h3">Escalation tiers</h3>
+      <dl class="help-statuses">
+        <dt><span class="badge badge-off">Tier 1</span></dt><dd>FAQs and IT Support.</dd>
+        <?php foreach (ESCALATION_TIERS as $tierLabel): [$tierName, $tierWho] = explode(' – ', $tierLabel, 2); ?>
+          <dt><span class="badge badge-off"><?= e($tierName) ?></span></dt><dd><?= e($tierWho) ?>.</dd>
+        <?php endforeach; ?>
+      </dl>
+      <?php endif; ?>
     </section>
 
     <section class="panel help-tips" aria-labelledby="tips-title">

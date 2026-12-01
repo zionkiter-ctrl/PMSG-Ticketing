@@ -67,7 +67,7 @@ return [
     'timezone'              => 'Asia/Manila',     // Philippines
 
     // ---- Tickets ----
-    'ticket_prefix'         => 'PMSG',   // references look like PMSG-2026-000123
+    'ticket_prefix'         => 'PMSG',   // PMSG-2026-000123 until migration 013; then INC- / SRE- / ARE-2026-0001
     'tickets_per_page'      => 25,
     // Default targets in minutes (Phase 4 moves these to an admin screen and adds business hours).
     'sla_targets' => [

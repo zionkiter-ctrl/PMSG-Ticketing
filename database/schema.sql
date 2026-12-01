@@ -116,6 +116,10 @@ CREATE TABLE IF NOT EXISTS tickets (
   approval_comment    VARCHAR(1000) NULL,
   department_id      INT UNSIGNED NULL,
   location           VARCHAR(120) NULL,
+  contact_number     VARCHAR(30)  NULL,        -- create-ticket fields from the process map (migration 013)
+  affected_user      VARCHAR(120) NULL,
+  affected_asset     VARCHAR(120) NULL,
+  device_name        VARCHAR(120) NULL,
   subject            VARCHAR(150) NOT NULL,
   description        TEXT         NOT NULL,
   justification      VARCHAR(2000) NULL,       -- requests that need approval
@@ -123,7 +127,8 @@ CREATE TABLE IF NOT EXISTS tickets (
   impact             ENUM('low','medium','high') NULL,          -- Impact x Urgency -> priority (migration 009)
   urgency            ENUM('low','medium','high') NULL,
   status             ENUM('pending_approval','new','open','in_progress','waiting','escalated','reopened',
-                          'resolved','closed','cancelled','rejected') NOT NULL DEFAULT 'new',
+                          'resolved','closed','cancelled','rejected',
+                          'assigned','investigation','pending_team','pending_vendor','on_hold') NOT NULL DEFAULT 'new',   -- last 5: migration 013
   merged_into_id     INT UNSIGNED NULL,          -- closed as a duplicate of this ticket (migration 011)
   merged_at          DATETIME     NULL,
   merged_by          INT UNSIGNED NULL,
@@ -132,7 +137,7 @@ CREATE TABLE IF NOT EXISTS tickets (
   first_response_at  DATETIME     NULL,
   resolved_at        DATETIME     NULL,
   closed_at          DATETIME     NULL,
-  escalation_level   ENUM('sme','manager','vendor') NULL,
+  escalation_level   ENUM('sme','manager','vendor','tier2','tier3','tier4','tier5') NULL,   -- tiers: migration 013
   escalation_reason  VARCHAR(1000) NULL,
   escalated_to       INT UNSIGNED NULL,
   escalated_at       DATETIME     NULL,
@@ -449,6 +454,10 @@ CREATE TABLE IF NOT EXISTS ticket_drafts (
   impact         ENUM('low','medium','high') NULL,
   urgency        ENUM('low','medium','high') NULL,
   location       VARCHAR(120)  NULL,
+  contact_number VARCHAR(30)   NULL,   -- migration 013
+  affected_user  VARCHAR(120)  NULL,
+  affected_asset VARCHAR(120)  NULL,
+  device_name    VARCHAR(120)  NULL,
   justification  VARCHAR(2000) NULL,
   created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -506,6 +515,14 @@ CREATE TABLE IF NOT EXISTS settings (
 
 -- Canned replies (migration 011). Placeholders filled in when inserted: {name} = the requester's first name,
 --    {ref} = the ticket number, {me} = the support person's name.
+-- Running ticket numbers per type and year: INC-2026-0001, SRE-..., ARE-... (migration 013)
+CREATE TABLE IF NOT EXISTS ticket_counters (
+  prefix      VARCHAR(10)  NOT NULL,
+  year        SMALLINT UNSIGNED NOT NULL,
+  last_number INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (prefix, year)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS canned_replies (
   id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
   title         VARCHAR(100) NOT NULL,                       -- shown in the list, e.g. "Need more information"
@@ -585,7 +602,8 @@ JOIN (
 INSERT IGNORE INTO schema_migrations (version) VALUES
   ('001_initial'), ('002_auth_hardening'), ('003_core_ticketing'), ('004_request_types_approval'), ('005_user_departments'),
   ('006_password_reset'), ('007_four_teams'), ('008_ticket_drafts'), ('009_phase4'), ('010_settings'), ('011_merge_canned'),
-  ('012_role_permissions');
+  ('012_role_permissions'),
+  ('013_process_map');
 
 -- The first admin account is created by opening setup.php in the browser
 -- (it hashes the password properly). No passwords are stored in this file.

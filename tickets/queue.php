@@ -86,6 +86,7 @@ $keep = ['team' => $team, 'status' => $status === 'active' ? '' : $status, 'prio
 $filtered = $team !== '' || $status !== 'active' || $priority !== '' || $categoryId > 0 || $q !== '';
 $categories = category_groups();
 $statusOptions = $me['role'] === 'admin' ? TICKET_STATUSES : WORK_STATUSES;
+$statusOptions = array_values(array_filter($statusOptions, 'status_usable'));   // Process Map statuses once 013 has run
 if (!phase4_ready()) {   // Escalated and Reopened exist once migration 009 has run
     $statusOptions = array_values(array_diff($statusOptions, ['escalated', 'reopened']));
 }

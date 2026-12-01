@@ -110,4 +110,17 @@ require __DIR__ . '/../includes/header.php';
     <dt>"Due soon"</dt><dd>Less than <?= SLA_AT_RISK_MINUTES / 60 ?> office hours or <?= (int) (SLA_AT_RISK_SHARE * 100) ?>% of the time left</dd>
   </dl>
 </section>
+<?php if (process_ready()): /* the IT Ticketing Process Map's Escalation Matrix */ ?>
+<section class="panel" aria-labelledby="escalation-h">
+  <h2 id="escalation-h" class="no-top">Escalation matrix</h2>
+  <p class="hint">Support staff choose the tier on a ticket under Manage &gt; Escalate ticket. Top Management (Settings) gets an
+    email for Tier 4 and 5, and for every <?= e(priority_label('critical')) ?> or <?= e(priority_label('high')) ?> ticket.</p>
+  <dl class="meta">
+    <dt>Tier 1</dt><dd>FAQs / IT Support (every ticket starts here)</dd>
+    <?php foreach (ESCALATION_TIERS as $tierLabel): [$tierName, $tierWho] = explode(' – ', $tierLabel, 2); ?>
+      <dt><?= e($tierName) ?></dt><dd><?= e($tierWho) ?></dd>
+    <?php endforeach; ?>
+  </dl>
+</section>
+<?php endif; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

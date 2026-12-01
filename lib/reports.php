@@ -86,7 +86,7 @@ function report_tickets(?string $from, string $to, array $scope = ['', []]): arr
                 " . REPORT_RESOLVED_SQL . " AS resolved_eff,
                 (SELECT COUNT(*) FROM ticket_events e WHERE e.ticket_id = t.id AND e.event = 'status_changed'
                    AND e.old_value = 'resolved' AND e.new_value IN ('reopened','open','new') AND e.actor_id = t.requester_id) AS reopened,
-                {$extra}
+                {$extra}" . (process_ready() ? ', t.location, t.contact_number, t.affected_user, t.affected_asset, t.device_name' : '') . "
          FROM tickets t
          JOIN users r            ON r.id = t.requester_id
          LEFT JOIN users a       ON a.id = t.assignee_id
