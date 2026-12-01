@@ -6,7 +6,7 @@
   current status and asks "Change to…"; every Manage button says Save; the tracker says "Waiting to be picked up";
   dashboard quick cards no longer repeat the number cards (Saved replies added); arrow on folded panels; no
   dangling "·" in the phone ticket banner.
-- **Automated tests:** `vendorin\phpunit` runs 35 checks of ticket access, the status workflow, office-hours due
+- **Automated tests:** `vendor\bin\phpunit` runs 35 checks of ticket access, the status workflow, office-hours due
   times, passwords, company email, the priority matrix and permissions, on their own `_test` database
   (tests/README.md). PHPUnit is a development-only Composer package.
 - **No more Ctrl+F5:** the CSS and JS links carry the file's change time, so browsers load updates by themselves.
