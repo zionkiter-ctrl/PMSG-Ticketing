@@ -189,7 +189,6 @@ $rows = array_slice($rows, ($page - 1) * USERS_PER_PAGE, USERS_PER_PAGE);
 $counts = admin_user_counts();
 $held = admin_held_counts();
 $staffList = staff_members();   // active agents and IT Manager/Admins
-$dashUrl = static fn(string $show): string => url_with('admin/users.php', array_filter(['show' => $show === 'all' ? '' : $show]));
 $unitLabel = static function (array $u): string {
     $h = '';
     if ($u['role'] === 'agent') {
@@ -257,10 +256,10 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
 <div class="stats stats-5 stats-cols-5 user-stats">
   <?php foreach ([['all', 'Accounts', 'users', 'info'], ['employee', 'Employees', 'user', 'progress'], ['agent', 'Agents', 'user-check', 'ok'],
                   ['admin', 'IT Manager/Admin', 'key', 'warn'], ['pending', 'Pending first sign-in', 'clock', 'bad']] as [$k, $label, $ic, $tone]): ?>
-    <a class="stat stat-link" href="<?= e($dashUrl($k)) ?>"<?= $filters['show'] === $k ? ' aria-current="page"' : '' ?>>
+    <div class="stat">
       <span class="stat-icon stat-icon-<?= e($tone) ?>"><?= icon($ic, 18) ?></span>
       <span class="stat-text"><span class="stat-num"><?= (int) $counts[$k] ?></span><span class="stat-label"><?= e($label) ?></span></span>
-    </a>
+    </div>
   <?php endforeach; ?>
 </div>
 
@@ -272,7 +271,9 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
     <select id="u-unit" name="unit" data-autosubmit>
       <option value="">Every team and department</option>
       <?php foreach ($units as $code): ?>
-        <option value="<?= e($code) ?>"<?= $filters['unit'] === $code ? ' selected' : '' ?>><?= e($code) ?></option>
+        <?php $unitDept = array_values(array_filter($departments, static fn($d) => $d['code'] === $code))[0] ?? null; ?>
+        <option value="<?= e($code) ?>"<?= $filters['unit'] === $code ? ' selected' : '' ?>><?= e(SUPPORT_GROUPS[$code]
+              ?? ($unitDept ? department_label($unitDept['code'], $unitDept['name']) : $code)) ?></option>
       <?php endforeach; ?>
     </select>
     <label for="u-q" class="visually-hidden">Search users</label>

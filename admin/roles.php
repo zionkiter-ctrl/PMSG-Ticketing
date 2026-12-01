@@ -64,11 +64,11 @@ require __DIR__ . '/../includes/header.php';
 
 <div class="stats stats-cols-5 perm-stats">
   <?php foreach (PERMISSION_ROLES as $r => $label): ?>
-    <a class="stat stat-link" href="<?= e(url_with('admin/roles.php', ['role' => $r])) ?>"<?= $r === $role ? ' aria-current="page"' : '' ?>>
+    <div class="stat<?= $r === $role ? ' stat-on' : '' ?>">
       <span class="stat-text"><span class="stat-label"><?= e($label) ?></span><span class="stat-num"><?= (int) $counts[$r] ?></span>
         <span class="stat-detail"><?= (int) $counts[$r] === 1 ? 'Active user' : 'Active users' ?></span></span>
       <span class="stat-icon<?= $tones[$r] ? ' stat-icon-' . e($tones[$r]) : '' ?>"><?= icon('shield-check', 18) ?></span>
-    </a>
+    </div>
   <?php endforeach; ?>
 </div>
 

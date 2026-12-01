@@ -126,7 +126,13 @@
       var hint = $('[data-report-filters] .hint');
       if (hint) hint.hidden = true;
     };
-    periodSelect.addEventListener('change', showDates);
+    periodSelect.addEventListener('change', function () {
+      showDates();
+      // A fixed period applies at once (like the Users filter); "Custom dates" waits for the dates and Show.
+      if (periodSelect.value !== 'custom' && periodSelect.form) {
+        if (periodSelect.form.requestSubmit) periodSelect.form.requestSubmit(); else periodSelect.form.submit();
+      }
+    });
     showDates();
   }
 
@@ -356,7 +362,14 @@
       if (mode) {
         $$('[data-modal-title]', dlg).forEach(function (el) { var v = pick(el.getAttribute('data-modal-title'), mode); if (v !== null) el.textContent = v; });
         $$('[data-modal-mode-field]', dlg).forEach(function (el) { var v = pick(el.getAttribute('data-modal-mode-field'), mode); if (v !== null) el.value = v; });
+        // Parts for one mode only (e.g. the department code can only be typed when adding): hidden and switched off otherwise
+        $$('[data-modal-only]', dlg).forEach(function (el) {
+          var off = el.getAttribute('data-modal-only') !== mode;
+          el.hidden = off;
+          $$('input, select, textarea', el).forEach(function (f) { f.disabled = off; });
+        });
       }
+      $$('[aria-invalid="true"]', dlg).forEach(function (el) { el.removeAttribute('aria-invalid'); });
       Object.keys(data || {}).forEach(function (key) {
         $$('[name="' + key + '"]', dlg).forEach(function (el) {
           if (el.type === 'radio') { el.checked = String(el.value) === String(data[key]); }
@@ -393,6 +406,7 @@
         var menu = a.closest('details[data-dropdown]'); if (menu) menu.open = false;
         var data = {};
         try { data = JSON.parse(a.getAttribute('data-modal-fill') || '{}'); } catch (err) { data = {}; }
+        opener = menu ? menu.querySelector('summary') : a;   // focus goes back here when the dialog closes
         open(a.getAttribute('data-modal-mode'), data);
       });
     });
@@ -402,7 +416,12 @@
     var pressed = false;
     dlg.addEventListener('mousedown', function (ev) { pressed = ev.target === dlg; });
     dlg.addEventListener('click', function (ev) { if (ev.target === dlg && pressed) dlg.close(); });
-    dlg.addEventListener('close', cleanUrl);
+    var opener = null;
+    dlg.addEventListener('close', function () {
+      cleanUrl();
+      if (opener && document.contains(opener)) opener.focus();
+      opener = null;
+    });
     syncRole();
     if (dlg.hasAttribute('data-autoshow')) {   // shown by the page (address or after a mistake): make it a real dialog
       dlg.close();

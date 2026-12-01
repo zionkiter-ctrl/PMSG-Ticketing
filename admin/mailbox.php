@@ -37,6 +37,7 @@ require __DIR__ . '/../includes/header.php';
 <?= back_button('dashboard.php') ?>
 <div class="page-head dash-hero">
   <div class="page-head-text">
+    <p class="eyebrow">System administration</p>
     <h1>Test mailbox</h1>
     <p class="sub">Email is in test mode, so nothing is really sent. Every email the system would send
       (for example "Forgot password?" codes) appears here instead. Only admins can see this page.

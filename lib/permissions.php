@@ -86,9 +86,9 @@ const PERMISSION_MODULES = [
         'create' => ['categories.create', 'Add categories', ['employee', 'agent']],
         'edit'   => ['categories.edit', 'Change categories and switch them on or off', ['employee', 'agent']],
     ]],
-    'sla' => ['Service levels (SLA)', 'Priority matrix and the days the office is closed.', [
+    'sla' => ['Service levels (SLA)', 'The priority matrix (impact x urgency).', [
         'view' => ['sla.view', 'See the service levels', ['employee', 'agent']],
-        'edit' => ['sla.edit', 'Change the priority matrix and holidays', ['employee', 'agent']],
+        'edit' => ['sla.edit', 'Change the priority matrix', ['employee', 'agent']],
     ]],
     'reports' => ['Reports', 'How the support teams are doing. Limited to their own team (support) or department (employees).', [
         'view'   => ['reports.view', 'Open the Reports page', ['employee', 'agent']],
@@ -98,9 +98,9 @@ const PERMISSION_MODULES = [
         'view'   => ['audit.view', 'Open the Audit log', ['employee', 'agent']],
         'export' => ['audit.export', 'Download the audit log as CSV', ['employee', 'agent']],
     ]],
-    'settings' => ['Settings', 'Due-time targets, office hours, auto-close and drafts.', [
+    'settings' => ['Settings', 'Due-time targets, office hours, holidays, auto-close and drafts.', [
         'view' => ['settings.view', 'See the settings', ['employee', 'agent']],
-        'edit' => ['settings.edit', 'Change the settings', ['employee', 'agent']],
+        'edit' => ['settings.edit', 'Change the settings and holidays', ['employee', 'agent']],
     ]],
     'backups' => ['Backups', 'Daily copies of the database and files.', [
         'view'   => ['backups.view', 'See the list of backups', ['employee', 'agent']],

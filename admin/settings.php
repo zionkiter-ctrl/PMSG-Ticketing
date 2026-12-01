@@ -14,7 +14,42 @@ if (!phase4_ready() || !settings_ready()) {
 
 $errors = [];
 $values = settings_current();
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+// Holidays (office closed; due times skip them). Moved here from Service levels so they sit with the office hours
+// (UI-REVIEW B4, 2026-12-01). Their own small forms, saved straight away; changes go to the audit log.
+$hError = '';
+$hErrorFor = '';   // 'h-date' or 'h-name'
+$holidayForm = ['date' => '', 'name' => ''];
+$action = (string) ($_POST['action'] ?? '');
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($action, ['add_holiday', 'delete_holiday'], true)) {
+    csrf_check();
+    if (!$canEdit) {
+        deny_change();
+    }
+    if ($action === 'add_holiday') {
+        $holidayForm = ['date' => (string) ($_POST['date'] ?? ''), 'name' => clean_line((string) ($_POST['name'] ?? ''))];
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d', $holidayForm['date']);
+        if (!$d || $d->format('Y-m-d') !== $holidayForm['date'] || (int) $d->format('Y') < 2020 || (int) $d->format('Y') > 2100) {
+            [$hError, $hErrorFor] = ['Choose the date of the holiday.', 'h-date'];
+        } elseif (mb_strlen($holidayForm['name']) < 3 || mb_strlen($holidayForm['name']) > 100) {
+            [$hError, $hErrorFor] = ['Give the holiday a name between 3 and 100 characters, e.g. "Independence Day".', 'h-name'];
+        } else {
+            db()->prepare('INSERT INTO holidays (holiday_date, name) VALUES (?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name)')
+                ->execute([$holidayForm['date'], $holidayForm['name']]);
+            audit('settings_changed', null, "Holiday added: {$holidayForm['date']} {$holidayForm['name']}", (int) $me['id']);
+            flash_set('ok', $holidayForm['name'] . ' (' . $d->format('M j, Y') . ') added. Due times skip it from now on.');
+            redirect('admin/settings.php#holidays');
+        }
+    } else {
+        $date = (string) ($_POST['date'] ?? '');
+        $st = db()->prepare('DELETE FROM holidays WHERE holiday_date = ?');
+        $st->execute([$date]);
+        if ($st->rowCount() === 1) {
+            audit('settings_changed', null, "Holiday removed: {$date}", (int) $me['id']);
+            flash_set('ok', 'Holiday removed. Due times count it as a working day again.');
+        }
+        redirect(($_POST['more'] ?? '') === '1' ? 'admin/settings.php?more=1#more-holidays' : 'admin/settings.php#holidays');
+    }
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     if (!$canEdit) {
         deny_change();
@@ -114,8 +149,8 @@ require __DIR__ . '/../includes/header.php';
         <span class="settings-icon settings-icon-hours"><?= icon('calendar', 18) ?></span>
         <div>
           <h2 id="set-hours-h">Office hours</h2>
-          <p class="hint">Due times only run on these days and hours (Philippine time), and skip the holidays on
-            <a href="<?= e(url('admin/service_levels.php')) ?>">Service levels</a>.</p>
+          <p class="hint">Due times only run on these days and hours (Philippine time), and skip the
+            <a href="#holidays">holidays</a> below.</p>
         </div>
       </div>
       <fieldset class="settings-days"<?= isset($errors['office_days']) ? ' aria-describedby="s-days-err"' : '' ?>>
@@ -189,4 +224,65 @@ require __DIR__ . '/../includes/header.php';
   </div>
   </fieldset>
 </form>
+
+<?php
+$holidays = db()->query('SELECT holiday_date, name FROM holidays WHERE holiday_date >= CURDATE() - INTERVAL 30 DAY
+                         ORDER BY holiday_date')->fetchAll();
+$hFieldError = static fn(string $k): string => $hError !== '' && $hErrorFor === $k
+    ? '<p class="field-error" id="' . e($k) . '-err" role="alert">' . icon('alert-circle', 14) . ' ' . e($hError) . '</p>' : '';
+$hInvalid = static fn(string $k): string => $hError !== '' && $hErrorFor === $k ? ' aria-invalid="true" aria-describedby="' . e($k) . '-err"' : '';
+?>
+<section class="panel settings-section" id="holidays" aria-labelledby="set-hol-h">
+  <div class="settings-head">
+    <span class="settings-icon settings-icon-hours"><?= icon('calendar', 18) ?></span>
+    <div>
+      <h2 id="set-hol-h">Holidays (office closed)</h2>
+      <p class="hint">Due times skip these days. Added and removed straight away, separately from Save settings.</p>
+    </div>
+  </div>
+  <?php if ($canEdit): ?>
+  <form method="post" action="<?= e(url('admin/settings.php')) ?>#holidays" class="holiday-add" data-busy-form>
+    <?= csrf_field() ?>
+    <input type="hidden" name="action" value="add_holiday">
+    <div>
+      <label for="h-date">Date</label>
+      <input id="h-date" name="date" type="date" required value="<?= e($holidayForm['date']) ?>"<?= $hInvalid('h-date') ?>>
+    </div>
+    <div>
+      <label for="h-name">Name</label>
+      <input id="h-name" name="name" type="text" maxlength="100" required value="<?= e($holidayForm['name']) ?>" placeholder="e.g. Independence Day"<?= $hInvalid('h-name') ?>>
+    </div>
+    <button type="submit" class="btn btn-quiet" data-busy-label="Adding…"><?= icon('file-plus', 15) ?> Add holiday</button>
+    <?= $hFieldError('h-date') . $hFieldError('h-name') ?>
+  </form>
+  <?php endif; ?>
+  <?php if (!$holidays): ?>
+    <p class="muted">No upcoming holidays.<?= $canEdit ? ' Add the days the office is closed.' : '' ?></p>
+  <?php else: ?>
+    <?php $hShown = array_slice($holidays, 0, 8); $hMore = array_slice($holidays, 8);
+          foreach ([[$hShown, false], [$hMore, true]] as [$hList, $folded]): if (!$hList) continue; ?>
+      <?php if ($folded): ?><details class="holiday-more" id="more-holidays"<?= ($_GET['more'] ?? '') === '1' ? ' open' : '' ?>><summary>Show <?= count($hMore) ?> more</summary><?php endif; ?>
+    <ul class="holiday-list">
+      <?php foreach ($hList as $h): $past = $h['holiday_date'] < date('Y-m-d'); ?>
+        <li<?= $past ? ' class="muted"' : '' ?>>
+          <span class="holiday-date"><?= e(date('D, M j, Y', (int) strtotime((string) $h['holiday_date']))) ?></span>
+          <span class="holiday-name"><?= e($h['name']) ?></span>
+          <?php if ($canEdit): ?>
+          <form method="post" action="<?= e(url('admin/settings.php')) ?>"
+                data-confirm="Remove <?= e($h['name']) ?> (<?= e(date('M j, Y', (int) strtotime((string) $h['holiday_date']))) ?>)? Due times will count it as a working day.">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="delete_holiday">
+            <?php if ($folded): ?><input type="hidden" name="more" value="1"><?php endif; ?>
+            <input type="hidden" name="date" value="<?= e((string) $h['holiday_date']) ?>">
+            <button type="submit" class="btn btn-quiet btn-sm"><?= icon('trash', 14) ?> Remove<span class="visually-hidden"> <?= e($h['name']) ?></span></button>
+          </form>
+          <?php endif; ?>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+      <?php if ($folded): ?></details><?php endif; ?>
+    <?php endforeach; ?>
+    <p class="hint">Check the list each year against the official proclamation (movable holidays change).</p>
+  <?php endif; ?>
+</section>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

@@ -1428,7 +1428,6 @@ body.auth .login-submit { height: 54px; padding: 0 20px; border-radius: 10px; ma
 .matrix-table { width: 100%; border-collapse: collapse; }
 .matrix-table th, .matrix-table td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
 .matrix-table select { min-width: 120px; }
-.sl-grid { gap: 0 20px; align-items: start; }
 .holiday-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 14px; }
 .holiday-add > div { flex: 1 1 160px; }
 .holiday-add label { margin-top: 0; }
@@ -2891,23 +2890,15 @@ details[open] > summary ~ * { animation: pmsg-fade .2s ease both; }
   .cat-children { margin-left: 4px; padding-left: 10px; }
 }
 
-.dept-add { padding: 16px 20px; margin-bottom: 16px; }
-.dept-add > summary { cursor: pointer; }
-.dept-add[open] > summary { margin-bottom: 12px; }
-.dept-form { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; gap: 8px 12px; align-items: end; }
-.dept-form label { margin-top: 0; }
-.dept-err, .dept-hint { grid-column: 1 / -1; margin: 0; }
 .dept-table td { vertical-align: middle; }
 .dept-table tr.is-off td { color: var(--muted); }
 .dept-name { display: flex; align-items: center; gap: 10px; }
-.dept-rename { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; margin: 0; }
-.dept-rename input { flex: 1; min-width: 0; max-width: 340px; min-height: 36px; padding: 6px 10px; }
-.dept-actions { text-align: right; }
+.dept-action-row { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
 .dept-actions form { margin: 0; }
+.dept-dialog-code { margin: 4px 0 0; }
 @media (max-width: 640px) {
-  .dept-form { grid-template-columns: 1fr; }
   .dept-name { flex-wrap: wrap; }
-  .dept-actions { text-align: left; }
+  .dept-action-row { justify-content: flex-start; }
 }
 @media (max-width: 820px) {
   .dept-table td[data-label="People"]::before, .dept-table td[data-label="Tickets"]::before { display: inline; content: attr(data-label) " "; color: var(--muted); font-weight: 500; }
@@ -3200,6 +3191,7 @@ details[open] > summary ~ * { animation: pmsg-fade .2s ease both; }
 .perm-stats .stat { justify-content: space-between; }
 .perm-stats .stat-text { gap: 2px; }
 .perm-stats .stat-label { font-weight: 600; color: var(--text); }
+.perm-stats .stat-on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }   /* the group being edited */
 .perm-panel { padding: 0; overflow: clip; }   /* clip, not hidden: the save bar below must stay sticky */
 .perm-tabs { margin: 0; padding: 6px 16px 0; border-bottom: 1px solid var(--border); }
 .perm-note { display: flex; align-items: flex-start; gap: 8px; margin: 14px 20px; color: var(--muted); font-size: 13.5px; }

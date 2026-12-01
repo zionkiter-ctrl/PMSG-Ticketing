@@ -111,7 +111,8 @@ $card = static function (string $value, string $label, string $ico, string $tone
     <label for="r-to">To</label>
     <input id="r-to" name="to" type="date" value="<?= e($to) ?>" max="<?= e(date('Y-m-d')) ?>">
   </div>
-  <button type="submit" class="btn btn-quiet">Show</button>
+  <?php /* With JavaScript a fixed period applies as soon as it is chosen, so Show is only needed for custom dates. */ ?>
+  <button type="submit" class="btn btn-quiet" data-custom-dates>Show</button>
   <p class="hint">From and To are used with "Custom dates".</p>
 </form>
 

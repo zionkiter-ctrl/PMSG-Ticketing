@@ -87,7 +87,7 @@ return [
     'office_days'           => [1, 2, 3, 4, 5],   // 1 = Monday ... 7 = Sunday
     'office_start'          => '08:00',
     'office_end'            => '17:00',
-    // Holidays are kept in the database (IT Manager/Admin: Service Levels). Due times count office hours only
+    // Holidays are kept in the database (IT Manager/Admin: Settings > Holidays). Due times count office hours only
     // and stop while a ticket waits on the requester (after migration 009).
 
     // ---- Phase 4 ----
