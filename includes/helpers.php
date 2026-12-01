@@ -18,6 +18,14 @@ function url(string $path): string
     return base() . '/' . ltrim($path, '/');
 }
 
+// A CSS / JS file with its last-changed time added (?v=...), so browsers load the new version after an update
+// instead of a cached old one (no more Ctrl+F5).
+function asset_url(string $path): string
+{
+    $mtime = @filemtime(__DIR__ . '/../' . ltrim($path, '/'));
+    return url($path) . ($mtime ? '?v=' . $mtime : '');
+}
+
 // Only ever redirects inside the app: $path is always an app-relative path we chose.
 // If this request queued email (ticket notifications), the queue is sent after the browser has gone,
 // so the person never waits for the mail server (lib/mailer.php).

@@ -146,8 +146,8 @@ if ($shell) {
 <meta name="color-scheme" content="<?= $navThemeChoice === 'system' ? 'light dark' : e($navThemeChoice) ?>">
 <title><?= e($page_title) ?> · <?= e(cfg('app_name')) ?></title>
 <link rel="icon" href="<?= e(url('assets/img/favicon.svg')) ?>" type="image/svg+xml">
-<link rel="stylesheet" href="<?= e(url('assets/style.css')) ?>">
-<script src="<?= e(url('assets/app.js')) ?>" defer></script>
+<link rel="stylesheet" href="<?= e(asset_url('assets/style.css')) ?>">
+<script src="<?= e(asset_url('assets/app.js')) ?>" defer></script>
 </head>
 <body class="<?= e($body_class) ?>"<?php if ($viewer): ?>
       data-idle-minutes="<?= (int) cfg('session_idle_minutes') ?>" data-keepalive="<?= e(url('keepalive.php')) ?>"

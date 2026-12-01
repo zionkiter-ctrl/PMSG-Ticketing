@@ -138,7 +138,7 @@ Running it
 - [ ] Task Scheduler runs `cron\run.php` every 5 minutes, also when nobody is signed in to Windows
       ("Run whether user is logged on or not")
 - [ ] `mail` → `transport` set to `smtp` and a test "Forgot password?" email received
-- [ ] Settings page: real due-time targets, office days and hours; Service levels: this year's holidays
+- [ ] Settings page: real due-time targets, office days and hours, and this year's holidays
 - [ ] `locations` replaced with the real offices and sites; Help & Support contact card filled in
 - [ ] Categories, departments and saved replies checked by each team lead
 
