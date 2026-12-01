@@ -56,13 +56,13 @@ pages were then checked in the browser at 1440 px and 390 px). Audit log and Bac
 | A5 | Users | No pages (RULES 5.3: lists over 25 rows). | 25 per page; actions return to the same page. | S | Done (`f605e43`) |
 | A6 | Service levels | Holiday and matrix mistakes only showed at the top. | Message under the field, field marked. | S | Done (`f605e43`, `b9eb579`) |
 | A7 | Service levels, Reports, Audit log, ticket escalation | Date fields had no field style (small, unlike the other fields). Found while testing A6. | Date, time and number fields use the shared field style. | S | Done (`b9eb579`) |
-| B1 | Users, Roles | The number cards and the tabs below them do the same thing. | Cards as numbers only, or drop the repeated tabs. | S | Open |
+| B1 | Users, Roles | The number cards and the tabs below them do the same thing. | Cards as numbers only, or drop the repeated tabs. | S | Done: cards are summaries; on Roles the group being edited is outlined |
 | B2 | Everywhere | One role, three names ("IT Manager/Admin", "IT Group Manager", "Admin"); menu "User Management" vs heading "Users"; "IMG Support" vs "IMS". | One name each, everywhere. User chose **IT Manager/Admin** and **IMS**; the Users page is now headed **User Management** like the menu. | S | Done |
-| B3 | Departments | Every name is an always-open text box with its own Rename button. | An Edit dialog like Users and Categories. | M | Open |
-| B4 | Settings / Service levels | Office hours are edited on Settings but repeated on Service levels; holidays sit on Service levels. | Holidays next to Office hours on Settings; Service levels keeps the priority matrix. | M | Open |
-| B5 | Users | The team / department filter shows codes only. | "ITG – IT Group" etc. | S | Open |
-| B6 | Test mailbox | The only admin page without the small section label above the title. | Add it. | S | Open |
-| B7 | Reports | The period needs a click on Show; the Users filter applies at once. | Apply on change (Show kept without JavaScript). | S | Open |
+| B3 | Departments | Every name is an always-open text box with its own Rename button. | An Edit dialog like Users and Categories. | M | Done: Add / Edit dialog (code fixed after adding); phone cards tidied |
+| B4 | Settings / Service levels | Office hours are edited on Settings but repeated on Service levels; holidays sit on Service levels. | Holidays next to Office hours on Settings; Service levels keeps the priority matrix. | M | Done: holidays on Settings (Settings permission; nobody but IT Manager/Admins had either); Service levels shows the matrix and a read-only "What each priority gets" |
+| B5 | Users | The team / department filter shows codes only. | "ITG – IT Group" etc. | S | Done |
+| B6 | Test mailbox | The only admin page without the small section label above the title. | Add it. | S | Done |
+| B7 | Reports | The period needs a click on Show; the Users filter applies at once. | Apply on change (Show kept without JavaScript). | S | Done (also the Audit log period); Show appears only for custom dates |
 
 ---
 

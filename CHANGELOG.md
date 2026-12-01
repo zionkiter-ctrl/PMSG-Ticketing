@@ -1,5 +1,24 @@
 # Changelog
 
+## Admin pages polish (2026-12-01, night)
+
+UI-REVIEW.md "Admin pages" B1–B7, all done. No database change.
+
+- **One name each:** IT Manager/Admin everywhere (was also "IT Group Manager"), **IMS Support** (was "IMG Support"),
+  the Users page is headed **User Management** like the menu.
+- **Departments:** Add and Edit in a dialog like Users and Categories (the code can only be typed when adding);
+  no more always-open name boxes. Phones: name on top, People / Tickets / status in one line, buttons below.
+- **Holidays moved to Settings**, next to Office hours (Settings permission). Service levels now has the priority
+  matrix and a read-only "What each priority gets" linking to Settings.
+- **Users:** the team / department filter shows full names. The number cards on Users and Roles are summaries now
+  (the tabs below do the filtering); on Roles the group being edited is outlined.
+- **Reports and Audit log:** a period applies as soon as it is chosen; Reports shows Show only for custom dates.
+- **Test mailbox:** "System administration" label above the title like the other admin pages.
+- **Dialogs** give focus back to the button that opened them when they close (keyboard and screen-reader users).
+
+Tested in the browser at 1440 and 390 px (dialog open/close/focus, duplicate code error, holiday add/error/remove,
+filters): no console errors, no sideways scroll.
+
 ## Admin pages review (2026-12-01, evening)
 
 Review of all 10 admin pages (UI-REVIEW.md "Admin pages", A1–A7 done, B1–B7 open). No database change.

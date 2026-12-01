@@ -150,7 +150,7 @@ require __DIR__ . '/../includes/header.php';
              placeholder="e.g. HR" value="<?= e($dEdit ? '' : ($old['code'] ?? '')) ?>" aria-describedby="d-code-hint"<?= $dEdit ? ' disabled' : '' ?>>
       <p class="hint" id="d-code-hint">The short label on badges, 2 to 10 letters or digits. It cannot be changed later.</p>
     </div>
-    <p class="dept-dialog-code" data-modal-only="edit"<?= $dEdit ? '' : ' hidden' ?>>Code <strong data-modal-text="code_text"><?= e((string) ($dEdit['code'] ?? '')) ?></strong>
+    <p class="dept-dialog-code" data-modal-only="edit"<?= $dEdit ? '' : ' hidden' ?>>Code <strong data-modal-text="code_text"><?= e((string) ($dEdit ? ($dEdit['code'] ?? '—') : '')) ?></strong>
       <span class="muted">(cannot be changed)</span></p>
     <label for="d-name">Name</label>
     <input id="d-name" name="name" type="text" maxlength="80" required placeholder="e.g. Human Resources"
