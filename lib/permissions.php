@@ -64,8 +64,14 @@ const PERMISSION_MODULES = [
     'escalate' => ['Escalations', 'Hand a ticket on to a specialist, the IT Manager/Admin or a vendor.', [
         'create' => ['escalate.create', 'Escalate tickets', ['agent']],
     ]],
-    'faq' => ['Knowledge base (FAQs)', 'Answers to common questions.', [
-        'view' => ['faq.view', 'Read the FAQs', ['employee', 'agent']],
+    'faq' => ['Knowledge base (FAQs)', 'Answers to common questions, also suggested while a ticket is written.', [
+        'view'   => ['faq.view', 'Read the knowledge base (Help page)', ['employee', 'agent']],
+        'manage' => ['faq.manage', 'Write, change, publish and hide knowledge base articles', ['agent']],
+    ]],
+    'assets' => ['Assets', 'Laptops, printers and other equipment, and who has them (migration 014).', [
+        'view'   => ['assets.view', 'See the asset list and link assets to tickets', ['employee', 'agent']],
+        'create' => ['assets.create', 'Add assets', ['employee', 'agent']],
+        'edit'   => ['assets.edit', 'Change assets: who has them, state, location, warranty', ['employee', 'agent']],
     ]],
     'canned' => ['Saved replies', 'Ready-made answers for the reply box.', [
         'view'   => ['canned.view', 'Use saved replies and open the Saved Replies page', ['agent']],
@@ -123,7 +129,8 @@ const PERMISSION_NEEDS = [
 const PERMISSION_DEFAULTS = [
     'employee' => ['tickets.view', 'tickets.create', 'tickets.edit', 'faq.view'],
     'agent'    => ['tickets.view', 'tickets.create', 'tickets.edit', 'tickets.resolve', 'assign.assign', 'transfer.edit',
-                   'merge.manage', 'escalate.create', 'faq.view', 'canned.view', 'canned.manage'],
+                   'merge.manage', 'escalate.create', 'faq.view', 'canned.view', 'canned.manage',
+                   'faq.manage', 'assets.view'],   // knowledge base and assets: migration 014
     // Old 'it_manager' accounts (merged into admin by migration 007): their own requests and approvals, as before.
     'it_manager' => ['tickets.view', 'tickets.create', 'tickets.edit', 'faq.view', 'approvals.view', 'approvals.approve'],
 ];
@@ -233,7 +240,9 @@ function role_permission_map(bool $reload = false): array
             // version of migration 012 stored, until the current 012 has copied it to each team.
             $set = $stored[$role] ?? ($role !== 'employee' ? ($stored['agent'] ?? null) : null);
             if ($set !== null) {
-                $map[$role] = $set;
+                // Boxes saved before keep their value; a box added later (e.g. Assets, migration 014) that this
+                // group has never saved starts with its default.
+                $map[$role] = $set + $map[$role];
             }
         }
     }

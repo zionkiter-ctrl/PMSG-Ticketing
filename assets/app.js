@@ -523,6 +523,40 @@
     });
   });
 
+  // ---- Knowledge base suggestions while the subject is typed (Create New Ticket, migration 014) ----
+  var kbBox = $('[data-kb-suggest]');
+  var kbSubject = $('#subject');
+  if (kbBox && kbSubject && window.fetch) {
+    var kbList = $('[data-kb-suggest-list]', kbBox), kbTimer = null, kbLast = '';
+    var kbAsk = function () {
+      var q = kbSubject.value.trim();
+      if (q.length < 4) { kbBox.hidden = true; kbLast = ''; return; }
+      if (q === kbLast) return;
+      kbLast = q;
+      fetch(kbBox.getAttribute('data-kb-suggest') + '?q=' + encodeURIComponent(q), { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : { articles: [] }; })
+        .then(function (data) {
+          if (q !== kbLast) return;   // a newer question is on its way
+          kbList.textContent = '';
+          (data.articles || []).forEach(function (a) {
+            var li = document.createElement('li');
+            var link = document.createElement('a');
+            link.href = a.url; link.target = '_blank'; link.rel = 'noopener';
+            link.textContent = a.title;
+            var snip = document.createElement('span');
+            snip.className = 'muted small';
+            snip.textContent = a.snippet;
+            li.appendChild(link); li.appendChild(snip);
+            kbList.appendChild(li);
+          });
+          kbBox.hidden = !kbList.children.length;
+        })
+        .catch(function () { kbBox.hidden = true; });
+    };
+    kbSubject.addEventListener('input', function () { clearTimeout(kbTimer); kbTimer = setTimeout(kbAsk, 400); });
+    kbAsk();
+  }
+
   // ---- Live word count, e.g. the solution note needs 50 words (Process Map) ----
   $$('[data-word-count]').forEach(function (out) {
     var field = document.getElementById(out.getAttribute('data-word-count'));

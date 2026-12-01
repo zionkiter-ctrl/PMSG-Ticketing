@@ -242,6 +242,7 @@ function event_text(array $ev, bool $forRequester): string
                               : $who . ' merged <strong>' . e($new) . '</strong> into this ticket (the same problem)',
         'transferred'      => $who . ' moved the ticket from ' . e(support_group_label($old, true)) . ' support to <strong>'
                               . e(support_group_label($new, true)) . ' support</strong>',
+        'asset_linked'     => $new !== '' ? $who . ' linked the asset <strong>' . e($new) . '</strong>' : $who . ' removed the linked asset',
         default            => $who . ' updated the ticket',
     };
 }

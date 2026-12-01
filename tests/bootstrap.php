@@ -58,6 +58,21 @@ foreach ($tables as $t) {
 }
 // Which migrations have run decides which features are on (phase4_ready(), settings_ready(), ...).
 $server->exec("INSERT INTO `{$testDb}`.`schema_migrations` SELECT * FROM `{$realDb}`.`schema_migrations`");
+// Migrations written but not yet run on the real database are applied to the test copy, so the tests always
+// check the newest code (e.g. 013 and 014 before the user has imported them).
+$done = $server->query("SELECT version FROM `{$testDb}`.`schema_migrations`")->fetchAll(PDO::FETCH_COLUMN);
+foreach (glob(__DIR__ . '/../database/migrations/[0-9][0-9][0-9]_*.sql') ?: [] as $file) {
+    $version = basename($file, '.sql');
+    if ((int) substr($version, 0, 3) >= 13 && !in_array($version, $done, true)) {
+        $sql = preg_replace('/^USE\s+\w+\s*;/mi', "USE `{$testDb}`;", (string) file_get_contents($file));
+        $res = $server->query($sql);   // several statements: step through every result so all of them run
+        do {
+            $res->fetchAll();
+        } while ($res->nextRowset());
+        $res->closeCursor();
+    }
+}
+$server->exec("USE `{$testDb}`");
 
 // ---- Fixed settings for every test ----
 // Office: Monday-Friday 08:00-17:00 (540 minutes a day); Monday 14 June 2027 is a holiday.

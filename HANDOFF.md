@@ -97,7 +97,9 @@ The user said: **add features now, polish the UI later** from UI-REVIEW.md. Cand
 
 ## 2b. Waiting on the user (to-do list given 2026-11-30)
 
-0. **Run migration 013** (`database/migrations/013_process_map.sql`, IT Ticketing Process Map) in phpMyAdmin after
+0. **Run migrations 013 then 014** (`014_knowledge_assets.sql`: knowledge base and assets). Then add the real assets
+   (Assets page) and review the twelve starting articles (Knowledge Base page).
+   Earlier: **Run migration 013** (`database/migrations/013_process_map.sql`, IT Ticketing Process Map) in phpMyAdmin after
    a backup; then fill in Settings > Top Management. Open questions from the workbook review (2026-12-01): People
    Manager approval, approval for incidents, Change Request steps/categories, Oscar link, RACI for service / access,
    expert levels L1–L5, and the workbook's own mistakes ("hh" status = Pending vendor, ">15 mins" means "within",

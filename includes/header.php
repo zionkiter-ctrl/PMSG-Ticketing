@@ -57,6 +57,8 @@ if ($shell) {
         'service'     => phase4_ready() && $navCan('sla.view') ? ['Service Levels', 'admin/service_levels.php', 'clock', 0] : null,
         'settings'    => phase4_ready() && settings_ready() && $navCan('settings.view') ? ['Settings', 'admin/settings.php', 'sliders', 0] : null,
         'backups'     => $navCan('backups.view') ? ['Backups', 'admin/backups.php', 'database', 0] : null,
+        'assets'      => kb_ready() && $navCan('assets.view') ? ['Assets', 'admin/assets.php', 'monitor', 0] : null,
+        'knowledge'   => kb_ready() && $navCan('faq.manage') ? ['Knowledge Base', 'admin/knowledge.php', 'book-open', 0] : null,
     ]);
     $navMenu = match ($navRole) {
         'admin' => [
@@ -71,8 +73,10 @@ if ($shell) {
             'Users & Organization' => ['users'       => ['User Management', 'admin/users.php', 'users', 0]]
                 + (permissions_ready() ? ['roles' => ['Roles & Permissions', 'admin/roles.php', 'key', 0]] : [])
                 + ['departments' => ['Departments', 'admin/departments.php', 'building', 0]],
-            'System Administration' => ['categories' => ['Categories', 'admin/categories.php', 'list-tree', 0],
-                                        'audit'      => ['Audit Log', 'admin/audit.php', 'shield-check', 0]]
+            'System Administration' => ['categories' => ['Categories', 'admin/categories.php', 'list-tree', 0]]
+                + (kb_ready() ? ['knowledge' => ['Knowledge Base', 'admin/knowledge.php', 'book-open', 0],
+                                 'assets'    => ['Assets', 'admin/assets.php', 'monitor', 0]] : [])
+                + ['audit' => ['Audit Log', 'admin/audit.php', 'shield-check', 0]]
                 + (phase4_ready() ? ['service' => ['Service Levels', 'admin/service_levels.php', 'clock', 0]] : [])
                 + (phase4_ready() && settings_ready() ? ['settings' => ['Settings', 'admin/settings.php', 'sliders', 0]] : [])
                 + ['backups' => ['Backups', 'admin/backups.php', 'database', 0]]

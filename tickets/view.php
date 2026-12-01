@@ -118,6 +118,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 break;
 
+            case 'asset':   // link the ticket to an asset by its tag (migration 014)
+                $error = (string) link_ticket_asset($me, $ticket, (string) ($_POST['asset_tag'] ?? ''));
+                $done = trim((string) ($_POST['asset_tag'] ?? '')) === '' ? 'The asset was unlinked.' : 'Asset linked.';
+                break;
+
             case 'priority':
                 $p = (string) ($_POST['priority'] ?? '');
                 $error = (string) change_priority($me, $ticket, $p);
@@ -494,7 +499,14 @@ $teamShort = support_group_label($ticket['support_group'], true);
           <div><dt>Urgency</dt><dd><?= e(URGENCY_CHOICES[$ticket['urgency']][0] ?? level_label($ticket['urgency'])) ?></dd></div>
         <?php endif; ?>
         <?php if (!empty($ticket['location'])): ?><div><dt>Location</dt><dd><?= e($ticket['location']) ?></dd></div><?php endif; ?>
-        <?php foreach (PROCESS_FIELDS as $pk => [$pLabel]): if (empty($ticket[$pk])) continue; ?>
+        <?php $linkedAsset = assets_ready() && !empty($ticket['asset_id']) ? asset_find((int) $ticket['asset_id']) : null;
+              if ($linkedAsset): ?>
+          <div><dt>Asset</dt><dd><?= !$forRequester && user_can($me, 'assets.view')
+              ? '<a href="' . e(url_with('admin/assets.php', ['view' => (int) $linkedAsset['id']])) . '">' . e(asset_label($linkedAsset)) . '</a>'
+                . ' <span class="side-sub">' . (int) $linkedAsset['ticket_count'] . ' ticket' . ((int) $linkedAsset['ticket_count'] === 1 ? '' : 's') . ' in all</span>'
+              : e(asset_label($linkedAsset)) ?></dd></div>
+        <?php endif; ?>
+        <?php foreach (PROCESS_FIELDS as $pk => [$pLabel]): if (empty($ticket[$pk]) || ($pk === 'affected_asset' && $linkedAsset)) continue; ?>
           <div><dt><?= e($pLabel) ?></dt><dd><?= $pk === 'contact_number'
               ? '<a href="tel:' . e(preg_replace('/[^0-9+]/', '', (string) $ticket[$pk])) . '">' . e($ticket[$pk]) . '</a>' : e($ticket[$pk]) ?></dd></div>
         <?php endforeach; ?>
@@ -638,6 +650,21 @@ $teamShort = support_group_label($ticket['support_group'], true);
             <button type="submit" class="btn btn-quiet">Save</button>
           </div>
         </form>
+
+        <?php if (assets_ready() && user_can($me, 'assets.view')): /* asset inventory (migration 014) */ ?>
+        <form method="post" action="<?= e(url($self)) ?>">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="asset">
+          <label for="asset_tag">Asset <span class="muted">(tag on the sticker)</span></label>
+          <div class="row-form">
+            <input id="asset_tag" name="asset_tag" type="text" maxlength="40" list="asset-tags" autocomplete="off"
+                   value="<?= e(!empty($linkedAsset) ? $linkedAsset['asset_tag'] : '') ?>" placeholder="e.g. DCI-LAP-0457">
+            <button type="submit" class="btn btn-quiet">Save</button>
+          </div>
+          <datalist id="asset-tags"><?php foreach (asset_tag_list() as $tagV => $tagL): ?><option value="<?= e($tagV) ?>"><?= e($tagL) ?></option><?php endforeach; ?></datalist>
+          <p class="hint">Leave empty and save to unlink.</p>
+        </form>
+        <?php endif; ?>
 
         <?php if (in_array($ticket['status'], TRANSFER_STATUSES, true) && user_can($me, 'transfer.edit')):
               $transferOptions = '';

@@ -15,7 +15,7 @@ $catalog = request_catalog();
 $form = ['support_group' => '', 'request_type' => '', 'category' => 0, 'subcategory' => 0,
          'subject' => '', 'department_id' => 0, 'priority' => 'medium', 'description' => '',
          'impact' => '', 'urgency' => '', 'location' => '', 'justification' => '',
-         'contact_number' => '', 'affected_user' => '', 'affected_asset' => '', 'device_name' => ''];
+         'contact_number' => '', 'affected_user' => '', 'affected_asset' => '', 'device_name' => '', 'asset_id' => 0];
 $error = '';
 $errorField = '';   // which field the error belongs to (UI-REVIEW E5): the message is shown under it
 $draftsOn = drafts_available();
@@ -28,6 +28,9 @@ if ($myDept > 0 && !department_is_active($myDept)) {
 $p4 = phase4_ready();
 // Process Map (migration 013): contact number, affected user, affected asset and device name, all optional.
 $pm = process_ready();
+// Asset inventory (migration 014): the person's own devices, to say which one the ticket is about.
+$myAssets = assets_ready() ? assets_of_user((int) $me['id']) : [];
+$myAssetIds = array_map('intval', array_column($myAssets, 'id'));
 
 // The Phase 4 answers from $in, cleaned. The priority follows from Impact x Urgency (priority_matrix).
 function read_phase4_fields(array $in): array
@@ -129,6 +132,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($pm) {
             [$processValues, $processErrors] = read_process_fields($_POST);
             $form = $processValues + $form;
+        }
+        $form['asset_id'] = in_array((int) ($_POST['asset_id'] ?? 0), $myAssetIds, true) ? (int) $_POST['asset_id'] : 0;
+        if ($pm && $form['asset_id'] > 0 && $form['affected_asset'] === '') {   // the chosen device names the asset
+            foreach ($myAssets as $ma) {
+                if ((int) $ma['id'] === $form['asset_id']) {
+                    $form['affected_asset'] = asset_label($ma);
+                }
+            }
         }
         $refreshOnly = (string) ($_POST['step'] ?? '') === 'refresh';
         if ($refreshOnly && !in_array($form['priority'], TICKET_PRIORITIES, true)) {
@@ -360,6 +371,13 @@ require __DIR__ . '/../includes/header.php';
            value="<?= e($form['subject']) ?>" placeholder="e.g. Printer on 2nd floor is jammed"<?= $invalid('subject', 'subject-hint') ?>>
     <?= $fieldErr('subject') ?>
     <p class="hint" id="subject-hint">One line that sums up the problem or request.</p>
+    <?php if (kb_ready()): /* app.js fills this with knowledge base articles that match the subject (kb_suggest.php) */ ?>
+      <div class="kb-suggest" data-kb-suggest="<?= e(url('kb_suggest.php')) ?>" aria-live="polite" hidden>
+        <p class="kb-suggest-title"><?= icon('book-open', 15) ?> Maybe this already answers it:</p>
+        <ul class="kb-suggest-list" data-kb-suggest-list></ul>
+        <p class="hint no-margin">Opens in a new tab, so your ticket stays here.</p>
+      </div>
+    <?php endif; ?>
 
     <?php if ($myDept === 0): /* accounts without a department (some staff) may still choose one */ ?>
     <label for="department_id">Your department <span class="muted">(optional)</span></label>
@@ -381,6 +399,17 @@ require __DIR__ . '/../includes/header.php';
         <datalist id="location-list"><?php foreach ($locations as $loc): ?><option value="<?= e($loc) ?>"><?php endforeach; ?></datalist>
       <?php endif; ?>
       <p class="hint" id="location-hint">Where the problem is, so the team knows where to go.</p>
+
+      <?php if ($myAssets): /* asset inventory: one of the person's own devices */ ?>
+        <label for="asset_id">Which of your devices is it about? <span class="muted">(optional)</span></label>
+        <select id="asset_id" name="asset_id" aria-describedby="asset_id-hint">
+          <option value="0">None, or a device that is not mine</option>
+          <?php foreach ($myAssets as $ma): ?>
+            <option value="<?= (int) $ma['id'] ?>"<?= (int) $form['asset_id'] === (int) $ma['id'] ? ' selected' : '' ?>><?= e(asset_label($ma)) ?> (<?= e(ASSET_TYPES[$ma['asset_type']] ?? '') ?>)</option>
+          <?php endforeach; ?>
+        </select>
+        <p class="hint" id="asset_id-hint">The devices registered to you. The team then sees the device and its earlier tickets.</p>
+      <?php endif; ?>
 
       <?php if ($pm): /* Process Map "Create ticket" fields, all optional */ ?>
       <div class="grid-2 process-fields">

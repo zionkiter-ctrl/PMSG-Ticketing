@@ -84,6 +84,20 @@ if (process_ready()) {   // the Process Map's Status Matrix (migration 013)
            'on_hold'        => 'Paused for a good reason, e.g. a planned maintenance window.']
         + array_slice($statuses, $at, null, true);
 }
+// Knowledge base (migration 014): the published articles replace the built-in answers above. Each answer becomes
+// [article id or null, question, answer] so an article can be linked directly (help.php#kb-12).
+if (kb_ready()) {
+    $topics = [];
+    foreach (kb_articles() as $a) {
+        $topics[$a['topic']] ??= [KB_TOPICS[$a['topic']][0] ?? $a['topic'], KB_TOPICS[$a['topic']][1] ?? 'book-open', []];
+        $topics[$a['topic']][2][] = [(int) $a['id'], (string) $a['title'], (string) $a['body']];
+    }
+} else {
+    foreach ($topics as $tKey => $t) {
+        $topics[$tKey][2] = array_map(fn($q, $a) => [null, $q, $a], array_keys($t[2]), $t[2]);
+    }
+}
+$canManageKb = kb_ready() && user_can($me, 'faq.manage');
 // Priorities with their due times (Settings) and the escalation tiers: the Process Map's matrices, in plain words.
 $hours = office_hours();
 $dayMin = $hours ? $hours[2] - $hours[1] : 1440;
@@ -106,7 +120,10 @@ require __DIR__ . '/includes/header.php';
     <h1>FAQs</h1>
     <p class="sub">Answers to common questions about raising and following tickets. Search, or browse by topic.</p>
   </div>
-  <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a>
+  <div class="hero-actions">
+    <?php if ($canManageKb): ?><a class="btn btn-quiet" href="<?= e(url('admin/knowledge.php')) ?>"><?= icon('file-pen', 16) ?> Manage articles</a><?php endif; ?>
+    <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a>
+  </div>
 </div>
 
 <?php /* Search box: app.js filters the answers as you type (without JavaScript every answer is simply listed). */ ?>
@@ -128,10 +145,10 @@ require __DIR__ . '/includes/header.php';
       <section class="panel help-topic" id="topic-<?= e($tKey) ?>" aria-labelledby="t-<?= e($tKey) ?>" data-help-topic>
         <h2 id="t-<?= e($tKey) ?>" class="help-h2"><span class="help-topic-icon"><?= icon($tIcon, 18) ?></span><?= e($tTitle) ?></h2>
         <div class="faq-list">
-          <?php foreach ($faqs as $q => $a): ?>
-            <details class="faq" data-faq>
+          <?php foreach ($faqs as [$kbId, $q, $a]): ?>
+            <details class="faq" data-faq<?= $kbId ? ' id="kb-' . (int) $kbId . '"' : '' ?>>
               <summary><?= e($q) ?><?= icon('chevron-down', 16) ?></summary>
-              <p><?= e($a) ?></p>
+              <p><?= nl2br(e($a), false) ?></p>
             </details>
           <?php endforeach; ?>
         </div>

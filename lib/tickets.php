@@ -10,6 +10,7 @@ require_once __DIR__ . '/notifications.php';
 require_once __DIR__ . '/sla.php';
 require_once __DIR__ . '/settings.php';
 require_once __DIR__ . '/merge.php';   // module 10
+require_once __DIR__ . '/assets.php';  // asset inventory + knowledge base (migration 014)
 
 // The IT Ticketing Process Map's Status Matrix (migration 013) adds Assigned, Investigation, Pending other team,
 // Pending vendor and On hold. Until 013 has run nobody can choose them (status_usable()); lists that only read
@@ -803,6 +804,11 @@ function create_ticket(array $user, array $form, array $leaf, array $files): str
                 $extraMarks .= ', ?';
                 $extra[] = ($form[$k] ?? '') !== '' ? $form[$k] : null;
             }
+        }
+        if (assets_ready() && (int) ($form['asset_id'] ?? 0) > 0) {   // one of the requester's own assets (migration 014)
+            $extraCols .= ', asset_id';
+            $extraMarks .= ', ?';
+            $extra[] = (int) $form['asset_id'];
         }
         db()->prepare(
             "INSERT INTO tickets (requester_id, category_id, request_type, support_group, requires_approval, approval_status,

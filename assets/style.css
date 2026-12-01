@@ -3258,3 +3258,24 @@ details[open] > summary ~ * { animation: pmsg-fade .2s ease both; }
 }
 .perm-na input { opacity: .4; }
 .perm-na .perm-box { cursor: not-allowed; }
+
+/* ---------- Knowledge base and assets (migration 014) ---------- */
+.kb-suggest { margin: 10px 0 4px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--border));
+  border-radius: var(--radius-sm); background: color-mix(in srgb, var(--brand) 6%, var(--surface)); }
+.kb-suggest-title { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 13.5px; font-weight: 600; }
+.kb-suggest-title .icon { color: var(--brand); }
+.kb-suggest-list { margin: 0 0 6px; padding: 0; list-style: none; display: grid; gap: 6px; }
+.kb-suggest-list li { display: grid; gap: 1px; }
+.kb-suggest-list a { font-weight: 600; }
+.kb-snippet, .asset-sub { display: block; margin-top: 2px; }
+.kb-dialog { width: min(680px, calc(100vw - 32px)); }
+.asset-dialog { width: min(720px, calc(100vw - 32px)); }
+.asset-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.asset-filters > div { flex: 1 1 180px; }
+.asset-filters label { margin-top: 0; }
+.asset-view { align-items: start; }
+.asset-tickets { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.asset-tickets li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.asset-tickets li:last-child { border-bottom: 0; padding-bottom: 0; }
+.asset-tickets li > .small { flex-basis: 100%; }
+.kb-table .dept-action-row { flex-wrap: nowrap; }

@@ -44,6 +44,7 @@ const AUDIT_EVENTS = [
     'ticket_escalated'           => ['Ticket escalated', 'tickets', 'info'],
     'ticket_transferred'         => ['Ticket moved to another team', 'tickets', 'info'],
     'ticket_merged'              => ['Duplicate ticket merged', 'tickets', 'info'],
+    'ticket_asset'               => ['Ticket linked to an asset', 'tickets', 'info'],
     // Settings & reports
     'settings_changed'           => ['Settings changed', 'settings', 'warn'],
     'permissions_changed'        => ['Role permissions changed', 'settings', 'warn'],

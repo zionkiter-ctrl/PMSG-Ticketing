@@ -1,5 +1,30 @@
 # Changelog
 
+## Knowledge base, asset inventory, priority matrix (2026-12-01, night)
+
+**Database: migration 014** (`database/migrations/014_knowledge_assets.sql`, after 013). Until it has run, both
+features stay hidden and Help shows its built-in answers.
+
+- **Priority matrix fixed to the Process Map** (through Service levels, in the audit log): whole office x "I cannot
+  work" = P1 – Critical; my team x "It can wait" = P4 – Low.
+- **Knowledge Base** (System administration > Knowledge Base; support staff too, "Knowledge base: Manage" on Roles &
+  permissions): add, edit, publish and hide articles (title, topic, answer, extra search words). The twelve built-in
+  FAQ answers become the first articles. Help shows the published articles; each has its own link (help.php#kb-ID).
+- **Suggestions while typing:** on Create New Ticket, typing the subject shows up to three matching articles
+  ("Maybe this already answers it"), opening in a new tab. Everyday words (not, again, please ...) are ignored and
+  only close matches are shown.
+- **Assets** (System administration > Assets): tag, type, brand/model, serial, state (In use / In stock / In repair /
+  Retired), who uses it, department, location, bought on, warranty until, notes; search, filters, pages; one page per
+  asset with every ticket about it. Duplicate tags are refused; nothing is deleted.
+- **Assets on tickets:** employees choose one of their own devices on Create New Ticket; support staff link or change
+  an asset by its tag in Manage; Ticket details shows it (staff: with a link and the asset's ticket count); the
+  history says who linked it.
+- **Roles & permissions:** new boxes Knowledge base: Manage and Assets: View / Create / Edit. Support teams start with
+  Knowledge base: Manage and Assets: View. A box added later now starts at its default for groups that saved their
+  boxes before (it used to start switched off).
+- Tests: `tests/KnowledgeAssetsTest.php` (48 tests in all); the test database now also applies migrations that are
+  written but not yet run. Checked on a throwaway copy before and after 013 + 014 (each run twice): no PHP warnings.
+
 ## IT Ticketing Process Map adopted (2026-12-01, evening)
 
 From the workbook "IT Ticketing - Process Map.xlsx" (process map, matrices, categories). **Database: migration 013**
