@@ -15,6 +15,7 @@ backups/
 # Tooling
 vendor/
 .phpunit.result.cache
+.phpunit.cache/
 .vscode/
 .idea/
 Thumbs.db

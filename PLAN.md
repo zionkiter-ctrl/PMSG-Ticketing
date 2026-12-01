@@ -33,7 +33,8 @@ All code must follow [RULES.md](RULES.md).
 | Version control | **Git** | In use |
 | Email | **Composer** + **PHPMailer** (SMTP; test mode saves emails for the Test mailbox) | In use |
 | **Add in Phase 3** | Windows Task Scheduler / cron running `cron/*.php` (SLA checks, email queue) | Required |
-| **Add in Phase 6** | **PHPUnit** (tests) + **PHPStan** level 6 (static analysis) | Required |
+| Tests | **PHPUnit 11** (Composer dev-only package, not needed on the live server): `tests/`, own `_test` database | In use (2026-12-01) |
+| **Add in Phase 6** | **PHPStan** level 6 (static analysis) | Required |
 | Optional | Chart.js (self-hosted in `assets/vendor/`) for Phase 4 reports | Optional |
 
 **Why not move to Laravel/React now?** The system is small, internal and already has a solid,
