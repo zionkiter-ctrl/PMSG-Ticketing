@@ -18,7 +18,8 @@ const ROLE_HELP = [
     'agent'    => 'Support team member: works the queue and resolves tickets.',
     'admin'    => 'Approves requests, sees every team, manages users and settings.',
 ];
-const USER_TABS = ['all' => 'All', 'employee' => 'Employees', 'agent' => 'Agents', 'admin' => 'IT Manager/Admin',
+const USERS_PER_PAGE = 25;
+const USER_TABS =['all' => 'All', 'employee' => 'Employees', 'agent' => 'Agents', 'admin' => 'IT Manager/Admin',
                    'pending' => 'Pending first sign-in', 'inactive' => 'Inactive'];
 
 function role_name(string $role): string
@@ -43,6 +44,10 @@ if (!in_array($filters['unit'], $units, true)) {
     $filters['unit'] = '';
 }
 $keep = array_filter(['show' => $filters['show'] === 'all' ? '' : $filters['show'], 'unit' => $filters['unit'], 'q' => $filters['q']]);
+$page = page_number();
+if ($page > 1) {
+    $keep['page'] = $page;   // actions and dialogs come back to the same page
+}
 $here = static fn(array $extra = []): string => 'admin/users.php' . (($keep + $extra) ? '?' . http_build_query($keep + $extra) : '');
 
 $tempHours = (int) cfg('temp_password_hours');
@@ -177,6 +182,10 @@ if ($dialog && $dialog['mode'] !== 'add' && (!$dUser || !admin_may_manage($me, $
 }
 
 $rows = admin_user_rows($filters);
+// 25 people per page (RULES 5.3); a page past the end (old bookmark) shows the last page.
+$total = count($rows);
+$page = min($page, max(1, (int) ceil($total / USERS_PER_PAGE)));
+$rows = array_slice($rows, ($page - 1) * USERS_PER_PAGE, USERS_PER_PAGE);
 $counts = admin_user_counts();
 $held = admin_held_counts();
 $staffList = staff_members();   // active agents and IT Manager/Admins
@@ -337,7 +346,8 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
   </tbody>
 </table>
 </div>
-<p class="empty" id="no-results" hidden>No users match your search.</p>
+<p class="empty" id="no-results" hidden>No users match your search<?= $total > USERS_PER_PAGE ? ' on this page. Press Enter to search every page' : '' ?>.</p>
+<?= pagination('admin/users.php', array_diff_key($keep, ['page' => 1]), $page, $total, USERS_PER_PAGE) ?>
 <?php endif; ?>
 
 <?php /* Add / Edit details dialog */ if ($canAdd || $canEdit): ?>

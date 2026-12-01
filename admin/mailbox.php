@@ -47,7 +47,7 @@ require __DIR__ . '/../includes/header.php';
           data-confirm="Delete all <?= count($rows) ?> saved emails? This cannot be undone.">
       <?= csrf_field() ?>
       <input type="hidden" name="action" value="clear">
-      <button type="submit" class="btn btn-hero"><?= icon('trash', 15) ?> Delete all</button>
+      <button type="submit" class="btn btn-danger btn-hero-danger"><?= icon('trash', 15) ?> Delete all</button>
     </form>
   <?php endif; ?>
 </div>

@@ -954,6 +954,8 @@
       if (!permPending) return;
       var n = permBoxes.filter(function (b) { return b.checked !== b.defaultChecked; }).length;
       permPending.textContent = n ? n + (n === 1 ? ' unsaved change' : ' unsaved changes') : '';
+      var bar = $('[data-perm-savebar]', permForm);
+      if (bar) bar.classList.toggle('is-dirty', n > 0);
     };
     permForm.addEventListener('change', function (ev) {
       var el = ev.target;

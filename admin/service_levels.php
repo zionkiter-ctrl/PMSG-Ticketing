@@ -12,6 +12,7 @@ if (!phase4_ready()) {
 }
 
 $error = '';
+$errorFor = '';   // 'matrix', 'h-date' or 'h-name': the message is shown under that part
 $holidayForm = ['date' => '', 'name' => ''];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
@@ -21,6 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['action'] ?? '');
     if ($action === 'matrix') {
         $error = (string) save_priority_matrix($me, (array) ($_POST['matrix'] ?? []));
+        $errorFor = 'matrix';
         if ($error === '') {
             flash_set('ok', 'Priority matrix saved. New tickets use it from now on.');
             redirect('admin/service_levels.php');
@@ -30,8 +32,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $d = DateTimeImmutable::createFromFormat('!Y-m-d', $holidayForm['date']);
         if (!$d || $d->format('Y-m-d') !== $holidayForm['date'] || (int) $d->format('Y') < 2020 || (int) $d->format('Y') > 2100) {
             $error = 'Choose the date of the holiday.';
+            $errorFor = 'h-date';
         } elseif (mb_strlen($holidayForm['name']) < 3 || mb_strlen($holidayForm['name']) > 100) {
             $error = 'Give the holiday a name between 3 and 100 characters, e.g. "Independence Day".';
+            $errorFor = 'h-name';
         } else {
             db()->prepare('INSERT INTO holidays (holiday_date, name) VALUES (?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name)')
                 ->execute([$holidayForm['date'], $holidayForm['name']]);
@@ -66,6 +70,11 @@ $fmtMinutes = static function (int $m) use ($dayMinutes): string {
     return $m % 60 === 0 ? ($m / 60) . ' h' : $m . ' min';
 };
 
+// The message under the part it is about (like Settings and Users), linked to the field for screen readers.
+$fieldError = static fn(string $k): string => $error !== '' && $errorFor === $k
+    ? '<p class="field-error" id="' . e($k) . '-err">' . icon('alert-circle', 14) . ' ' . e($error) . '</p>' : '';
+$invalid = static fn(string $k): string => $error !== '' && $errorFor === $k ? ' aria-invalid="true" aria-describedby="' . e($k) . '-err"' : '';
+
 $page_title = 'Service levels';
 $nav = 'service';
 require __DIR__ . '/../includes/header.php';
@@ -80,7 +89,7 @@ require __DIR__ . '/../includes/header.php';
 </div>
 
 <?php if ($error): ?>
-  <div class="notice notice-error" role="alert"><?= e($error) ?></div>
+  <div class="notice notice-error" role="alert">Nothing was saved. Please fix the field marked below.</div>
 <?php endif; ?>
 <?php if (!$canEdit): ?><?= view_only_notice('the service levels') ?><?php endif; ?>
 
@@ -118,6 +127,7 @@ require __DIR__ . '/../includes/header.php';
         </tbody>
       </table>
     </div>
+    <?= $fieldError('matrix') ?>
     <?php if ($canEdit): ?><p class="form-actions"><button type="submit" class="btn">Save matrix</button></p><?php endif; ?>
   </form>
 </section>
@@ -150,11 +160,13 @@ require __DIR__ . '/../includes/header.php';
     <input type="hidden" name="action" value="add_holiday">
     <div>
       <label for="h-date">Date</label>
-      <input id="h-date" name="date" type="date" required value="<?= e($holidayForm['date']) ?>">
+      <input id="h-date" name="date" type="date" required value="<?= e($holidayForm['date']) ?>"<?= $invalid('h-date') ?>>
+      <?= $fieldError('h-date') ?>
     </div>
     <div>
       <label for="h-name">Name</label>
-      <input id="h-name" name="name" type="text" maxlength="100" required value="<?= e($holidayForm['name']) ?>" placeholder="e.g. Independence Day">
+      <input id="h-name" name="name" type="text" maxlength="100" required value="<?= e($holidayForm['name']) ?>" placeholder="e.g. Independence Day"<?= $invalid('h-name') ?>>
+      <?= $fieldError('h-name') ?>
     </div>
     <button type="submit" class="btn btn-quiet">Add</button>
   </form>

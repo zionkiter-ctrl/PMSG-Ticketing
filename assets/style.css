@@ -447,6 +447,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .btn-quiet:hover { background: var(--border); color: var(--text); }
 .btn-danger { background: var(--error-bg); color: var(--error); min-height: 36px; padding: 6px 12px; }
 .btn-danger:hover { background: var(--error); color: var(--on-error); }
+/* A delete button in the coloured page header: solid red so it reads as destructive on the dark banner. */
+.btn.btn-danger.btn-hero-danger { min-height: 40px; padding: 9px 16px; background: var(--error); color: var(--on-error); border-color: transparent; }
+.btn.btn-danger.btn-hero-danger:hover { background: color-mix(in srgb, var(--error) 85%, #000); }
 .link-button {
   margin-top: 14px; padding: 4px; font: inherit; font-size: 13px; color: var(--muted);
   background: none; border: 0; text-decoration: underline; cursor: pointer;
@@ -1256,6 +1259,10 @@ body.auth .login-submit { height: 54px; padding: 0 20px; border-radius: 10px; ma
 .link-btn:hover { text-decoration: underline; color: var(--brand); }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 .btn-sm { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+/* Phones and touch screens: small buttons, danger buttons and row-menu items are at least 40 px tall (RULES 5.4). */
+@media (max-width: 820px), (pointer: coarse) {
+  .btn-sm, .btn-danger, .row-menu-item, .perm-help summary { min-height: 40px; }
+}
 .eyebrow { margin: 0 0 4px; color: var(--brand); font: 700 12px var(--font); letter-spacing: .06em; text-transform: uppercase; }
 
 .bell-menu { position: relative; flex: none; }
@@ -3191,7 +3198,7 @@ details[open] > summary ~ * { animation: pmsg-fade .2s ease both; }
 .perm-stats .stat { justify-content: space-between; }
 .perm-stats .stat-text { gap: 2px; }
 .perm-stats .stat-label { font-weight: 600; color: var(--text); }
-.perm-panel { padding: 0; overflow: hidden; }
+.perm-panel { padding: 0; overflow: clip; }   /* clip, not hidden: the save bar below must stay sticky */
 .perm-tabs { margin: 0; padding: 6px 16px 0; border-bottom: 1px solid var(--border); }
 .perm-note { display: flex; align-items: flex-start; gap: 8px; margin: 14px 20px; color: var(--muted); font-size: 13.5px; }
 .perm-note .icon { flex: none; margin-top: 2px; }
@@ -3211,7 +3218,17 @@ details[open] > summary ~ * { animation: pmsg-fade .2s ease both; }
 .perm-col-name { display: none; }
 .perm-foot { padding: 12px 20px 16px; border-top: 1px solid var(--border); }
 .perm-foot .hint { margin: 0 0 4px; }
-.perm-pending { margin-left: 6px; font-weight: 600; color: var(--text); }
+.perm-pending { margin-right: auto; font-weight: 600; color: var(--text); }
+.perm-help { margin-top: 6px; font-size: 13px; }
+.perm-help summary { display: inline-flex; align-items: center; min-height: 32px; color: var(--brand); font-weight: 600; cursor: pointer; }
+@media (max-width: 820px), (pointer: coarse) { .perm-help summary { min-height: 40px; } }
+.perm-help summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.perm-help dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; max-width: 46ch; margin: 6px 0 4px; color: var(--muted); }
+.perm-help dt { font-weight: 600; color: var(--text); }
+.perm-help dd { margin: 0; }
+.perm-savebar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px;
+  padding: 12px 20px; border-top: 1px solid var(--border); background: var(--surface); }
+.perm-savebar.is-dirty { background: color-mix(in srgb, var(--brand) 8%, var(--surface)); box-shadow: 0 -4px 12px color-mix(in srgb, var(--text) 10%, transparent); }
 .view-only-note { display: flex; align-items: center; gap: 8px; }
 .view-only-note .icon { flex: none; }
 .dept-plain-name { font-weight: 600; }

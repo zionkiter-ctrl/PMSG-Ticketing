@@ -55,12 +55,6 @@ require __DIR__ . '/../includes/header.php';
     <p class="sub">Review and adjust what each group can do. Changes are recorded in the Audit log. IT Group Managers
       always have every permission.</p>
   </div>
-  <?php if (!$upgrade): ?>
-  <div class="hero-actions">
-    <button type="reset" form="perm-form" class="btn btn-hero btn-hero-quiet" data-perm-discard><?= icon('rotate-ccw', 15) ?> Discard</button>
-    <button type="submit" form="perm-form" class="btn btn-hero" data-busy-label="Saving…"><?= icon('check', 15) ?> <span>Save changes</span></button>
-  </div>
-  <?php endif; ?>
 </div>
 <?php if ($upgrade): ?>
   <div class="notice notice-warn" role="status">One more database step is needed before boxes can be changed per team: run the
@@ -99,7 +93,23 @@ require __DIR__ . '/../includes/header.php';
         <tbody>
           <?php foreach (PERMISSION_MODULES as $module => [$label, $about, $cols]): ?>
             <tr>
-              <th scope="row" class="perm-module"><span class="perm-name"><?= e($label) ?></span><span class="perm-about"><?= e($about) ?></span></th>
+              <th scope="row" class="perm-module"><span class="perm-name"><?= e($label) ?></span><span class="perm-about"><?= e($about) ?></span>
+                <?php /* What each box in this row allows, on tap / click / keyboard (not only on hover). */
+                      $allows = [];
+                      foreach (PERMISSION_COLUMNS as $col => $colLabel) {
+                          if (isset($cols[$col]) && isset($cells[$cols[$col][0]])) {
+                              $allows[$colLabel] = $cols[$col][1];
+                          }
+                      } ?>
+                <?php if ($allows): ?>
+                  <details class="perm-help">
+                    <summary>What these allow<span class="visually-hidden"> (<?= e($label) ?>)</span></summary>
+                    <dl>
+                      <?php foreach ($allows as $colLabel => $what): ?><dt><?= e($colLabel) ?></dt><dd><?= e($what) ?></dd><?php endforeach; ?>
+                    </dl>
+                  </details>
+                <?php endif; ?>
+              </th>
               <?php foreach (PERMISSION_COLUMNS as $col => $colLabel):
                     $cell = $cols[$col] ?? null;
                     $key = $cell[0] ?? '';
@@ -128,12 +138,19 @@ require __DIR__ . '/../includes/header.php';
       </table>
     </div>
     <div class="perm-foot">
-      <p class="hint">Greyed-out boxes do not apply to <?= e(PERMISSION_ROLES[$role]) ?>. Point at a box to see what it allows.
-        Ticking a box also ticks what it needs (e.g. Export needs View); unticking View unticks the rest of that row.</p>
+      <p class="hint">Greyed-out boxes do not apply to <?= e(PERMISSION_ROLES[$role]) ?>. Open "What these allow" under a
+        module to see what each box does. Ticking a box also ticks what it needs (e.g. Export needs View); unticking View
+        unticks the rest of that row.</p>
       <p class="hint perm-last"><?= $last ? 'Last changed by ' . e((string) ($last['full_name'] ?? 'a removed account')) . ', ' . e(fmt_datetime((string) $last['updated_at'])) . '.'
-                                        : 'Not changed yet: these are the permissions this group has always had.' ?>
-        <span class="perm-pending" data-perm-pending aria-live="polite"></span></p>
+                                        : 'Not changed yet: these are the permissions this group has always had.' ?></p>
     </div>
+    <?php if (!$upgrade): /* Stays at the bottom of the screen while the grid scrolls; highlighted once something changed. */ ?>
+    <div class="perm-savebar" data-perm-savebar>
+      <span class="perm-pending" data-perm-pending aria-live="polite"></span>
+      <button type="reset" class="btn btn-quiet" data-perm-discard><?= icon('rotate-ccw', 15) ?> Discard</button>
+      <button type="submit" class="btn" data-busy-label="Saving…"><?= icon('check', 15) ?> <span>Save changes</span></button>
+    </div>
+    <?php endif; ?>
   </form>
 </section>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
