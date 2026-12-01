@@ -536,9 +536,9 @@ SELECT * FROM (
 ) AS starter
 WHERE NOT EXISTS (SELECT 1 FROM canned_replies);
 
--- Roles & permissions (migration 012): what Employees and the IT Support Team may do; admins have everything.
+-- Roles & permissions (migration 012): what Employees and each support team may do; admins have everything.
 CREATE TABLE IF NOT EXISTS role_permissions (
-  role        ENUM('employee','agent') NOT NULL,
+  role        VARCHAR(16)  NOT NULL,   -- 'employee' or a support team code
   permission  VARCHAR(48)  NOT NULL,
   allowed     TINYINT(1)   NOT NULL DEFAULT 0,
   updated_by  INT UNSIGNED NULL,
@@ -560,21 +560,27 @@ INSERT IGNORE INTO role_permissions (role, permission, allowed) VALUES
   ('employee', 'reports.view', 0), ('employee', 'reports.export', 0),
   ('employee', 'audit.view', 0), ('employee', 'audit.export', 0),
   ('employee', 'settings.view', 0), ('employee', 'settings.edit', 0),
-  ('employee', 'backups.view', 0), ('employee', 'backups.create', 0),
-  -- IT Support Team (agents): their team's tickets and the tools to work them
-  ('agent', 'tickets.view', 1), ('agent', 'tickets.create', 1), ('agent', 'tickets.edit', 1), ('agent', 'tickets.resolve', 1),
-  ('agent', 'approvals.view', 0), ('agent', 'approvals.approve', 0),
-  ('agent', 'assign.assign', 1), ('agent', 'transfer.edit', 1), ('agent', 'merge.manage', 1), ('agent', 'escalate.create', 1),
-  ('agent', 'faq.view', 1),
-  ('agent', 'canned.view', 1), ('agent', 'canned.manage', 1),
-  ('agent', 'users.view', 0), ('agent', 'users.create', 0), ('agent', 'users.edit', 0),
-  ('agent', 'departments.view', 0), ('agent', 'departments.create', 0), ('agent', 'departments.edit', 0),
-  ('agent', 'categories.view', 0), ('agent', 'categories.create', 0), ('agent', 'categories.edit', 0),
-  ('agent', 'sla.view', 0), ('agent', 'sla.edit', 0),
-  ('agent', 'reports.view', 0), ('agent', 'reports.export', 0),
-  ('agent', 'audit.view', 0), ('agent', 'audit.export', 0),
-  ('agent', 'settings.view', 0), ('agent', 'settings.edit', 0),
-  ('agent', 'backups.view', 0), ('agent', 'backups.create', 0);
+  ('employee', 'backups.view', 0), ('employee', 'backups.create', 0);
+
+-- Each support team (its agents): their team's tickets and the tools to work them.
+INSERT IGNORE INTO role_permissions (role, permission, allowed)
+SELECT t.code, p.permission, p.allowed
+FROM (SELECT 'ITG' AS code UNION ALL SELECT 'CCG' UNION ALL SELECT 'TSG' UNION ALL SELECT 'IMS') t
+JOIN (
+  SELECT 'tickets.view' AS permission, 1 AS allowed UNION ALL SELECT 'tickets.create', 1 UNION ALL SELECT 'tickets.edit', 1
+  UNION ALL SELECT 'tickets.resolve', 1 UNION ALL SELECT 'approvals.view', 0 UNION ALL SELECT 'approvals.approve', 0
+  UNION ALL SELECT 'assign.assign', 1 UNION ALL SELECT 'transfer.edit', 1 UNION ALL SELECT 'merge.manage', 1
+  UNION ALL SELECT 'escalate.create', 1 UNION ALL SELECT 'faq.view', 1 UNION ALL SELECT 'canned.view', 1
+  UNION ALL SELECT 'canned.manage', 1
+  UNION ALL SELECT 'users.view', 0 UNION ALL SELECT 'users.create', 0 UNION ALL SELECT 'users.edit', 0
+  UNION ALL SELECT 'departments.view', 0 UNION ALL SELECT 'departments.create', 0 UNION ALL SELECT 'departments.edit', 0
+  UNION ALL SELECT 'categories.view', 0 UNION ALL SELECT 'categories.create', 0 UNION ALL SELECT 'categories.edit', 0
+  UNION ALL SELECT 'sla.view', 0 UNION ALL SELECT 'sla.edit', 0
+  UNION ALL SELECT 'reports.view', 0 UNION ALL SELECT 'reports.export', 0
+  UNION ALL SELECT 'audit.view', 0 UNION ALL SELECT 'audit.export', 0
+  UNION ALL SELECT 'settings.view', 0 UNION ALL SELECT 'settings.edit', 0
+  UNION ALL SELECT 'backups.view', 0 UNION ALL SELECT 'backups.create', 0
+) p;
 
 INSERT IGNORE INTO schema_migrations (version) VALUES
   ('001_initial'), ('002_auth_hardening'), ('003_core_ticketing'), ('004_request_types_approval'), ('005_user_departments'),

@@ -1,7 +1,8 @@
 <?php
-// Roles & permissions (IT Group Manager only): what Employees and the IT Support Team may do, as a grid of boxes
-// per role (Figma "Roles & permissions"). The IT Group Manager tab is shown locked: admins always have everything,
-// so nobody can be locked out. Saving writes role_permissions and the audit log. 404 until migration 012 has run.
+// Roles & permissions (IT Group Manager only): what Employees and each support team (ITG, CCG, TSG, IMG = IMS) may
+// do, as a grid of boxes per tab (Figma "Roles & permissions"). Every cell is a box; a box that does not apply to
+// that tab is greyed out and cannot be ticked. IT Group Managers always have everything (not a tab), so nobody can
+// be locked out. Saving writes role_permissions and the audit log. 404 until migration 012 has run.
 // Rules and the list of boxes: lib/permissions.php.
 require __DIR__ . '/../includes/bootstrap.php';
 $me = require_role(['admin']);
@@ -13,7 +14,6 @@ if (!permissions_ready()) {
 
 $role = (string) ($_REQUEST['role'] ?? 'employee');
 $role = isset(PERMISSION_ROLES[$role]) ? $role : 'employee';
-$editable = in_array($role, PERMISSION_EDITABLE_ROLES, true);
 $self = 'admin/roles.php?role=' . rawurlencode($role);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -31,17 +31,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $map = role_permission_map();
 $counts = permission_role_counts();
-$cells = $editable ? permission_cells($role) : [];
-$needs = $editable ? permission_requirements($role) : [];
-$last = $editable ? permissions_last_change($role) : null;
-// Every key that has a box for any role: what the locked IT Group Manager tab shows (all ticked).
-$anyCell = permission_cells('employee') + permission_cells('agent');
-$roleNote = [
-    'employee' => 'Employees only ever see their own requests. These boxes decide what they may do with them, and which other pages they may open.',
-    'agent'    => 'Support team members only ever see their own team\'s queue (or every team, if their account says "All teams"). These boxes decide what they may do there, and which other pages they may open.',
-    'admin'    => 'IT Group Managers always have every permission. This cannot be changed, so nobody can lock the system\'s managers out.',
-];
-$tones = ['employee' => 'info', 'agent' => 'ok', 'admin' => 'warn'];
+$cells = permission_cells($role);
+$needs = permission_requirements($role);
+$last = permissions_last_change($role);
+$isTeam = $role !== 'employee';
+$upgrade = permissions_upgrade_needed();   // the first version of 012 is in the database: nothing can be saved yet
+$teamName = $isTeam ? PERMISSION_ROLES[$role] : '';
+$roleNote = $isTeam
+    ? 'Members of ' . $teamName . ' only ever see their own team\'s queue. These boxes decide what they may do there, and which other pages they may open.'
+      . ($counts['_all'] > 0 ? ' Agents who work every team ("All teams") may do something only when all four support teams may.' : '')
+    : 'Employees only ever see their own requests. These boxes decide what they may do with them, and which other pages they may open.';
+$tones = ['employee' => 'info', 'ITG' => '', 'CCG' => 'ok', 'TSG' => 'progress', 'IMS' => 'warn'];
 
 $page_title = 'Roles & permissions';
 $nav = 'roles';
@@ -52,23 +52,28 @@ require __DIR__ . '/../includes/header.php';
   <div>
     <p class="eyebrow">Users &amp; organization</p>
     <h1>Roles &amp; permissions</h1>
-    <p class="sub">Review and adjust what each role can do. Changes apply to everyone with that role and are recorded
-      in the Audit log.</p>
+    <p class="sub">Review and adjust what each group can do. Changes are recorded in the Audit log. IT Group Managers
+      always have every permission.</p>
   </div>
-  <?php if ($editable): ?>
+  <?php if (!$upgrade): ?>
   <div class="hero-actions">
     <button type="reset" form="perm-form" class="btn btn-hero btn-hero-quiet" data-perm-discard><?= icon('rotate-ccw', 15) ?> Discard</button>
     <button type="submit" form="perm-form" class="btn btn-hero" data-busy-label="Saving…"><?= icon('check', 15) ?> <span>Save changes</span></button>
   </div>
   <?php endif; ?>
 </div>
+<?php if ($upgrade): ?>
+  <div class="notice notice-warn" role="status">One more database step is needed before boxes can be changed per team: run the
+    current <code>database/migrations/012_role_permissions.sql</code> in phpMyAdmin (back up first). Until then everyone
+    keeps the access shown below.</div>
+<?php endif; ?>
 
-<div class="stats stats-cols-3 perm-stats">
+<div class="stats stats-cols-5 perm-stats">
   <?php foreach (PERMISSION_ROLES as $r => $label): ?>
     <a class="stat stat-link" href="<?= e(url_with('admin/roles.php', ['role' => $r])) ?>"<?= $r === $role ? ' aria-current="page"' : '' ?>>
       <span class="stat-text"><span class="stat-label"><?= e($label) ?></span><span class="stat-num"><?= (int) $counts[$r] ?></span>
         <span class="stat-detail"><?= (int) $counts[$r] === 1 ? 'Active user' : 'Active users' ?></span></span>
-      <span class="stat-icon stat-icon-<?= e($tones[$r]) ?>"><?= icon('shield-check', 18) ?></span>
+      <span class="stat-icon<?= $tones[$r] ? ' stat-icon-' . e($tones[$r]) : '' ?>"><?= icon('shield-check', 18) ?></span>
     </a>
   <?php endforeach; ?>
 </div>
@@ -78,10 +83,9 @@ require __DIR__ . '/../includes/header.php';
     <?= filter_tabs('admin/roles.php', 'role', $role, PERMISSION_ROLES, []) ?>
   </div>
   <h2 id="perm-h" class="visually-hidden"><?= e(PERMISSION_ROLES[$role]) ?> permissions</h2>
-  <p class="perm-note"><?= icon($editable ? 'info' : 'lock', 15) ?> <span><?= e($roleNote[$role]) ?></span></p>
+  <p class="perm-note"><?= icon('info', 15) ?> <span><?= e($roleNote) ?></span></p>
 
-  <form method="post" action="<?= e(url($self)) ?>" id="perm-form" data-perm-grid data-busy-form
-        <?= $editable ? 'data-warn-unsaved="1" data-warn-all-fields' : '' ?>>
+  <form method="post" action="<?= e(url($self)) ?>" id="perm-form" data-perm-grid data-busy-form data-warn-unsaved="1" data-warn-all-fields>
     <?= csrf_field() ?>
     <input type="hidden" name="role" value="<?= e($role) ?>">
     <div class="table-wrap perm-wrap">
@@ -93,24 +97,25 @@ require __DIR__ . '/../includes/header.php';
           </tr>
         </thead>
         <tbody>
-          <?php foreach (PERMISSION_MODULES as $module => [$label, $about, $cols]):
-                // Rows with no box for this role at all are left out (e.g. Saved replies on the Employee tab).
-                $rowKeys = array_filter(array_column($cols, 0), fn($k) => $editable ? isset($cells[$k]) : isset($anyCell[$k]));
-                if (!$rowKeys) continue; ?>
+          <?php foreach (PERMISSION_MODULES as $module => [$label, $about, $cols]): ?>
             <tr>
               <th scope="row" class="perm-module"><span class="perm-name"><?= e($label) ?></span><span class="perm-about"><?= e($about) ?></span></th>
               <?php foreach (PERMISSION_COLUMNS as $col => $colLabel):
                     $cell = $cols[$col] ?? null;
                     $key = $cell[0] ?? '';
-                    $has = $cell !== null && ($editable ? isset($cells[$key]) : isset($anyCell[$key])); ?>
-                <?php if (!$has): ?>
-                  <td class="perm-na" data-label="<?= e($colLabel) ?>"><span aria-hidden="true">—</span><span class="visually-hidden">Does not apply</span></td>
-                <?php else: $id = 'p-' . str_replace('.', '-', $key);
-                      $on = $editable ? !empty($map[$role][$key]) : true; ?>
+                    $id = 'p-' . $module . '-' . $col; ?>
+                <?php if ($cell === null || !isset($cells[$key])):   /* does not apply: a greyed-out box that cannot be ticked */ ?>
+                  <td class="perm-na" data-label="<?= e($colLabel) ?>">
+                    <label class="perm-box" for="<?= e($id) ?>" title="Does not apply to <?= e(PERMISSION_ROLES[$role]) ?>">
+                      <input type="checkbox" id="<?= e($id) ?>" disabled>
+                      <span class="visually-hidden"><?= e($label . ': ' . $colLabel) ?> (does not apply)</span>
+                    </label>
+                  </td>
+                <?php else: $id = 'p-' . str_replace('.', '-', $key); ?>
                   <td data-label="<?= e($colLabel) ?>">
                     <label class="perm-box" for="<?= e($id) ?>" title="<?= e($cell[1]) ?>">
-                      <input type="checkbox" id="<?= e($id) ?>" name="perm[]" value="<?= e($key) ?>"<?= $on ? ' checked' : '' ?>
-                             <?= $editable ? 'data-perm="' . e($key) . '" data-needs="' . e(implode(' ', $needs[$key] ?? [])) . '"' : 'disabled' ?>>
+                      <input type="checkbox" id="<?= e($id) ?>" name="perm[]" value="<?= e($key) ?>"<?= !empty($map[$role][$key]) ? ' checked' : '' ?>
+                             data-perm="<?= e($key) ?>" data-needs="<?= e(implode(' ', $needs[$key] ?? [])) ?>">
                       <span class="visually-hidden"><?= e($label . ': ' . $colLabel . ' — ' . $cell[1]) ?></span>
                       <span class="perm-col-name" aria-hidden="true"><?= e($colLabel) ?></span>
                     </label>
@@ -123,13 +128,11 @@ require __DIR__ . '/../includes/header.php';
       </table>
     </div>
     <div class="perm-foot">
-      <p class="hint"><span aria-hidden="true">—</span> = does not apply to this role. Point at a box to see what it allows.
-        <?php if ($editable): ?>Ticking a box also ticks what it needs (e.g. Export needs View); unticking View unticks the rest of that row.<?php endif; ?></p>
-      <?php if ($editable): ?>
-        <p class="hint perm-last"><?= $last ? 'Last changed by ' . e((string) ($last['full_name'] ?? 'a removed account')) . ', ' . e(fmt_datetime((string) $last['updated_at'])) . '.'
-                                          : 'Not changed yet: these are the permissions the role has always had.' ?>
-          <span class="perm-pending" data-perm-pending aria-live="polite"></span></p>
-      <?php endif; ?>
+      <p class="hint">Greyed-out boxes do not apply to <?= e(PERMISSION_ROLES[$role]) ?>. Point at a box to see what it allows.
+        Ticking a box also ticks what it needs (e.g. Export needs View); unticking View unticks the rest of that row.</p>
+      <p class="hint perm-last"><?= $last ? 'Last changed by ' . e((string) ($last['full_name'] ?? 'a removed account')) . ', ' . e(fmt_datetime((string) $last['updated_at'])) . '.'
+                                        : 'Not changed yet: these are the permissions this group has always had.' ?>
+        <span class="perm-pending" data-perm-pending aria-live="polite"></span></p>
     </div>
   </form>
 </section>

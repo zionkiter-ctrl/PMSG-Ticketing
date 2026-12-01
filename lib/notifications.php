@@ -238,25 +238,22 @@ function delete_own_notification(int $userId, int $id): bool
 // Agents of a support team plus agents who work every team. $group null (tickets from before support teams) = all agents.
 function team_agent_ids(?string $group): array
 {
-    if (!role_can('agent', 'tickets.view')) {
-        return [];   // Roles & permissions took the queue away from agents: nothing they could open
-    }
     $st = db()->prepare(
-        "SELECT id FROM users WHERE is_active = 1 AND role = 'agent'
+        "SELECT id, role, support_group FROM users WHERE is_active = 1 AND role = 'agent'
            AND (? IS NULL OR support_group IS NULL OR support_group = ?)"
     );
     $st->execute([$group, $group]);
-    return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    // Only agents whose team may see the queue (Roles & permissions): nothing they could not open.
+    return array_values(array_map('intval', array_column(array_filter($st->fetchAll(), fn($u) => user_can($u, 'tickets.view')), 'id')));
 }
 
 // IT Manager/Admin accounts. $approvers true = everyone who may approve requests.
 function manager_ids(bool $approvers = false): array
 {
-    $roles = $approvers ? roles_with_permission('approvals.approve') : ['admin'];   // incl. roles given "Approvals: Approve"
-    $marks = implode(',', array_fill(0, count($roles), '?'));
-    $st = db()->prepare("SELECT id FROM users WHERE is_active = 1 AND role IN ({$marks})");
-    $st->execute($roles);
-    return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    if ($approvers) {   // incl. employees / support teams given "Approvals: Approve" on Roles & permissions
+        return user_ids_with_permission('approvals.approve');
+    }
+    return array_map('intval', db()->query("SELECT id FROM users WHERE is_active = 1 AND role = 'admin'")->fetchAll(PDO::FETCH_COLUMN));
 }
 
 // The assigned agent, or the whole team while nobody is assigned.

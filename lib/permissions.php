@@ -1,9 +1,11 @@
 <?php
-// Roles & permissions: what Employees and the IT Support Team may do (admin/roles.php, migration 012).
+// Roles & permissions: what Employees and each support team (ITG, CCG, TSG, IMS) may do (admin/roles.php,
+// migration 012).
 //
 // The IT Group Manager (role 'admin') always has every permission and cannot be restricted, so nobody can lock
-// the system's managers out. For Employees and the IT Support Team (role 'agent') each permission is a box on
-// the Roles & permissions page, saved in role_permissions. Until migration 012 has run, PERMISSION_DEFAULTS
+// the system's managers out. Employees share one set of boxes; each support team has its own (agents of that team).
+// An agent who works every team ("All teams") may do something only when all four teams may. Saved in
+// role_permissions (role = 'employee' or the team code). Until migration 012 has run, PERMISSION_DEFAULTS
 // (exactly what each role could do before this page existed) is used and the page stays hidden.
 //
 // The role still decides WHICH tickets someone works with: an employee only ever sees their own requests,
@@ -12,13 +14,16 @@
 
 const PERMISSIONS_MIGRATION = '012_role_permissions';
 
-// The roles on the page, in tab order. Only employee and agent are stored; admin is shown locked (all on).
+// The tabs on the page, in order: employees, then one per support team (agents of that team). IMG = the IMS team.
 const PERMISSION_ROLES = [
     'employee' => 'Employee',
-    'agent'    => 'IT Support Team',
-    'admin'    => 'IT Group Manager',
+    'ITG'      => 'ITG Support',
+    'CCG'      => 'CCG Support',
+    'TSG'      => 'TSG Support',
+    'IMS'      => 'IMG Support',
 ];
-const PERMISSION_EDITABLE_ROLES = ['employee', 'agent'];
+const PERMISSION_EDITABLE_ROLES = ['employee', 'ITG', 'CCG', 'TSG', 'IMS'];
+const PERMISSION_TEAMS = ['ITG', 'CCG', 'TSG', 'IMS'];
 
 // Grid columns (the design's "Delete" column is left out: nothing is deleted, only switched off).
 const PERMISSION_COLUMNS = [
@@ -32,9 +37,10 @@ const PERMISSION_COLUMNS = [
     'manage'  => 'Manage',
 ];
 
-// Grid rows: module => [label, explanation, [column => [permission key, what the box allows, roles that get a box]]].
+// Grid rows: module => [label, explanation, [column => [permission key, what the box allows, kinds that get a box]]].
+// Kinds: 'employee' (Employee tab) and 'agent' (every support team tab).
 // The Test mailbox is not here on purpose: it holds everyone's "Forgot password?" codes, so it stays admin-only.
-// A cell without an entry, or whose role is not listed, shows "—" (does not apply).
+// A cell without an entry, or whose kind is not listed, shows a greyed-out box that cannot be ticked (does not apply).
 const PERMISSION_MODULES = [
     'tickets' => ['Tickets', 'Employees: their own requests. Support team: their team\'s queue and their own requests.', [
         'view'    => ['tickets.view', 'See tickets', ['employee', 'agent']],
@@ -137,9 +143,31 @@ function permissions_ready(): bool
     return $ok;
 }
 
-// Every permission key that has a box for $role: [key => [module, column]].
+// 'employee' for the Employee tab, 'agent' for a support team tab.
+function permission_kind(string $role): string
+{
+    return $role === 'employee' ? 'employee' : 'agent';
+}
+
+// True while the table is still the first version of migration 012 (one 'agent' set for all teams): the page
+// then asks for the current 012 before anything can be saved. Everyone keeps their access meanwhile.
+function permissions_upgrade_needed(): bool
+{
+    static $old = null;
+    if ($old === null) {
+        $old = false;
+        if (permissions_ready()) {
+            $col = db()->query("SHOW COLUMNS FROM role_permissions LIKE 'role'")->fetch();
+            $old = $col && str_starts_with(strtolower((string) $col['Type']), 'enum');
+        }
+    }
+    return $old;
+}
+
+// Every permission key that has a box for $role (a tab, or a kind): [key => [module, column]].
 function permission_cells(string $role): array
 {
+    $role = permission_kind($role);
     $out = [];
     foreach (PERMISSION_MODULES as $module => [, , $cols]) {
         foreach ($cols as $col => [$key, , $roles]) {
@@ -184,24 +212,28 @@ function permission_normalize(string $role, array $on): array
     return $on;
 }
 
-// [role => [key => bool]] for employee, agent and it_manager. Read once per request ($reload after saving).
+// [tab => [key => bool]] for employee, each team and it_manager. Read once per request ($reload after saving).
 function role_permission_map(bool $reload = false): array
 {
     static $map = null;
     if ($map !== null && !$reload) {
         return $map;
     }
-    $map = [];
-    foreach (['employee', 'agent', 'it_manager'] as $role) {
-        $map[$role] = array_fill_keys(PERMISSION_DEFAULTS[$role], true);
+    $map = ['it_manager' => array_fill_keys(PERMISSION_DEFAULTS['it_manager'], true)];
+    foreach (PERMISSION_EDITABLE_ROLES as $role) {
+        $map[$role] = array_fill_keys(PERMISSION_DEFAULTS[permission_kind($role)], true);
     }
     if (permissions_ready()) {
-        foreach (PERMISSION_EDITABLE_ROLES as $role) {
-            $map[$role] = [];   // the table holds every box for these roles
-        }
+        $stored = [];
         foreach (db()->query('SELECT role, permission, allowed FROM role_permissions') as $r) {
-            if (isset($map[$r['role']]) && in_array($r['role'], PERMISSION_EDITABLE_ROLES, true)) {
-                $map[$r['role']][$r['permission']] = (int) $r['allowed'] === 1;
+            $stored[$r['role']][$r['permission']] = (int) $r['allowed'] === 1;
+        }
+        foreach (PERMISSION_EDITABLE_ROLES as $role) {
+            // A group with no rows keeps its defaults. A team falls back to the single 'agent' set that the first
+            // version of migration 012 stored, until the current 012 has copied it to each team.
+            $set = $stored[$role] ?? ($role !== 'employee' ? ($stored['agent'] ?? null) : null);
+            if ($set !== null) {
+                $map[$role] = $set;
             }
         }
     }
@@ -212,7 +244,7 @@ function role_permission_map(bool $reload = false): array
     return $map;
 }
 
-// May every account with this role do $perm? (admin: always.)
+// May every account of this tab ('employee', 'ITG', ...; also 'admin', 'it_manager') do $perm? (admin: always.)
 function role_can(string $role, string $perm): bool
 {
     if ($role === 'admin') {
@@ -221,9 +253,32 @@ function role_can(string $role, string $perm): bool
     return !empty(role_permission_map()[$role][$perm]);
 }
 
+// Which tab's boxes apply to this account: 'employee', a team code, 'it_manager', 'admin', or null for an agent
+// who works every team (then every team's box must be ticked).
+function permission_tab_of(array $user): ?string
+{
+    if ($user['role'] === 'agent') {
+        $g = (string) ($user['support_group'] ?? '');
+        return in_array($g, PERMISSION_TEAMS, true) ? $g : null;
+    }
+    return (string) $user['role'];
+}
+
 function user_can(?array $user, string $perm): bool
 {
-    return $user !== null && role_can((string) $user['role'], $perm);
+    if ($user === null) {
+        return false;
+    }
+    $tab = permission_tab_of($user);
+    if ($tab === null) {   // all-teams agent
+        foreach (PERMISSION_TEAMS as $team) {
+            if (!role_can($team, $perm)) {
+                return false;
+            }
+        }
+        return true;
+    }
+    return role_can($tab, $perm);
 }
 
 // Like require_role(): signed in, (optionally) one of $roles, and allowed $perm. Otherwise 403, recorded.
@@ -246,21 +301,28 @@ function deny_change(): never
     exit('You may look at this page but not change it.');
 }
 
-// Roles (stored names) whose accounts all may do $perm. Used to find who should be told about something.
-function roles_with_permission(string $perm): array
+// The active accounts (from a list of user ids, or every one) that may do $perm: who should be told about something.
+function user_ids_with_permission(string $perm, ?array $roles = null): array
 {
-    return array_values(array_filter(['admin', 'it_manager', 'agent', 'employee'], fn($r) => role_can($r, $perm)));
+    $sql = 'SELECT id, role, support_group FROM users WHERE is_active = 1';
+    $params = [];
+    if ($roles !== null) {
+        $sql .= ' AND role IN (' . implode(',', array_fill(0, count($roles), '?')) . ')';
+        $params = $roles;
+    }
+    $st = db()->prepare($sql);
+    $st->execute($params);
+    return array_values(array_map('intval', array_column(array_filter($st->fetchAll(), fn($u) => user_can($u, $perm)), 'id')));
 }
 
-// Active accounts per tab: employee, agent, admin (old it_manager accounts count as admin).
+// Active accounts per tab: employees and the agents of each team. '_all' = agents who work every team.
 function permission_role_counts(): array
 {
-    $out = array_fill_keys(array_keys(PERMISSION_ROLES), 0);
-    foreach (db()->query("SELECT role, COUNT(*) AS n FROM users WHERE is_active = 1 GROUP BY role") as $r) {
-        $tab = $r['role'] === 'it_manager' ? 'admin' : (string) $r['role'];
-        if (isset($out[$tab])) {
-            $out[$tab] += (int) $r['n'];
-        }
+    $out = array_fill_keys(array_keys(PERMISSION_ROLES), 0) + ['_all' => 0];
+    foreach (db()->query("SELECT role, support_group, COUNT(*) AS n FROM users WHERE is_active = 1 AND role IN ('employee','agent')
+                          GROUP BY role, support_group") as $r) {
+        $tab = $r['role'] === 'employee' ? 'employee' : (in_array($r['support_group'], PERMISSION_TEAMS, true) ? $r['support_group'] : '_all');
+        $out[$tab] += (int) $r['n'];
     }
     return $out;
 }
@@ -286,10 +348,10 @@ function permissions_save(array $actor, string $role, array $ticked): array
         return [0, 'Only the IT Group Manager can change roles and permissions.'];
     }
     if (!in_array($role, PERMISSION_EDITABLE_ROLES, true)) {
-        return [0, 'The IT Group Manager always has every permission.'];
+        return [0, 'Choose Employee or one of the support teams. The IT Group Manager always has every permission.'];
     }
-    if (!permissions_ready()) {
-        return [0, 'Run database migration 012 first.'];
+    if (!permissions_ready() || permissions_upgrade_needed()) {
+        return [0, 'Run the current database migration 012 first (database/migrations/012_role_permissions.sql).'];
     }
     $cells = permission_cells($role);
     $want = array_fill_keys(array_keys($cells), false);

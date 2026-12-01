@@ -62,7 +62,7 @@ work. Remaining modules in the agreed order (PLAN.md §6b keeps the same list wi
 | 9 | Backups + tested restore | **Done** (no migration; CHANGELOG "Module 9") |
 | 10 | Merge duplicates, canned replies — **migrations** | **Done** (migration 011; CHANGELOG "Module 10") |
 | 11 | Quality pass (tests, static analysis, security, accessibility) | **Done** 2026-11-30 (CHANGELOG "Module 11") |
-| 12 | Roles & permissions page (asked for 2026-12-01) — **migration 012** | **Done** (CHANGELOG "Roles & permissions"); waiting for the user to run 012 |
+| 12 | Roles & permissions page (asked for 2026-12-01; per team since the same day) — **migration 012** | **Done**; the user ran the FIRST 012, must run the updated 012 (safe over the first) |
 
 Module 1 rules (lib/tickets.php): `resolve_ticket()` — resolving always needs a public solution note (10+ characters);
 `change_status(..., 'resolved')` refuses without it; `add_reply(..., 'resolved')` is the note (never internal); the

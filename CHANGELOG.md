@@ -1,5 +1,18 @@
 # Changelog
 
+## Roles & permissions, per team (2026-12-01, later the same day)
+
+At the user's request: the tabs are now **Employee, ITG Support, CCG Support, TSG Support, IMG Support** (IMG = the
+IMS team): each support team has its own boxes (an "All teams" agent may do something only when all four teams may).
+The IT Group Manager is no longer a tab (always everything, said in the banner). **Every cell is now a checkbox**: a
+box that does not apply to that group is greyed out and cannot be ticked (no more dashes).
+
+**Migration 012 was updated** (role is now the group code). It is safe to run even though the first version already
+ran on the live database: it copies the old single support-team set to each team, then removes it, and keeps every
+box already changed. Until it runs, the code keeps reading the old set (nobody loses access) and the page shows a
+notice instead of Save. Tested: old 012 → new 012 (twice), fresh 012, 58 rule checks, browser checks, axe light/dark
+at 390 and 1440 px: no findings, no sideways scroll at 390–1920 px.
+
 ## Roles & permissions (2026-12-01)
 
 **Database: migration 012** (`database/migrations/012_role_permissions.sql`, one new table `role_permissions`, filled

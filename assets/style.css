@@ -3232,3 +3232,5 @@ details[open] > summary ~ * { animation: pmsg-fade .2s ease both; }
   .perm-col-name { display: inline; font-size: 13.5px; }
   .perm-about { max-width: none; }
 }
+.perm-na input { opacity: .4; }
+.perm-na .perm-box { cursor: not-allowed; }
