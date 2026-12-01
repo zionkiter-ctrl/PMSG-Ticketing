@@ -1,5 +1,17 @@
 # Changelog
 
+## Staff pages polish, tests, faster updates (2026-12-01, late)
+
+- **Staff pages** (UI-REVIEW.md S1–S6): no second "Assign to me" under the banner's Pick up; the Status box shows the
+  current status and asks "Change to…"; every Manage button says Save; the tracker says "Waiting to be picked up";
+  dashboard quick cards no longer repeat the number cards (Saved replies added); arrow on folded panels; no
+  dangling "·" in the phone ticket banner.
+- **Automated tests:** `vendorin\phpunit` runs 35 checks of ticket access, the status workflow, office-hours due
+  times, passwords, company email, the priority matrix and permissions, on their own `_test` database
+  (tests/README.md). PHPUnit is a development-only Composer package.
+- **No more Ctrl+F5:** the CSS and JS links carry the file's change time, so browsers load updates by themselves.
+- Dark mode checked for today's admin changes: nothing to fix. README checklist: holidays are on Settings.
+
 ## Admin pages polish (2026-12-01, night)
 
 UI-REVIEW.md "Admin pages" B1–B7, all done. No database change.

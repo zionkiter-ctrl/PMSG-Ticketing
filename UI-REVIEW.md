@@ -64,9 +64,23 @@ pages were then checked in the browser at 1440 px and 390 px). Audit log and Bac
 | B6 | Test mailbox | The only admin page without the small section label above the title. | Add it. | S | Done |
 | B7 | Reports | The period needs a click on Show; the Users filter applies at once. | Apply on change (Show kept without JavaScript). | S | Done (also the Audit log period); Show appears only for custom dates |
 
----
+## Staff pages (review of 2026-12-01, with the UI/UX Pro Max skill)
 
-## Suggested order
+Checked as an ITG agent and as the IT Manager/Admin on a throwaway copy with sample tickets, at 1440 and 390 px
+(dashboard, queue, ticket page, saved replies, notifications). All done (commit `0bec975`).
+
+| # | Page | What was off | Fix | Status |
+| --- | --- | --- | --- | --- |
+| S1 | Ticket page | "Pick up this ticket" in the banner and "Assign to me" in Manage did the same thing. | Manage no longer repeats it while the banner offers it. | Done |
+| S2 | Ticket page – Manage | The status box showed "Open" for a New ticket ("Now: New" under it); buttons said Save or Change. | "Status (now New)" with "Change to…"; every button says Save. | Done |
+| S3 | Ticket page – tracker | "Assigned · Waiting for ITG support" while nobody had it. | "Waiting to be picked up by ITG support". | Done |
+| S4 | Folded panels | A bare + / − in front of "Ticket details" and other folded panels. | A small arrow, the same as "What these allow". | Done |
+| S5 | Ticket banner on phones | "PMSG-2026-000001 ·" with the dot left at the end of the line. | Team on its own line, no dot. | Done |
+| S6 | Staff dashboard | Quick cards repeated the number cards (Unassigned / Available, Assigned to me twice, Active / All team tickets). | Repeats left out; Saved replies added next to FAQs. | Done |
+
+The earlier admin and staff changes were also checked in **dark mode**: no problems found.
+
+
 
 1. **Polish pass 1 (all S):** E1, E3, E4, E6, E7, E9, E10, E11 and 1, 6, 7, 8, 9.
 2. **Then one at a time (M):** E2 "Yes, it's fixed" (with 2), E5 errors under each field, E8 step indicator and
