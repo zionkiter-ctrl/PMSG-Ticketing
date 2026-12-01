@@ -1,0 +1,175 @@
+# PMSG Ticketing — Test Plan
+
+What to test before real staff use the system, and exactly how. Work through it top to bottom; tick ✓ (works) or
+✗ (does not) in the last column, and write what happened for every ✗ (see **How to report a problem** at the end).
+
+- **Where:** http://localhost/ticketing (or the server address, once it is moved).
+- **Time needed:** about 2 hours for sections 1–9; section 10 runs over a week by itself.
+- **Use two browsers** (or one normal window and one private window, Ctrl + Shift + N): one for the person who asks
+  for help, one for the person who helps. You see both sides at once.
+- **Already checked automatically (2026-12-01/02):** 48 automated rule tests and a full browser run of sections 2–6
+  on a copy of the live system all passed. This plan is for **people**: is it clear, quick and right for DCI?
+
+---
+
+## Test accounts
+
+Passwords are **not** written here on purpose (this file is in the code history). Use the ones you were given.
+
+| Account | Role | Use it to test |
+| --- | --- | --- |
+| admin@dcicompany.com | IT Manager/Admin | Approvals, admin pages, reports |
+| EmplyITG@, EmplyCCG@, EmplyTSG@, EmplyIMG@ dcicompany.com | Employee (one per department) | Raising and following tickets |
+| ITGSup@, CCGSup@, TSGSup@, IMGSup@ dcicompany.com | Support (one per team) | Working tickets |
+| itghardware@, itgsoftware@, itgnetwork@, itgmicrosoft@ dcicompany.com | ITG support specialists (added 2026-12-02) | Hand-over and team work; later **auto-assign by expertise** (not built yet) |
+
+The four ITG specialist accounts have **temporary passwords** that must be changed at first sign-in and stop working
+after 72 hours (December 5, 2026, 7:50 AM). If they expire: User Management > ⋯ > Reset password.
+
+---
+
+## 1. Signing in and security
+
+| ID | Do this | You should see | ✓ / ✗ |
+| --- | --- | --- | --- |
+| 1.1 | Sign in with a correct email and password | The dashboard for that role | |
+| 1.2 | Sign in with a wrong password | "Incorrect email or password." (it never says which one was wrong) | |
+| 1.3 | Type a wrong password 5 times for the same email | The account is locked for 15 minutes; Audit log shows "Lock-outs" | |
+| 1.4 | Sign in with a specialist account (temporary password) | You must choose a new password before anything else | |
+| 1.5 | Choose a new password of 9 characters, then one like `password123` | Both refused with a clear reason; 10+ characters of unrelated words is accepted | |
+| 1.6 | "Forgot password?" on the sign-in page | A code arrives in **Test mailbox** (admin); entering it lets you set a new password | |
+| 1.7 | Leave a signed-in page alone for 30 minutes | A warning, then you are signed out | |
+| 1.8 | Sign out, then press the browser's Back button | The old page is not shown | |
+| 1.9 | As an employee, type `/ticketing/admin/users.php` in the address bar | "You do not have permission" | |
+| 1.10 | As EmplyCCG, open the address of an ITG employee's ticket (copy it from that browser) | "Not found": nobody can see other people's tickets | |
+| 1.11 | As CCGSup, open the address of an ITG ticket | "Not found": each team only sees its own tickets | |
+
+## 2. Raising a ticket (employee)
+
+| ID | Do this | You should see | ✓ / ✗ |
+| --- | --- | --- | --- |
+| 2.1 | Dashboard > **Create New Ticket** | A step-by-step form: team, request type, category | |
+| 2.2 | Choose ITG > Incident > a category; type the subject `my wifi is not connecting` slowly | "Maybe this already answers it" with a Wi-Fi article (only if a Wi-Fi article exists in the Knowledge Base) | |
+| 2.3 | Click the suggested article | It opens in a new tab; the form is still there | |
+| 2.4 | "Which of your devices is it about?" | Only the devices registered to you on the Assets page | |
+| 2.5 | Fill in contact number `call me` and send | Refused with an example of a good number | |
+| 2.6 | Answer **The whole office…** and **I cannot work** | The form shows priority **P1 – Critical** before you send | |
+| 2.7 | Send the ticket | Number **INC-2026-…** (service request: SRE-, access request: ARE-) and a confirmation | |
+| 2.8 | Attach a screenshot: Windows + Shift + S, then Ctrl + V in the form | The picture is attached (up to 5 files, 10 MB each) | |
+| 2.9 | Start a ticket, click **Save as draft**, open My Tickets > Drafts, open it again | Everything typed is still there (attachments are added when sending) | |
+| 2.10 | Choose a category marked **Needs approval** (e.g. Software > Additional Business App Installation) | A "Justification" box; after sending, status **Waiting for approval** | |
+| 2.11 | Ask a colleague who has never seen the system to raise a ticket, without any help | They manage without asking "where do I click?" — write down every question they ask | |
+
+## 3. Following a ticket (employee)
+
+| ID | Do this | You should see | ✓ / ✗ |
+| --- | --- | --- | --- |
+| 3.1 | Open your ticket | Steps at the top (Submitted > Assigned > In progress > Fixed), the conversation, Ticket details | |
+| 3.2 | When support asks a question (status **Waiting on you**) | Dashboard "Needs your attention" shows it; the bell shows a red number | |
+| 3.3 | Reply | The status goes back to the team; the support person gets a notification | |
+| 3.4 | When the ticket is **Resolved**: click **Yes, it's fixed** and give stars | Ticket closes; the rating appears on Reports > Ratings | |
+| 3.5 | On another resolved ticket: **Still a problem?** | Status **Reopened**; the team sees it again | |
+| 3.6 | Cancel a ticket that nobody has picked up yet | Status **Cancelled** | |
+| 3.7 | My Tickets: search by the ticket number and by a word from the subject | The ticket is found | |
+| 3.8 | Help (FAQs): search for "password" | Matching answers open | |
+
+## 4. Working tickets (support)
+
+| ID | Do this | You should see | ✓ / ✗ |
+| --- | --- | --- | --- |
+| 4.1 | Sign in as ITGSup > Available Tickets | New ITG tickets, most urgent first; no other team's tickets | |
+| 4.2 | Open one > **Pick up this ticket** | Status **Assigned**, your name as owner | |
+| 4.3 | Manage > Status: Investigation, then Pending vendor, then On hold | Each saves; hovering the status badge explains it | |
+| 4.4 | Reply with **Internal note** ticked | Only staff see it (check in the employee's browser) | |
+| 4.5 | Reply using **Saved replies…** | The text is inserted with the person's name filled in | |
+| 4.6 | Manage > Asset: type a wrong tag, then a correct one (e.g. DCI-PRN-0001) | Wrong tag refused; correct tag linked, shown in Ticket details and the history | |
+| 4.7 | Manage > Priority: change to P1 | Due times recalculate; Top Management gets an email (Test mailbox) | |
+| 4.8 | **Escalate ticket** > Tier 4, a responsible person, a reason, a date | Status **Escalated**; the person and Top Management are told | |
+| 4.9 | **Move to another team** (e.g. to TSG) with a reason | The ticket leaves the ITG queue and appears for TSGSup | |
+| 4.10 | **Merge into another ticket** (two tickets about the same problem) | The duplicate closes; the main ticket shows it was joined | |
+| 4.11 | Resolve with the note "Fixed it" | Refused: needs at least 50 words (a counter shows how many) | |
+| 4.12 | Resolve with a full 50-word note | Status **Resolved**; the employee is asked to confirm | |
+| 4.13 | As ITGSup, give a ticket to **itgnetwork** (Manage > Assigned to) | itgnetwork sees it under My Assigned Tickets and gets a notification | |
+| 4.14 | Ask the real ITG person: are the due times realistic? (P1 4 h, P2 8 h, P3 1 office day, P4 3 office days) | Agreed, or new numbers to put in Settings | |
+
+## 5. Approvals (IT Manager/Admin)
+
+| ID | Do this | You should see | ✓ / ✗ |
+| --- | --- | --- | --- |
+| 5.1 | Ticket Approvals | The request from 2.10 with its justification | |
+| 5.2 | Approve it with a comment | It goes to the team's queue; the employee is told | |
+| 5.3 | Raise another approval request and **reject** it with a reason | Status **Not approved**; the employee sees the reason | |
+| 5.4 | As admin, raise your own approval request | You cannot approve your own request | |
+
+## 6. Knowledge base and assets (admin)
+
+| ID | Do this | You should see | ✓ / ✗ |
+| --- | --- | --- | --- |
+| 6.1 | System administration > **Knowledge Base** > Add article (Wi-Fi, VPN, printer, Outlook…) | Saved; shown on Help | |
+| 6.2 | **Hide** an article | It disappears from Help and from suggestions | |
+| 6.3 | **Assets** > Add asset with a tag, model, state "In use" and the person | Saved; the asset's page opens | |
+| 6.4 | Add an asset with the same tag again | Refused: "already used by …" | |
+| 6.5 | Set an asset to "In use" without a person | Refused | |
+| 6.6 | Search the asset list by a person's name and by a serial number | Found | |
+| 6.7 | Open an asset that has tickets | "Tickets about this asset" lists them | |
+
+## 7. Admin pages
+
+| ID | Do this | You should see | ✓ / ✗ |
+| --- | --- | --- | --- |
+| 7.1 | User Management > Add user (employee, then support) | A temporary password shown once, with a Copy button | |
+| 7.2 | ⋯ > Reset password, then ⋯ > Deactivate | The person is signed out; a deactivated person cannot sign in | |
+| 7.3 | ⋯ > Hand over tickets (person with open tickets) | Tickets move to the chosen person or back to the team queue | |
+| 7.4 | Roles & permissions: untick a box for Employee, save, try it as an employee | The employee can no longer do it; the Audit log shows the change | |
+| 7.5 | Departments > Edit and Switch off | Works; a switched-off department is not offered for new accounts | |
+| 7.6 | Categories: add a sub-category, move it up, switch it off | Employees see the change on Create New Ticket | |
+| 7.7 | Service levels: priority matrix | Whole office × I cannot work = P1 – Critical | |
+| 7.8 | Settings: office days/hours, a holiday, Top Management | Saved; due times skip weekends and holidays | |
+| 7.9 | Reports: change the period, open each tab, **All tickets (CSV)** | Numbers match the tickets you made; the CSV opens in Excel | |
+| 7.10 | Audit log: filter "Sign-in & security", search a ticket number | The matching entries | |
+| 7.11 | Backups > **Back up now** | A new row with "Restore test: Passed" | |
+
+## 8. Notifications
+
+| ID | Do this | You should see | ✓ / ✗ |
+| --- | --- | --- | --- |
+| 8.1 | Do anything to a ticket in the other browser | The bell's number goes up within about 30 seconds without reloading | |
+| 8.2 | Notifications page > Mark all as read | The number disappears | |
+| 8.3 | Admin > **Test mailbox** | One email per notification (until real company email is set up) | |
+
+## 9. Phones and look
+
+| ID | Do this | You should see | ✓ / ✗ |
+| --- | --- | --- | --- |
+| 9.1 | Open the system on a phone (same Wi-Fi: http://<this PC's address>/ticketing) | Everything fits; no sideways scrolling | |
+| 9.2 | Raise and reply to a ticket on the phone | Works with the phone keyboard; buttons are easy to tap | |
+| 9.3 | Profile menu > Dark mode on and off | Everything stays readable | |
+
+## 10. Things that need time (start now, check over the next week)
+
+| ID | Do this | Check when | You should see | ✓ / ✗ |
+| --- | --- | --- | --- | --- |
+| 10.1 | Leave the PC on overnight (signed in to Windows) | Next morning | Backups: a new "Daily (automatic)" row | |
+| 10.2 | Leave a P1 ticket unanswered | After ~1–2 office hours | The owner gets "due soon", later "overdue" | |
+| 10.3 | Leave a resolved ticket without answering | After 7 days | It closes by itself and the employee is told | |
+| 10.4 | Put tomorrow in Settings > Holidays, raise a P4 ticket today | Ticket details | "Resolve by" skips the holiday | |
+| 10.5 | Restore a backup on a **spare** PC (Backups page > How to restore) | Once | The copy opens with the same tickets | |
+
+---
+
+## How to report a problem
+
+For every ✗ send: **the test ID**, **which account**, **what you clicked**, **what you expected**, **what happened**,
+and a **screenshot** (Windows + Shift + S). Example:
+
+> 4.9 · ITGSup · Move to another team > TSG > Move. Expected the ticket to leave my queue. It is still there. (screenshot)
+
+Questions testers ask ("where do I…?", "what does … mean?") are just as useful as errors: write them down too.
+
+## After testing
+
+1. Fix list from the ✗ and the questions (send them to the developer).
+2. Real data: assets, knowledge base articles, office hours, holidays, locations, Help & Support contacts, Top Management.
+3. Go-live checklist in README.md (two-factor sign-in, HTTPS, database password, new passwords for test accounts).
+4. Still to build, by request: **auto-assign ITG tickets to the specialist accounts by expertise** (Hardware,
+   Software, Network, Microsoft & Security).
