@@ -1,5 +1,15 @@
 # Changelog
 
+## FAQs and Knowledge Base polish (2026-12-02, evening)
+
+- **FAQs:** a navy help-centre banner ("How can we help?") with the big search and the topic chips (with how many
+  answers each) inside it; each topic card says how many answers it has; an open question is marked with a bar and
+  the brand colour; a clear "No answers match" card with Create a ticket; the left column ends with "Still need
+  help?" and the right with "Writing a good ticket" as a checklist, so both end level without empty space.
+- **Knowledge Base page:** summary cards (Articles, Published, Hidden, Topics), topic filter chips with counts that
+  work together with the search, topic labels with their icon, "View on Help" in the banner, a clearer "No articles
+  match" message; on phones the chips scroll sideways.
+
 ## Card layout and motion (2026-12-02, evening)
 
 - **FAQs page rearranged:** FAQ topics on the left; Who does what, Priorities and due times and Writing a good

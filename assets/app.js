@@ -640,7 +640,7 @@
   var helpSearch = $('[data-help-search]');
   if (helpSearch) {
     helpSearch.hidden = false;
-    var helpInput = $('input[type=search]', helpSearch), helpNone = $('[data-help-none]', helpSearch);
+    var helpInput = $('input[type=search]', helpSearch), helpNone = $('[data-help-none]');
     var faqs = $$('[data-faq]');
     helpInput.addEventListener('input', function () {
       var words = helpInput.value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -1724,5 +1724,27 @@
       node.nodeValue = m[1] + (dec ? (0).toFixed(dec) : '0') + m[4];
       requestAnimationFrame(tick);
     });
+  }
+  // ---- Knowledge Base page: topic chips filter the list (together with the search box) ----
+  var kbChips = $('[data-kb-topics]');
+  if (kbChips) {
+    var kbRows = $$('#kb-table tbody tr'), kbNone = $('#no-results'), kbFind = $('#kb-find');
+    var kbApply = function () {
+      var on = $('.kb-chip.is-active', kbChips), topic = on ? on.getAttribute('data-kb-topic') : '';
+      var q = kbFind ? kbFind.value.trim().toLowerCase() : '', shown = 0;
+      kbRows.forEach(function (r) {
+        var hit = (!topic || r.getAttribute('data-topic') === topic) && (!q || (r.getAttribute('data-search') || '').indexOf(q) !== -1);
+        r.hidden = !hit;
+        if (hit) shown++;
+      });
+      if (kbNone) kbNone.hidden = shown !== 0;
+    };
+    $$('.kb-chip', kbChips).forEach(function (b) {
+      b.addEventListener('click', function () {
+        $$('.kb-chip', kbChips).forEach(function (o) { o.classList.toggle('is-active', o === b); o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+        kbApply();
+      });
+    });
+    if (kbFind) kbFind.addEventListener('input', function () { setTimeout(kbApply, 0); });   // after the plain search
   }
 })();

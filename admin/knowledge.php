@@ -55,6 +55,11 @@ $dv = $errors ? $old : ($dEdit ? ['title' => $dEdit['title'], 'topic' => $dEdit[
                                   'keywords' => (string) $dEdit['keywords'], 'is_published' => (int) $dEdit['is_published']]
                                : ['title' => '', 'topic' => 'howto', 'body' => '', 'keywords' => '', 'is_published' => 1]);
 $published = count(array_filter($articles, fn($a) => (int) $a['is_published'] === 1));
+$topicCounts = array_fill_keys(array_keys(KB_TOPICS), 0);   // articles per topic, for the filter chips
+foreach ($articles as $a) {
+    $topicCounts[$a['topic']] = ($topicCounts[$a['topic']] ?? 0) + 1;
+}
+$topicsUsed = count(array_filter($topicCounts));
 $self = url('admin/knowledge.php');
 $err = static fn(string $k): string => isset($errors[$k])
     ? '<p class="field-error" id="kb-' . e($k) . '-err" role="alert">' . icon('alert-circle', 14) . ' ' . e($errors[$k]) . '</p>' : '';
@@ -75,15 +80,36 @@ require __DIR__ . '/../includes/header.php';
   <div class="hero-actions">
     <a class="btn btn-hero" href="<?= e(url_with('admin/knowledge.php', ['add' => 1])) ?>" data-modal-open="kb-dialog" data-modal-mode="add"
        data-modal-fill='{"id":0,"title":"","topic":"howto","body":"","keywords":"","is_published":true}'><?= icon('file-plus', 15) ?> Add article</a>
+    <a class="btn btn-hero btn-hero-ghost" href="<?= e(url('help.php')) ?>"><?= icon('eye', 15) ?> View on Help</a>
   </div>
 </div>
 
-<div class="list-head">
-  <p class="muted no-margin"><?= count($articles) ?> article<?= count($articles) === 1 ? '' : 's' ?> · <?= $published ?> published ·
-    <a href="<?= e(url('help.php')) ?>">See them on Help</a></p>
-  <span class="search-field"><?= icon('search', 16) ?><label for="kb-find" class="visually-hidden">Find an article</label>
+<div class="stats stats-cols-4 kb-stats">
+  <?php foreach ([[count($articles), 'Articles', 'book-open', 'info', 'Written so far'],
+                  [$published, 'Published', 'check-circle', 'ok', 'On Help and suggested'],
+                  [count($articles) - $published, 'Hidden', 'eye-off', '', 'Only here, not on Help'],
+                  [$topicsUsed, 'Topics', 'layers', 'progress', 'of ' . count(KB_TOPICS) . ' have articles']] as [$n, $label, $ic, $tone, $detail]): ?>
+    <div class="stat">
+      <span class="stat-icon<?= $tone ? ' stat-icon-' . $tone : '' ?>"><?= icon($ic, 18) ?></span>
+      <span class="stat-text"><span class="stat-num"><?= (int) $n ?></span><span class="stat-label"><?= e($label) ?></span>
+        <span class="stat-detail"><?= e($detail) ?></span></span>
+    </div>
+  <?php endforeach; ?>
+</div>
+
+<?php if ($articles): ?>
+<div class="panel kb-toolbar">
+  <div class="kb-topic-chips" role="group" aria-label="Show a topic" data-kb-topics>
+    <button type="button" class="kb-chip is-active" data-kb-topic="" aria-pressed="true">All <span class="count"><?= count($articles) ?></span></button>
+    <?php foreach (KB_TOPICS as $tk => [$tLabel, $tIcon]): if (!$topicCounts[$tk]) continue; ?>
+      <button type="button" class="kb-chip" data-kb-topic="<?= e($tk) ?>" aria-pressed="false"><?= icon($tIcon, 14) ?> <?= e($tLabel) ?>
+        <span class="count"><?= (int) $topicCounts[$tk] ?></span></button>
+    <?php endforeach; ?>
+  </div>
+  <span class="search-field kb-search"><?= icon('search', 16) ?><label for="kb-find" class="visually-hidden">Find an article</label>
     <input id="kb-find" type="search" placeholder="Find an article…" data-filter="#kb-table tbody tr" autocomplete="off"></span>
 </div>
+<?php endif; ?>
 
 <?php if (!$articles): ?>
   <div class="empty panel empty-state">
@@ -98,10 +124,11 @@ require __DIR__ . '/../includes/header.php';
       <th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
     <tbody>
     <?php foreach ($articles as $a): $aid = (int) $a['id']; $on = (int) $a['is_published'] === 1; ?>
-      <tr id="kb-row-<?= $aid ?>" data-search="<?= e(mb_strtolower($a['title'] . ' ' . $a['keywords'] . ' ' . $a['body'])) ?>"<?= $on ? '' : ' class="is-off"' ?>>
+      <tr id="kb-row-<?= $aid ?>" data-topic="<?= e($a['topic']) ?>" data-search="<?= e(mb_strtolower($a['title'] . ' ' . $a['keywords'] . ' ' . $a['body'])) ?>"<?= $on ? '' : ' class="is-off"' ?>>
         <td data-label="Article" class="cell-main"><strong><?= e($a['title']) ?></strong>
           <span class="muted small kb-snippet"><?= e(kb_snippet((string) $a['body'], 110)) ?></span></td>
-        <td data-label="Topic" class="cell-inline"><?= e(KB_TOPICS[$a['topic']][0] ?? $a['topic']) ?></td>
+        <td data-label="Topic" class="cell-inline"><span class="topic-chip topic-<?= e($a['topic']) ?>"><?= icon(KB_TOPICS[$a['topic']][1] ?? 'book-open', 13) ?>
+          <?= e(KB_TOPICS[$a['topic']][0] ?? $a['topic']) ?></span></td>
         <td data-label="Status"><?= $on ? '<span class="badge badge-ok">Published</span>' : '<span class="badge badge-off">Hidden</span>' ?></td>
         <td data-label="Last changed" class="small cell-inline"><?= time_tag((string) $a['updated_at']) ?><?= $a['updated_name'] ? ' · ' . e($a['updated_name']) : '' ?></td>
         <td class="cell-full">
@@ -120,7 +147,7 @@ require __DIR__ . '/../includes/header.php';
     </tbody>
   </table>
 </div>
-<p class="empty" id="no-results" hidden>No articles match your search.</p>
+<div class="empty panel kb-none" id="no-results" hidden><?= icon('search', 20) ?> No articles match. Try other words or another topic.</div>
 <?php endif; ?>
 
 <dialog class="cat-dialog kb-dialog" id="kb-dialog" aria-labelledby="kb-dialog-title" data-modal data-modal-params="add,edit"<?= $dialog ? ' open data-autoshow' : '' ?>>

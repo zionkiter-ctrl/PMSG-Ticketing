@@ -114,36 +114,41 @@ $nav = 'help';
 require __DIR__ . '/includes/header.php';
 ?>
 <?= back_button('dashboard.php') ?>
-<div class="page-head">
-  <div>
-    <p class="eyebrow">Help centre</p>
-    <h1>FAQs</h1>
+<?php /* Help centre header (2026-12-02): the navy banner like every other page, with the search in it - the first
+         thing people want here. app.js filters the answers as you type (without JavaScript every answer is listed). */ ?>
+<div class="page-head dash-hero help-hero">
+  <div class="help-hero-text">
+    <p class="eyebrow">Help centre · FAQs</p>
+    <h1>How can we help?</h1>
     <p class="sub">Answers to common questions about raising and following tickets. Search, or browse by topic.</p>
+    <div class="help-search" data-help-search hidden>
+      <label for="help-q" class="visually-hidden">Search the help centre</label>
+      <span class="search-field search-field-lg"><?= icon('search', 18) ?>
+        <input id="help-q" type="search" placeholder="Search for an answer, e.g. screenshot, approval, password" autocomplete="off"></span>
+      <nav class="help-topics" aria-label="Topics">
+        <?php foreach ($topics as $tKey => [$tTitle, $tIcon, $tFaqs]): ?>
+          <a href="#topic-<?= e($tKey) ?>"><?= icon($tIcon, 15) ?> <?= e($tTitle) ?> <span class="count"><?= count($tFaqs) ?></span></a>
+        <?php endforeach; ?>
+      </nav>
+    </div>
   </div>
   <div class="hero-actions">
-    <?php if ($canManageKb): ?><a class="btn btn-quiet" href="<?= e(url('admin/knowledge.php')) ?>"><?= icon('file-pen', 16) ?> Manage articles</a><?php endif; ?>
-    <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a>
+    <?php if ($canManageKb): ?><a class="btn btn-hero btn-hero-ghost" href="<?= e(url('admin/knowledge.php')) ?>"><?= icon('file-pen', 16) ?> Manage articles</a><?php endif; ?>
+    <a class="btn btn-hero" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a>
   </div>
-</div>
-
-<?php /* Search box: app.js filters the answers as you type (without JavaScript every answer is simply listed). */ ?>
-<div class="help-search panel" data-help-search hidden>
-  <label for="help-q" class="visually-hidden">Search the help centre</label>
-  <span class="search-field search-field-lg"><?= icon('search', 18) ?>
-    <input id="help-q" type="search" placeholder="Search for an answer, e.g. screenshot, approval, password" autocomplete="off"></span>
-  <nav class="help-topics" aria-label="Topics">
-    <?php foreach ($topics as $tKey => [$tTitle, $tIcon]): ?>
-      <a href="#topic-<?= e($tKey) ?>"><?= icon($tIcon, 15) ?> <?= e($tTitle) ?></a>
-    <?php endforeach; ?>
-  </nav>
-  <p class="help-none" data-help-none hidden>No answers match. <a href="<?= e(url('tickets/new.php')) ?>">Ask the team with a ticket →</a></p>
 </div>
 
 <div class="help-layout">
   <div class="help-main">
+    <div class="panel help-none" data-help-none hidden role="status">
+      <span class="help-none-icon"><?= icon('search', 22) ?></span>
+      <span><strong>No answers match.</strong> Try other words, or ask the team.</span>
+      <a class="btn btn-sm" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 14) ?> Create a ticket</a>
+    </div>
     <?php foreach ($topics as $tKey => [$tTitle, $tIcon, $faqs]): ?>
       <section class="panel help-topic" id="topic-<?= e($tKey) ?>" aria-labelledby="t-<?= e($tKey) ?>" data-help-topic>
-        <h2 id="t-<?= e($tKey) ?>" class="help-h2"><span class="help-topic-icon"><?= icon($tIcon, 18) ?></span><?= e($tTitle) ?></h2>
+        <h2 id="t-<?= e($tKey) ?>" class="help-h2"><span class="help-topic-icon"><?= icon($tIcon, 18) ?></span><?= e($tTitle) ?>
+          <span class="help-topic-count"><?= count($faqs) ?> answer<?= count($faqs) === 1 ? '' : 's' ?></span></h2>
         <div class="faq-list">
           <?php foreach ($faqs as [$kbId, $q, $a]): ?>
             <details class="faq" data-faq<?= $kbId ? ' id="kb-' . (int) $kbId . '"' : '' ?>>
@@ -154,6 +159,14 @@ require __DIR__ . '/includes/header.php';
         </div>
       </section>
     <?php endforeach; ?>
+    <?php /* The last card of the column: it takes any room left beside the side column, with something useful. */ ?>
+    <section class="panel help-cta" aria-labelledby="cta-title">
+      <span class="help-cta-icon"><?= icon('message', 24) ?></span>
+      <h2 id="cta-title">Still need help?</h2>
+      <p>Tell the right team what is wrong. You can follow every update on the ticket, and you get an email when
+        something changes.</p>
+      <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a>
+    </section>
   </div>
 
   <div class="help-side">
@@ -189,12 +202,13 @@ require __DIR__ . '/includes/header.php';
     </section>
 
     <section class="panel help-tips" aria-labelledby="tips-title">
+      <span class="help-cta-icon"><?= icon('file-pen', 22) ?></span>
       <h2 id="tips-title" class="help-h2">Writing a good ticket</h2>
-      <ul>
-        <li>One clear subject, e.g. "Printer on 2nd floor is jammed".</li>
-        <li>What happened, when, and what you already tried.</li>
-        <li>The exact error message, or a screenshot.</li>
-        <li>For approvals: why you need it.</li>
+      <ul class="help-check">
+        <?php foreach (['One clear subject, e.g. "Printer on 2nd floor is jammed".', 'What happened, when, and what you already tried.',
+                        'The exact error message, or a screenshot.', 'For approvals: why you need it.'] as $tip): ?>
+          <li><?= icon('check-circle', 16) ?><span><?= e($tip) ?></span></li>
+        <?php endforeach; ?>
       </ul>
     </section>
   </div>
