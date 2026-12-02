@@ -169,15 +169,6 @@ require __DIR__ . '/includes/header.php';
       </ul>
     </section>
 
-    <section class="panel" aria-labelledby="status-title">
-      <h2 id="status-title" class="help-h2">What the statuses mean</h2>
-      <dl class="help-statuses">
-        <?php foreach ($statuses as $st => $meaning): ?>
-          <dt><?= status_badge($st, true) ?></dt><dd><?= e($meaning) ?></dd>
-        <?php endforeach; ?>
-      </dl>
-    </section>
-
     <section class="panel" id="how-tickets-work" aria-labelledby="prio-title">
       <h2 id="prio-title" class="help-h2">Priorities and due times</h2>
       <dl class="help-statuses">
@@ -208,4 +199,15 @@ require __DIR__ . '/includes/header.php';
     </section>
   </div>
 </div>
+
+<?php /* Full width under both columns (2026-12-02): the long status list flows in columns instead of making the
+         side column far longer than the FAQs. */ ?>
+<section class="panel help-status-wide" id="statuses" aria-labelledby="status-title">
+  <h2 id="status-title" class="help-h2">What the statuses mean</h2>
+  <dl class="help-status-grid">
+    <?php foreach ($statuses as $st => $meaning): ?>
+      <div><dt><?= status_badge($st, true) ?></dt><dd><?= e($meaning) ?></dd></div>
+    <?php endforeach; ?>
+  </dl>
+</section>
 <?php require __DIR__ . '/includes/footer.php'; ?>

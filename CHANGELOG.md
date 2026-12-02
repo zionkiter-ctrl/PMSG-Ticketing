@@ -2,6 +2,13 @@
 
 ## Card layout and motion (2026-12-02, evening)
 
+- **FAQs page rearranged:** FAQ topics on the left; Who does what, Priorities and due times and Writing a good
+  ticket on the right; both columns end level. "What the statuses mean" is a full-width card below, in columns.
+- **Every page:** the page header, stat and shortcut cards, panels, tables, notices and empty states fade up when
+  the page opens (cards in a quick wave, each column in its own wave; on phones the ticket cards too).
+- **Numbers count up everywhere:** stat cards, report figures (12, 85%, 2.5 h), tab counts, the dashboard workload
+  and chart values. The real number is in the page from the start; nothing moves for people who ask for less motion.
+
 - **Cards stay level:** cards side by side are the same height and their content uses the space (Reports, Settings,
   Backups, asset page, both dashboards; stat and shortcut cards). The admin dashboard has two columns that stack on
   their own: Team workload + chart on the left, Due soon + Recent activity on the right; Recent activity shows as

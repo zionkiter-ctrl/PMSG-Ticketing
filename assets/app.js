@@ -1687,22 +1687,41 @@
     });
     document.addEventListener('submit', function (ev) { if (!manage.contains(ev.target)) leaving = true; });
   }
-  // ---- Stat cards: whole numbers count up from 0 when the page opens (about 0.7 s, slowing down at the end).
-  // The final number is in the page from the start (screen readers and no-JavaScript see it); skipped for people
-  // who ask for less motion, and for numbers that are not plain counts (percentages, "—", times). ----
+  // ---- Numbers count up when a page opens (about 0.8 s, slowing down at the end): stat cards, report figures
+  // (12, 85%, 2.5 h, 4.3 / 5), tab counts, the dashboard workload and chart values. Only the first number of each
+  // element is animated and its text after it is kept; the real value is in the page from the start (screen readers
+  // and no-JavaScript see it). Skipped for people who ask for less motion, and for 0 and "—". ----
   if (window.requestAnimationFrame && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-    $$('.stat-num').forEach(function (el, i) {
-      var txt = el.textContent.trim();
-      if (!/^\d{1,5}$/.test(txt) || txt === '0') return;
-      var end = parseInt(txt, 10), start = null, dur = 700, delay = Math.min(i, 6) * 45;
-      el.setAttribute('aria-label', txt);
+    var COUNT_SEL = '.stat-num, .tabs .count, .seg .count, .workload-table .num strong, .hbar-value, .rep-stats .stat-num';
+    var firstText = function (el) {
+      for (var n = el.firstChild; n; n = n.nextSibling) {
+        if (n.nodeType === 3 && n.nodeValue.trim() !== '') return n;
+      }
+      return null;
+    };
+    var counted = 0;
+    $$(COUNT_SEL, document.getElementById('main') || document).forEach(function (el) {
+      if (el.closest('dialog, [hidden]')) return;
+      var node = firstText(el);
+      if (!node) return;
+      var m = /^(\s*)(\d{1,6})(\.\d{1,2})?(\D{0,8})$/.exec(node.nodeValue);
+      if (!m || /\d/.test(m[4])) return;
+      var end = parseFloat(m[2] + (m[3] || ''));
+      if (!end) return;
+      var dec = m[3] ? m[3].length - 1 : 0, original = node.nodeValue;
+      var delay = Math.min(counted++, 8) * 45 + 90, dur = 800, start = null;
+      if (!el.hasAttribute('aria-label') && el.children.length === 0) el.setAttribute('aria-label', el.textContent.trim());
+      var labelled = el.hasAttribute('aria-label');
       var tick = function (now) {
         if (start === null) start = now + delay;
         var t = Math.min(1, Math.max(0, (now - start) / dur));
-        el.textContent = String(Math.round(end * (1 - Math.pow(1 - t, 3))));
-        if (t < 1) requestAnimationFrame(tick); else { el.textContent = txt; el.removeAttribute('aria-label'); }
+        var v = end * (1 - Math.pow(1 - t, 3));
+        node.nodeValue = m[1] + (dec ? v.toFixed(dec) : String(Math.round(v))) + m[4];
+        if (t < 1) { requestAnimationFrame(tick); return; }
+        node.nodeValue = original;
+        if (labelled && el.children.length === 0) el.removeAttribute('aria-label');
       };
-      el.textContent = '0';
+      node.nodeValue = m[1] + (dec ? (0).toFixed(dec) : '0') + m[4];
       requestAnimationFrame(tick);
     });
   }
