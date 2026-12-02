@@ -3297,3 +3297,29 @@ details[open] > summary ~ * { animation: pmsg-fade .2s ease both; }
 .asset-tickets li:last-child { border-bottom: 0; padding-bottom: 0; }
 .asset-tickets li > .small { flex-basis: 100%; }
 .kb-table .dept-action-row { flex-wrap: nowrap; }
+
+/* ---------- Scrollbars (2026-12-02): thin, on a transparent track, in light and dark mode ----------
+   Page, tables, lists and dialogs: a slim grey thumb that darkens on hover (WebKit) and no grey gutter.
+   The dark sidebar: invisible until the pointer or keyboard focus is in the menu, then a faint white thumb.
+   Bars that are meant to be hidden (tab strips) keep their own scrollbar-width: none. */
+:root { --scroll-thumb: rgba(93, 107, 126, .38); --scroll-thumb-hover: rgba(93, 107, 126, .62); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --scroll-thumb: rgba(230, 234, 242, .22); --scroll-thumb-hover: rgba(230, 234, 242, .4); }
+}
+:root[data-theme="dark"] { --scroll-thumb: rgba(230, 234, 242, .22); --scroll-thumb-hover: rgba(230, 234, 242, .4); }
+html { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+* { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); background-clip: padding-box; }
+.sidebar-nav { scrollbar-color: transparent transparent; transition: scrollbar-color .2s; }
+.sidebar-nav:hover, .sidebar-nav:focus-within { scrollbar-color: rgba(255, 255, 255, .28) transparent; }
+.sidebar-nav::-webkit-scrollbar-thumb { background: transparent; background-clip: padding-box; }
+.sidebar-nav:hover::-webkit-scrollbar-thumb, .sidebar-nav:focus-within::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .28); background-clip: padding-box; }
+
+/* Long dialogs (Add / Edit user with Expertise): the title and the Save / Cancel buttons stay in view while the
+   middle scrolls; the dialog's own scrollbar sits inside the rounded corners. */
+.cat-dialog[open] { max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; }
+.user-dialog .cat-dialog-head { position: sticky; top: 0; z-index: 2; margin: -20px -22px 0; padding: 20px 22px 10px; background: var(--surface); }
+.user-dialog .cat-dialog-foot { position: sticky; bottom: 0; z-index: 2; margin: 18px -22px -18px; padding: 14px 22px 18px; background: var(--surface); }
