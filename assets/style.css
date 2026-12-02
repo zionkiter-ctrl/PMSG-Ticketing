@@ -3447,3 +3447,134 @@ html { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; 
   .workload-table td[data-label]::before { content: none; }
   .workload-wrap { margin: 0 -16px -16px; }
 }
+
+/* ===================== Layout and motion pass (2026-12-02) =====================
+   Layout: cards that sit side by side are the same height, and the content inside them uses the space, so a card
+   that gets more data never leaves a gap beside or below its neighbours.
+   Motion: one set of timings for the whole system (motion tokens), transform and opacity only (nothing jumps or
+   reflows), decelerate when something arrives and accelerate when it leaves, hover lifts of at most 2 px,
+   and nothing at all for people who ask their system for less motion. */
+:root {
+  --ease-out: cubic-bezier(.16, 1, .3, 1);        /* arriving: quick start, soft landing */
+  --ease-in: cubic-bezier(.5, 0, .75, 0);          /* leaving */
+  --ease-std: cubic-bezier(.4, 0, .2, 1);          /* moving from one state to another */
+  --dur-1: 120ms; --dur-2: 200ms; --dur-3: 320ms; --dur-4: 520ms;
+  --stagger: 45ms;
+}
+@supports (interpolate-size: allow-keywords) { :root { interpolate-size: allow-keywords; } }
+
+/* ---------- Equal-height cards ---------- */
+.stats, .quick-grid, .rep-stats { align-items: stretch; }
+.stats > .stat, .quick-grid > .quick-card { height: 100%; }
+.stats-5 .stat .stat-text { display: flex; flex-direction: column; flex: 1; }
+.stats-5 .stat .stat-detail { margin-top: auto; }
+
+:is(.rep-grid, .settings-grid, .backup-help, .asset-view, .dash-grid) { align-items: stretch; }
+:is(.rep-grid, .settings-grid, .backup-help, .asset-view) > .panel { display: flex; flex-direction: column; }
+:is(.rep-grid, .backup-help) > .panel > :last-child { margin-bottom: 0; }
+.rep-grid > .panel > .hbars, .rep-grid > .panel > .trend { flex: 1; }
+.rep-grid > .panel > p.muted:only-of-type { margin: auto 0; text-align: center; }   /* "No tickets in this period." */
+.dash-grid > .panel, .dash-grid > .dash-side, .dash-side > .panel { display: flex; flex-direction: column; }
+.dash-side { display: flex; flex-direction: column; }
+.dash-side > .panel { flex: 1; }
+.recent-panel .recent-list, .faq-dash .faq-dash-list { flex: 1; }
+.faq-dash-more { margin-top: auto; }
+
+/* Admin dashboard: two columns that stack independently and end level */
+.dash-admin-grid { align-items: stretch; }
+.dash-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.dash-col > .panel { margin: 0; display: flex; flex-direction: column; }
+.dash-col > .panel:last-child { flex: 1; }
+.dash-col > .panel > .panel-head { flex: none; }
+.dash-workload > .workload-wrap, .dash-due > .due-list, .dash-activity > .activity-list { flex: 1; }
+.dash-due > .recent-empty, .dash-activity > .recent-empty { flex: 1; justify-content: center; align-self: stretch; margin: 0; padding: 18px 0; }
+.dash-due > .recent-empty { display: flex; align-items: center; }
+/* The 14-day chart grows with its card instead of leaving space under it */
+.dash-trend .trend { flex: 1; min-height: 150px; }
+.dash-trend .trend-main { display: flex; flex-direction: column; }
+.dash-trend .trend-plot { flex: 1; height: auto; min-height: 150px; max-height: 300px; }
+.dash-trend .trend { align-content: center; }
+.dash-trend .trend-y { height: auto; padding-bottom: 22px; }
+@media (max-width: 1100px) { .dash-col > .panel:last-child { flex: none; } }
+
+/* ---------- Motion: arriving content ---------- */
+/* Cards fade up in a quick wave when a page opens, then the panels below them; pure CSS, so it starts with the
+   first paint and needs no script. Rows of a list are not animated (they would only slow reading down). */
+:is(.stats, .quick-grid, .rep-stats) > * { animation: pmsg-rise var(--dur-4) var(--ease-out) both; }
+:is(.stats, .quick-grid, .rep-stats) > :nth-child(2) { animation-delay: calc(1 * var(--stagger)); }
+:is(.stats, .quick-grid, .rep-stats) > :nth-child(3) { animation-delay: calc(2 * var(--stagger)); }
+:is(.stats, .quick-grid, .rep-stats) > :nth-child(4) { animation-delay: calc(3 * var(--stagger)); }
+:is(.stats, .quick-grid, .rep-stats) > :nth-child(5) { animation-delay: calc(4 * var(--stagger)); }
+:is(.stats, .quick-grid, .rep-stats) > :nth-child(n+6) { animation-delay: calc(5 * var(--stagger)); }
+:is(.dash-col, .rep-grid, .settings-grid, .dash-grid, .backup-help, .asset-view) > :is(.panel, .dash-side),
+#main > .panel, #main > .table-wrap, #main > .attention-panel, #main > form.panel {
+  animation: pmsg-rise var(--dur-4) var(--ease-out) calc(3 * var(--stagger)) both; }
+.dash-col > .panel + .panel, .dash-col + .dash-col > .panel { animation-delay: calc(5 * var(--stagger)); }
+.dash-col + .dash-col > .panel + .panel { animation-delay: calc(6 * var(--stagger)); }
+
+/* Charts draw themselves: bars grow from their base */
+@keyframes pmsg-grow-x { from { transform: scaleX(0); } }
+@keyframes pmsg-grow-y { from { transform: scaleY(0); } }
+.hbar-track rect { transform-box: fill-box; transform-origin: left center; animation: pmsg-grow-x .7s var(--ease-out) .12s both; }
+.trend-plot rect { transform-box: fill-box; transform-origin: center bottom; animation: pmsg-grow-y .7s var(--ease-out) both; }
+.trend-plot rect:nth-of-type(2n) { animation-delay: .06s; }
+
+/* ---------- Motion: hover and press ---------- */
+.panel { transition: box-shadow var(--dur-3) var(--ease-std), border-color var(--dur-3) var(--ease-std); }
+.stat, .quick-card { transition: transform var(--dur-2) var(--ease-out), box-shadow var(--dur-3) var(--ease-std), border-color var(--dur-2) var(--ease-std), background-color var(--dur-2) var(--ease-std); }
+.stat-link:hover, .quick-card:hover { transform: translateY(-2px); }
+.stat-link:active, .quick-card:active { transform: translateY(0) scale(.99); transition-duration: var(--dur-1); }
+.stat-icon, .quick-icon { transition: background-color var(--dur-2) var(--ease-std), transform var(--dur-3) var(--ease-out); }
+.stat-link:hover .stat-icon, .quick-card:hover .quick-icon { transform: scale(1.06); }
+.btn { transition: background-color var(--dur-2) var(--ease-std), border-color var(--dur-2) var(--ease-std), color var(--dur-2) var(--ease-std),
+  box-shadow var(--dur-2) var(--ease-std), transform var(--dur-1) var(--ease-std); }
+.btn:active:not(:disabled) { transform: scale(.97); }
+tbody tr, tbody td { transition: background-color var(--dur-2) var(--ease-std); }
+:is(.due-row, .activity-row, .recent-row, .row-menu-item, .nav-item, .tabs a, .seg a, .link-btn, .panel-link) {
+  transition: background-color var(--dur-2) var(--ease-std), color var(--dur-2) var(--ease-std), box-shadow var(--dur-2) var(--ease-std); }
+.panel-link .icon, .quick-arrow { transition: transform var(--dur-2) var(--ease-out); }
+.panel-link:hover .icon { transform: translateX(2px); }
+input, select, textarea { transition: border-color var(--dur-2) var(--ease-std), box-shadow var(--dur-2) var(--ease-std), background-color var(--dur-2) var(--ease-std); }
+.badge { transition: background-color var(--dur-2) var(--ease-std), color var(--dur-2) var(--ease-std); }
+.check-chip { transition: border-color var(--dur-2) var(--ease-std), background-color var(--dur-2) var(--ease-std), transform var(--dur-1) var(--ease-std); }
+.check-chip:active { transform: scale(.97); }
+
+/* ---------- Motion: dialogs open and close smoothly (scale + fade, the page dims) ---------- */
+.cat-dialog {
+  opacity: 0; transform: translateY(10px) scale(.97);
+  transition: opacity var(--dur-2) var(--ease-in), transform var(--dur-2) var(--ease-in),
+              overlay var(--dur-2) var(--ease-in) allow-discrete, display var(--dur-2) var(--ease-in) allow-discrete;
+}
+.cat-dialog[open] { animation: none; opacity: 1; transform: none;
+  transition: opacity var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out),
+              overlay var(--dur-3) allow-discrete, display var(--dur-3) allow-discrete; }
+@starting-style { .cat-dialog[open] { opacity: 0; transform: translateY(10px) scale(.97); } }
+.cat-dialog::backdrop { background-color: rgba(10, 20, 32, 0); backdrop-filter: blur(0); transition: background-color var(--dur-3) var(--ease-std),
+  backdrop-filter var(--dur-3) var(--ease-std), overlay var(--dur-3) allow-discrete, display var(--dur-3) allow-discrete; }
+.cat-dialog[open]::backdrop { background-color: rgba(10, 20, 32, .5); backdrop-filter: blur(2px); }
+@starting-style { .cat-dialog[open]::backdrop { background-color: rgba(10, 20, 32, 0); backdrop-filter: blur(0); } }
+
+/* ---------- Motion: folding boxes open and close by height (browsers that can; others just open) ---------- */
+@supports selector(::details-content) {
+  details::details-content { block-size: 0; overflow: clip;
+    transition: block-size var(--dur-3) var(--ease-std), content-visibility var(--dur-3) var(--ease-std) allow-discrete; }
+  details[open]::details-content { block-size: auto; }
+  details[open] > summary ~ * { animation: none; }
+  details:is(.row-menu, .bell-menu, .profile-menu, [data-dropdown])::details-content { block-size: auto; transition: none; overflow: visible; }
+  details:has(details[open][data-dropdown])::details-content { overflow: visible; }   /* a menu open inside it is never cut off */
+}
+
+/* ---------- Motion: small things that change ---------- */
+.bulk-bar.is-active { animation: pmsg-rise var(--dur-3) var(--ease-out) both; }
+.manage form.is-dirty > label::after { animation: pmsg-fade var(--dur-2) var(--ease-out) both; }
+.stat-num { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.stats, .quick-grid, .rep-stats) > *, :is(.dash-col, .rep-grid, .settings-grid, .dash-grid, .backup-help, .asset-view) > :is(.panel, .dash-side),
+  #main > .panel, #main > .table-wrap, #main > .attention-panel, #main > form.panel { animation: none; }
+  .hbar-track rect, .trend-plot rect, .bulk-bar.is-active, .manage form.is-dirty > label::after { animation: none; }
+  .stat-link:hover, .quick-card:hover, .stat-link:active, .quick-card:active, .btn:active:not(:disabled), .check-chip:active,
+  .stat-link:hover .stat-icon, .quick-card:hover .quick-icon, .panel-link:hover .icon { transform: none; }
+  .cat-dialog, .cat-dialog[open], .cat-dialog::backdrop { transition: none; }
+  details::details-content { transition: none; }
+}

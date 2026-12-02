@@ -1687,4 +1687,23 @@
     });
     document.addEventListener('submit', function (ev) { if (!manage.contains(ev.target)) leaving = true; });
   }
+  // ---- Stat cards: whole numbers count up from 0 when the page opens (about 0.7 s, slowing down at the end).
+  // The final number is in the page from the start (screen readers and no-JavaScript see it); skipped for people
+  // who ask for less motion, and for numbers that are not plain counts (percentages, "—", times). ----
+  if (window.requestAnimationFrame && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    $$('.stat-num').forEach(function (el, i) {
+      var txt = el.textContent.trim();
+      if (!/^\d{1,5}$/.test(txt) || txt === '0') return;
+      var end = parseInt(txt, 10), start = null, dur = 700, delay = Math.min(i, 6) * 45;
+      el.setAttribute('aria-label', txt);
+      var tick = function (now) {
+        if (start === null) start = now + delay;
+        var t = Math.min(1, Math.max(0, (now - start) / dur));
+        el.textContent = String(Math.round(end * (1 - Math.pow(1 - t, 3))));
+        if (t < 1) requestAnimationFrame(tick); else { el.textContent = txt; el.removeAttribute('aria-label'); }
+      };
+      el.textContent = '0';
+      requestAnimationFrame(tick);
+    });
+  }
 })();

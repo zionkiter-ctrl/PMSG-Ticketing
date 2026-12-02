@@ -1,5 +1,18 @@
 # Changelog
 
+## Card layout and motion (2026-12-02, evening)
+
+- **Cards stay level:** cards side by side are the same height and their content uses the space (Reports, Settings,
+  Backups, asset page, both dashboards; stat and shortcut cards). The admin dashboard has two columns that stack on
+  their own: Team workload + chart on the left, Due soon + Recent activity on the right; Recent activity shows as
+  many changes as fit, and the chart grows a little (at most 300 px) so both columns end level.
+- **Motion** (one set of timings for the whole system, transform and opacity only, nothing for people who ask their
+  device for less motion): cards fade up in a short wave when a page opens, then the panels; stat numbers count up;
+  chart bars grow from their base; cards lift 2 px on hover and press in slightly when clicked; dialogs scale and
+  fade in and out while the page dims; folding boxes (Details, FAQs, Escalate, How these numbers are counted ...)
+  open and close by height; table rows, links, fields and badges change colour smoothly; the bulk action bar and
+  "Not saved" slide in.
+
 ## Admin review: dashboard, away status, bulk actions, asset import, polish (2026-12-02, afternoon)
 
 **Database: migration 016** (`database/migrations/016_agent_away.sql`, after 015) for "Away until". Everything else

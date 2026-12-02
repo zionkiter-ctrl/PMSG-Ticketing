@@ -297,10 +297,17 @@ $showStats = $isEmployee ? $canSeeOwn : ($staffQueue || $approvals !== null);
     require_once __DIR__ . '/includes/report_ui.php';
     $workload = dash_workload();
     $dueSoon = dash_due_soon();
-    $activity = dash_activity();
+    // Recent activity shows as many changes as fit beside the left column (workload + chart), so both columns end
+    // level without stretching anything far: about 74 px per person, 62 px per due ticket, 82 px per change.
+    $leftHeight = 120 + count($workload) * 74 + 20 + 330;
+    $dueHeight = $dueSoon ? 80 + count($dueSoon) * 62 : 150;
+    $activity = dash_activity(max(4, min(15, intdiv($leftHeight - $dueHeight - 20 - 80, 82))));
     $maxOpen = max(1, ...array_map(fn($w) => $w['open_count'], $workload ?: [['open_count' => 0]]));
 ?>
 <div class="dash-admin-grid">
+  <?php /* Two columns that stack on their own, so a long list never leaves a hole beside a short card;
+           the last card of each column stretches so both columns end level. */ ?>
+  <div class="dash-col">
   <section class="panel dash-workload" aria-labelledby="workload-title">
     <div class="panel-head">
       <h2 id="workload-title">Team workload</h2>
@@ -334,6 +341,15 @@ $showStats = $isEmployee ? $canSeeOwn : ($staffQueue || $approvals !== null);
     <?php endif; ?>
   </section>
 
+  <section class="panel dash-trend" aria-labelledby="trend-title">
+    <div class="panel-head">
+      <h2 id="trend-title">Last <?= DASH_TREND_DAYS ?> days</h2>
+      <a class="panel-link" href="<?= e(url('admin/reports.php')) ?>">Reports<?= icon('chevron-right', 15) ?></a>
+    </div>
+    <?= chart_trend(dash_trend()) ?>
+  </section>
+  </div>
+  <div class="dash-col">
   <section class="panel dash-due" aria-labelledby="due-title">
     <div class="panel-head">
       <h2 id="due-title">Due soon or overdue</h2>
@@ -354,14 +370,6 @@ $showStats = $isEmployee ? $canSeeOwn : ($staffQueue || $approvals !== null);
     <?php endif; ?>
   </section>
 
-  <section class="panel dash-trend" aria-labelledby="trend-title">
-    <div class="panel-head">
-      <h2 id="trend-title">Last <?= DASH_TREND_DAYS ?> days</h2>
-      <a class="panel-link" href="<?= e(url('admin/reports.php')) ?>">Reports<?= icon('chevron-right', 15) ?></a>
-    </div>
-    <?= chart_trend(dash_trend()) ?>
-  </section>
-
   <section class="panel dash-activity" aria-labelledby="activity-title">
     <div class="panel-head">
       <h2 id="activity-title">Recent activity</h2>
@@ -380,6 +388,7 @@ $showStats = $isEmployee ? $canSeeOwn : ($staffQueue || $approvals !== null);
       </ul>
     <?php endif; ?>
   </section>
+  </div>
 </div>
 <?php endif; ?>
 <?php endif; ?>
