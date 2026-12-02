@@ -227,7 +227,9 @@ function event_text(array $ev, bool $forRequester): string
                               . ' to ' . e(status_label($new, $forRequester)),
         'assigned'         => $new === ''
                               ? $who . ' unassigned ' . e($old)
-                              : $who . ' assigned the ticket to <strong>' . e($new) . '</strong>',
+                              : (!isset($ev['actor_name'])   // no person: auto-assign by expertise (migration 015)
+                                  ? 'Assigned automatically to <strong>' . e($new) . '</strong>, the specialist for this kind of ticket'
+                                  : $who . ' assigned the ticket to <strong>' . e($new) . '</strong>'),
         'priority_changed' => $who . ' changed the priority from ' . e(priority_label($old)) . ' to ' . e(priority_label($new)),
         'category_changed' => $who . ' changed the category from ' . e($old) . ' to ' . e($new),
         'approval_requested' => 'This request needs IT Manager/Admin approval before it goes to '

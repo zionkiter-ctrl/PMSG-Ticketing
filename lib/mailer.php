@@ -174,6 +174,52 @@ function mailbox_get(string $id): ?array
     return mailbox_parse((string) file_get_contents($file)) + ['id' => $id, 'saved' => date('Y-m-d H:i:s', (int) filemtime($file))];
 }
 
+// ---- New-mail alert for admins (2026-12-02): a count on "Test Mailbox" in the menu and a pop-up when an email
+// arrives. Each admin's "seen up to" mark is the newest file name they had when they last opened the mailbox
+// (names start with the date and time, so they sort by age). Kept in <storage>/mail/.seen-<user id>.
+
+// The newest saved email's file name, or '' when there is none.
+function mailbox_newest(): string
+{
+    $files = glob(mailbox_dir() . DIRECTORY_SEPARATOR . '*.eml') ?: [];
+    return $files ? basename(max($files)) : '';
+}
+
+function mailbox_seen_file(int $userId): string
+{
+    return mailbox_dir() . DIRECTORY_SEPARATOR . '.seen-' . $userId;
+}
+
+// Emails saved since this admin last opened the mailbox (at most 99), with the newest one's subject.
+// Returns ['count' => n, 'newest' => file name, 'subject' => ...].
+function mailbox_unread(int $userId): array
+{
+    $seen = is_file(mailbox_seen_file($userId)) ? trim((string) file_get_contents(mailbox_seen_file($userId))) : '';
+    $files = glob(mailbox_dir() . DIRECTORY_SEPARATOR . '*.eml') ?: [];
+    rsort($files);
+    $count = 0;
+    foreach ($files as $file) {
+        if (strcmp(basename($file), $seen) <= 0 || $count >= 99) {
+            break;
+        }
+        $count++;
+    }
+    $subject = '';
+    if ($count > 0) {
+        $subject = mailbox_parse((string) file_get_contents($files[0], false, null, 0, 200000))['subject'];
+    }
+    return ['count' => $count, 'newest' => $files ? basename($files[0]) : '', 'subject' => $subject];
+}
+
+// Opening the mailbox: everything saved so far counts as seen for this admin.
+function mailbox_mark_seen(int $userId): void
+{
+    $newest = mailbox_newest();
+    if ($newest !== '' && is_dir(mailbox_dir())) {
+        @file_put_contents(mailbox_seen_file($userId), $newest, LOCK_EX);
+    }
+}
+
 function mailbox_clear(): int
 {
     $n = 0;

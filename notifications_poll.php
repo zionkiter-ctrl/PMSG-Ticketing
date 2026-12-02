@@ -45,7 +45,15 @@ $st = db()->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND id
 $st->execute([$uid, $since, $latest]);
 $freshCount = (int) $st->fetchColumn();   // the real number of new ones (the list above stops at 50)
 
+// Admins with email in test mode: new emails in the Test mailbox (count for the menu, newest for the pop-up).
+$mail = null;
+if ($me['role'] === 'admin' && mail_test_mode()) {
+    require_once __DIR__ . '/lib/mailer.php';
+    $mail = mailbox_unread($uid);
+}
+
 echo json_encode([
+    'mail'        => $mail,
     'unread'      => $unread,
     'latest'      => $latest,
     'listHtml'    => bell_list_html(own_notifications($uid, false, 1, 5)),

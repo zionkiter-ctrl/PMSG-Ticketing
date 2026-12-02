@@ -98,12 +98,12 @@ The user said: **add features now, polish the UI later** from UI-REVIEW.md. Cand
 ## 2b. Waiting on the user (to-do list given 2026-11-30)
 
 - **Test plan:** TEST-PLAN.md (2026-12-02) - what to test and how, by role; the user works through it.
-- **Remind the user: auto-assign by expertise (not built).** On 2026-12-02 four ITG specialist accounts were added
-  through User Management for it: itghardware@, itgsoftware@, itgnetwork@, itgmicrosoft@ (Microsoft & Security),
-  all agents of team ITG. Needs a category -> specialist mapping, a rule on ticket creation (after approval), a
-  fallback to the queue when the specialist is inactive, and the user's choice of fixed owner vs. round-robin.
+- **Auto-assign by expertise (built 2026-12-02, needs migration 015).** The user chose: expertise on the user
+  (several specialists per category, least busy gets it), the starting mapping in 015 for itghardware@, itgsoftware@,
+  itgnetwork@, itgmicrosoft@, fallback = stay in the team queue, approval tickets assigned when approved.
+  lib/expertise.php; Expertise list on User Management. **Run 015** in phpMyAdmin after a backup, then TEST-PLAN 4.15-4.19.
 
-0. **Run migrations 013 then 014** (`014_knowledge_assets.sql`: knowledge base and assets). Then add the real assets
+0. **Run migration 015** (`015_agent_expertise.sql`, after a backup). Earlier: **Run migrations 013 then 014** (`014_knowledge_assets.sql`: knowledge base and assets). Then add the real assets
    (Assets page) and review the twelve starting articles (Knowledge Base page).
    Earlier: **Run migration 013** (`database/migrations/013_process_map.sql`, IT Ticketing Process Map) in phpMyAdmin after
    a backup; then fill in Settings > Top Management. Open questions from the workbook review (2026-12-01): People

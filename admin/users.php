@@ -12,6 +12,10 @@ require_once __DIR__ . '/../lib/users_admin.php';
 $canAdd = user_can($me, 'users.create');
 $canEdit = user_can($me, 'users.edit');
 $roleChoices = admin_role_choices($me);
+$expertiseOn = expertise_ready();   // Expertise list, for auto-assign (migration 015)
+$expertiseChoices = $expertiseOn ? expertise_choices() : [];
+// The ticked Expertise boxes as category ids (never anything but numbers).
+$postedExpertise = static fn(): array => array_map('intval', array_filter((array) ($_POST['expertise'] ?? []), 'is_scalar'));
 
 const ROLE_HELP = [
     'employee' => 'Raises tickets and follows their own requests.',
@@ -96,8 +100,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                         must_change_password, temp_password_expires_at)
                      VALUES (?, ?, ?, ?, ?, ?, 1, NOW() + INTERVAL {$tempHours} HOUR)"
                 )->execute([$name, $email, hash_password($temp), $role, $team, $deptId]);
-                audit('user_created', (int) db()->lastInsertId(), "{$email} as {$role}" . ($team ? " ({$team})" : '')
+                $newId = (int) db()->lastInsertId();
+                audit('user_created', $newId, "{$email} as {$role}" . ($team ? " ({$team})" : '')
                       . ($deptId ? ', dept ' . $departments[$deptId]['code'] : ''));
+                if ($expertiseOn) {
+                    save_user_expertise($me, $newId, $role, $team, $postedExpertise());
+                }
                 $newPassword = $temp;
                 $newPasswordFor = $email;
                 $old = [];
@@ -109,6 +117,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         case 'update':
             $error = (string) admin_update_user($me, $id, $_POST, $departments);
+            if ($error === '' && $expertiseOn && ($saved = admin_find_user($id))) {
+                save_user_expertise($me, $id, (string) $saved['role'], $saved['support_group'] ?? null, $postedExpertise());
+            }
             if ($error === '') {
                 flash_set('ok', 'Details saved.');
                 redirect($here());
@@ -188,6 +199,8 @@ $page = min($page, max(1, (int) ceil($total / USERS_PER_PAGE)));
 $rows = array_slice($rows, ($page - 1) * USERS_PER_PAGE, USERS_PER_PAGE);
 $counts = admin_user_counts();
 $held = admin_held_counts();
+$expertiseOf = $expertiseOn ? expertise_names(array_column(array_filter($rows, fn($u) => $u['role'] === 'agent'), 'id')) : [];
+$expertiseIds = static fn(int $uid): array => $expertiseOn ? user_expertise($uid) : [];
 $staffList = staff_members();   // active agents and IT Manager/Admins
 $unitLabel = static function (array $u): string {
     $h = '';
@@ -204,6 +217,7 @@ $fillFor = static fn(array $u): string => json_encode([
     'user_id' => (int) $u['id'], 'full_name' => $u['full_name'], 'email' => $u['email'], 'role' => $u['role'],
     'support_group' => (string) ($u['support_group'] ?? ''), 'department_id' => (string) (int) ($u['department_id'] ?? 0),
     'self' => (int) $u['id'] === (int) $me['id'],   // your own role is locked
+    'expertise[]' => $u['role'] === 'agent' ? $expertiseIds((int) $u['id']) : [],
     'department_id_label' => $u['department_id'] ? trim(($u['department_code'] ?? '') . ' ' . ($u['department_name'] ?? '')) . ' (current)' : '',
 ], JSON_UNESCAPED_UNICODE);
 
@@ -231,7 +245,7 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
   <?php if ($canAdd): ?>
   <div class="hero-actions">
     <a class="btn btn-hero" href="<?= e(url($here(['add' => 1]))) ?>" data-modal-open="user-dialog" data-modal-mode="add"
-       data-modal-fill='{"user_id":0,"full_name":"","email":"","role":"employee","support_group":"","department_id":"0","self":false}'><?= icon('user', 15) ?> Add user</a>
+       data-modal-fill='{"user_id":0,"full_name":"","email":"","role":"employee","support_group":"","department_id":"0","self":false,"expertise[]":[]}'><?= icon('user', 15) ?> Add user</a>
   </div>
   <?php endif; ?>
 </div>
@@ -307,7 +321,11 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
             <br><span class="muted small"><?= email_html((string) $u['email']) ?></span></span>
         </div>
       </td>
-      <td data-label="Role"><span class="role-name"><?= e(role_name((string) $u['role'])) ?></span><span class="role-unit"><?= $unitLabel($u) ?></span></td>
+      <td data-label="Role"><span class="role-name"><?= e(role_name((string) $u['role'])) ?></span><span class="role-unit"><?= $unitLabel($u) ?></span>
+        <?php if (!empty($expertiseOf[$uid])): $ex = $expertiseOf[$uid]; ?>
+          <span class="role-expertise small muted" title="<?= e('Expertise (gets these tickets automatically): ' . implode(', ', $ex)) ?>"><?= icon('wrench', 12) ?>
+            <?= e(implode(', ', array_slice($ex, 0, 3))) ?><?= count($ex) > 3 ? ' +' . (count($ex) - 3) . ' more' : '' ?></span>
+        <?php endif; ?></td>
       <td data-label="Open tickets"><?= $n ? '<strong>' . $n . '</strong>' : '<span class="muted">—</span>' ?></td>
       <td data-label="Status">
         <?php if (!$active): ?><span class="badge badge-off">Inactive</span>
@@ -408,6 +426,27 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
         </select>
       </div>
     </div>
+    <?php if ($expertiseOn && $expertiseChoices):
+          $dlgExpertise = $error !== '' && $dialog ? $postedExpertise() : ($editUser ? user_expertise((int) $editUser['id']) : []); ?>
+    <fieldset class="expertise-pick" data-role-only="agent"<?= $dlgRole === 'agent' ? '' : ' hidden' ?> aria-describedby="u-expertise-hint">
+      <legend>Expertise <span class="muted">(optional)</span></legend>
+      <p class="hint" id="u-expertise-hint">New tickets in the ticked categories go straight to this person (auto-assign).
+        If several people have the same category, the one with the fewest open tickets gets it.</p>
+      <?php foreach ($expertiseChoices as $group => $types): ?>
+        <div class="expertise-team" data-team-only="<?= e($group) ?>"<?= $dlgTeam === '' || $dlgTeam === $group ? '' : ' hidden' ?>>
+          <?php foreach ($types as $type => $cats): ?>
+            <p class="expertise-type"><?= e(support_group_label($group, true)) ?> · <?= e(REQUEST_TYPES[$type] ?? ucfirst($type ?: 'Other')) ?></p>
+            <div class="expertise-list">
+              <?php foreach ($cats as $cid => $cname): ?>
+                <label class="check-chip"><input type="checkbox" name="expertise[]" value="<?= (int) $cid ?>"<?= in_array($cid, $dlgExpertise, true) ? ' checked' : '' ?>>
+                  <span><?= e($cname) ?></span></label>
+              <?php endforeach; ?>
+            </div>
+          <?php endforeach; ?>
+        </div>
+      <?php endforeach; ?>
+    </fieldset>
+    <?php endif; ?>
     <p class="hint">Agents only see and get tickets of their team. Employees see their department's colours.
       A changed email is the new sign-in name: they are signed out and sign in with it.</p>
     <?php if ($error !== '' && $dialog && $dialog['mode'] !== 'handover'): ?><p class="field-error" role="alert"><?= e($error) ?></p><?php endif; ?>

@@ -21,7 +21,7 @@ Passwords are **not** written here on purpose (this file is in the code history)
 | admin@dcicompany.com | IT Manager/Admin | Approvals, admin pages, reports |
 | EmplyITG@, EmplyCCG@, EmplyTSG@, EmplyIMG@ dcicompany.com | Employee (one per department) | Raising and following tickets |
 | ITGSup@, CCGSup@, TSGSup@, IMGSup@ dcicompany.com | Support (one per team) | Working tickets |
-| itghardware@, itgsoftware@, itgnetwork@, itgmicrosoft@ dcicompany.com | ITG support specialists (added 2026-12-02) | Hand-over and team work; later **auto-assign by expertise** (not built yet) |
+| itghardware@, itgsoftware@, itgnetwork@, itgmicrosoft@ dcicompany.com | ITG support specialists (added 2026-12-02) | **Auto-assign by expertise** (after migration 015), hand-over and team work |
 
 The four ITG specialist accounts have **temporary passwords** that must be changed at first sign-in and stop working
 after 72 hours (December 5, 2026, 7:50 AM). If they expire: User Management > ⋯ > Reset password.
@@ -91,6 +91,11 @@ after 72 hours (December 5, 2026, 7:50 AM). If they expire: User Management > �
 | 4.12 | Resolve with a full 50-word note | Status **Resolved**; the employee is asked to confirm | |
 | 4.13 | As ITGSup, give a ticket to **itgnetwork** (Manage > Assigned to) | itgnetwork sees it under My Assigned Tickets and gets a notification | |
 | 4.14 | Ask the real ITG person: are the due times realistic? (P1 4 h, P2 8 h, P3 1 office day, P4 3 office days) | Agreed, or new numbers to put in Settings | |
+| 4.15 | **Auto-assign** (after migration 015). As the employee, raise an ITG Incident: **Hardware Incident** | Status **Assigned** to ITG Hardware Support at once; history: "Assigned automatically to ITG Hardware Support" | |
+| 4.16 | Raise **Network Incident**, then **Email & Collaboration Incident** | Network → ITG Network Support; Email → ITG Microsoft & Security Support | |
+| 4.17 | Sign in as itghardware | The ticket is under My Assigned Tickets; the bell says "You were assigned …". ITGSup got **no** "new ticket" message for it | |
+| 4.18 | As admin, raise an ITG **Service** request that needs approval (Hardware > Request of New Asset/Equipment), then approve it | Not assigned while waiting; assigned to ITG Hardware Support right after approval | |
+| 4.19 | Deactivate itgnetwork, raise a Network Incident, then reactivate | The ticket stays unassigned in Available Tickets and the whole ITG team is told | |
 
 ## 5. Approvals (IT Manager/Admin)
 
@@ -118,6 +123,7 @@ after 72 hours (December 5, 2026, 7:50 AM). If they expire: User Management > �
 | ID | Do this | You should see | ✓ / ✗ |
 | --- | --- | --- | --- |
 | 7.1 | User Management > Add user (employee, then support) | A temporary password shown once, with a Copy button | |
+| 7.1b | ⋯ > Edit details on an ITG specialist: tick or untick an **Expertise** category, Save | The list shows the new expertise under the person; switching Support team shows only that team's categories | |
 | 7.2 | ⋯ > Reset password, then ⋯ > Deactivate | The person is signed out; a deactivated person cannot sign in | |
 | 7.3 | ⋯ > Hand over tickets (person with open tickets) | Tickets move to the chosen person or back to the team queue | |
 | 7.4 | Roles & permissions: untick a box for Employee, save, try it as an employee | The employee can no longer do it; the Audit log shows the change | |
@@ -136,6 +142,9 @@ after 72 hours (December 5, 2026, 7:50 AM). If they expire: User Management > �
 | 8.1 | Do anything to a ticket in the other browser | The bell's number goes up within about 30 seconds without reloading | |
 | 8.2 | Notifications page > Mark all as read | The number disappears | |
 | 8.3 | Admin > **Test mailbox** | One email per notification (until real company email is set up) | |
+| 8.4 | As admin, keep the Dashboard open while the employee raises a ticket (other browser) | Within about 30 s a pop-up at the **top centre**: "New email in the Test mailbox"; the menu's Test Mailbox shows a number | |
+| 8.5 | Open Test Mailbox | The number disappears | |
+| 8.6 | Save anything (e.g. Settings) | The "saved" message appears at the top centre, not the bottom right | |
 
 ## 9. Phones and look
 
@@ -171,5 +180,4 @@ Questions testers ask ("where do I…?", "what does … mean?") are just as usef
 1. Fix list from the ✗ and the questions (send them to the developer).
 2. Real data: assets, knowledge base articles, office hours, holidays, locations, Help & Support contacts, Top Management.
 3. Go-live checklist in README.md (two-factor sign-in, HTTPS, database password, new passwords for test accounts).
-4. Still to build, by request: **auto-assign ITG tickets to the specialist accounts by expertise** (Hardware,
-   Software, Network, Microsoft & Security).
+4. Auto-assign by expertise is built: run migration 015, then tests 4.15-4.19 and 7.1b.

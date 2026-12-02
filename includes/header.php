@@ -60,6 +60,12 @@ if ($shell) {
         'assets'      => kb_ready() && $navCan('assets.view') ? ['Assets', 'admin/assets.php', 'monitor', 0] : null,
         'knowledge'   => kb_ready() && $navCan('faq.manage') ? ['Knowledge Base', 'admin/knowledge.php', 'book-open', 0] : null,
     ]);
+    // Test mailbox (admins, email in test mode): emails saved since they last opened it (lib/mailer.php).
+    $navMail = null;
+    if ($navRole === 'admin' && mail_test_mode()) {
+        require_once __DIR__ . '/../lib/mailer.php';
+        $navMail = mailbox_unread((int) $viewer['id']);
+    }
     $navMenu = match ($navRole) {
         'admin' => [
             'Overview' => ['home' => ['Dashboard', 'dashboard.php', 'dashboard', 0]],
@@ -80,7 +86,7 @@ if ($shell) {
                 + (phase4_ready() ? ['service' => ['Service Levels', 'admin/service_levels.php', 'clock', 0]] : [])
                 + (phase4_ready() && settings_ready() ? ['settings' => ['Settings', 'admin/settings.php', 'sliders', 0]] : [])
                 + ['backups' => ['Backups', 'admin/backups.php', 'database', 0]]
-                + (mail_test_mode() ? ['mailbox' => ['Test Mailbox', 'admin/mailbox.php', 'mail', 0]] : []),
+                + (mail_test_mode() ? ['mailbox' => ['Test Mailbox', 'admin/mailbox.php', 'mail', (int) ($navMail['count'] ?? 0)]] : []),
             'My Requests' => $navMine,
             'Account' => $navAccount,
         ],
@@ -187,7 +193,9 @@ if ($shell) {
             <li><a class="nav-item" href="<?= e(url($navPath)) ?>" title="<?= e($navLabel) ?>"
                    <?= $navActive === $navKey ? 'aria-current="page"' : '' ?>>
               <?= icon($navIcon, 18) ?><span class="nav-label"><?= e($navLabel) ?></span>
-              <?php if ($navBadge > 0): ?><span class="nav-badge"><?= (int) $navBadge ?><span class="visually-hidden"> waiting</span></span><?php endif; ?>
+              <?php if ($navKey === 'mailbox'): /* app.js keeps it up to date (live bell) */ ?>
+                <span class="nav-badge" data-mail-badge<?= $navBadge > 0 ? '' : ' hidden' ?>><span data-mail-count><?= $navBadge >= 99 ? '99+' : (int) $navBadge ?></span><span class="visually-hidden"> new</span></span>
+              <?php elseif ($navBadge > 0): ?><span class="nav-badge"><?= (int) $navBadge ?><span class="visually-hidden"> waiting</span></span><?php endif; ?>
             </a></li>
           <?php endforeach; ?>
         </ul>
@@ -232,7 +240,7 @@ if ($shell) {
   <?php endif; ?>
   <?php /* Bell: a <details> drop-down like the profile menu (opens without JavaScript too). */ ?>
   <?php /* Live (module 3): app.js refreshes the count, the list and the tab title every ~30 s (notifications_poll.php). */ ?>
-  <details class="bell-menu" data-dropdown data-bell data-bell-poll="<?= e(url('notifications_poll.php')) ?>" data-bell-since="<?= (int) $navLastNote ?>" data-bell-unread="<?= (int) $navUnread ?>">
+  <details class="bell-menu" data-dropdown data-bell data-bell-poll="<?= e(url('notifications_poll.php')) ?>" data-bell-since="<?= (int) $navLastNote ?>" data-bell-unread="<?= (int) $navUnread ?>"<?= $navMail !== null ? ' data-mail-since="' . e($navMail['newest']) . '" data-mail-url="' . e(url('admin/mailbox.php')) . '"' : '' ?>>
     <summary class="icon-btn bell-btn" aria-label="Notifications, <?= (int) $navUnread ?> unread" data-bell-label>
       <?= icon('bell', 18) ?>
       <span class="bell-count" aria-hidden="true" data-bell-count<?= $navUnread > 0 ? '' : ' hidden' ?>><?= $navUnread > 9 ? '9+' : (int) $navUnread ?></span>

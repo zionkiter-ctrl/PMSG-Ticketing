@@ -6,6 +6,16 @@ use PHPUnit\Framework\TestCase;
 // Knowledge base and asset inventory (migration 014): search suggestions, article and asset rules.
 final class KnowledgeAssetsTest extends TestCase
 {
+    // The test database copies the tables empty; once 014 has run on the real database it is not run again here,
+    // so the twelve starting articles are added from the migration's own seed statement.
+    public static function setUpBeforeClass(): void
+    {
+        $sql = (string) file_get_contents(__DIR__ . '/../database/migrations/014_knowledge_assets.sql');
+        if (preg_match('/INSERT INTO kb_articles .*?WHERE NOT EXISTS \(SELECT 1 FROM kb_articles\);/s', $sql, $m)) {
+            db()->exec($m[0]);
+        }
+    }
+
     public function testTheBuiltInAnswersBecameArticles(): void
     {
         $this->assertTrue(kb_ready());

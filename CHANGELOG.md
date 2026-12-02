@@ -1,5 +1,33 @@
 # Changelog
 
+## Auto-assign by expertise, Test mailbox alert, pop-ups at the top (2026-12-02)
+
+**Database: migration 015** (`database/migrations/015_agent_expertise.sql`, after 014). Until it has run, tickets wait
+in the team queue as before and the Expertise list is hidden.
+
+- **Expertise** (User Management > Edit details, support agents): tick the main categories a person is the
+  specialist for, grouped by team and request type (only their own team's categories are shown). The user list shows
+  each agent's expertise under their team.
+- **Auto-assign:** a new ticket in one of those categories goes straight to the specialist (status Assigned) instead
+  of waiting under Available Tickets. Tickets that need approval are assigned when they are approved; a ticket moved
+  to another team goes to that team's specialist. Several specialists for a category: the one with the fewest open
+  tickets. Never to an inactive account, another team's agent or the person who raised it; nobody suitable: the
+  ticket stays in the team queue as before. The history says "Assigned automatically to …"; the specialist and the
+  requester are notified, the rest of the team is not (the ticket is already taken). The audit log names the
+  category that decided it.
+- **Starting expertise** (set by migration 015 for the four ITG specialist accounts): Hardware Support - Hardware,
+  Hardware / Peripheral / Mobile Device incidents; Software Support - Software, Other Services, Software / Performance
+  / Database incidents; Network Support - Network, Network / Server / Storage / Backup & Recovery / Cloud Service /
+  Telephony-VoIP incidents; Microsoft & Security Support - Microsoft, Security, Security / Account & Access / Email &
+  Collaboration incidents.
+- **Test mailbox alert** (admins, while email is in test mode): "Test Mailbox" in the menu shows how many emails
+  arrived since you last opened it, and a pop-up ("New email in the Test mailbox", with the subject and Open mailbox)
+  appears within about 30 seconds of a new email. Opening the mailbox clears the count.
+- **Pop-up messages now appear at the top centre** of the screen (they were at the bottom right): saved / error
+  messages and the live notification pop-ups. On phones they run across the top.
+- Tests: `tests/ExpertiseTest.php` (55 tests in all); the knowledge-base test adds its starting articles itself now
+  that 014 has run on the real database.
+
 ## Knowledge base, asset inventory, priority matrix (2026-12-01, night)
 
 **Database: migration 014** (`database/migrations/014_knowledge_assets.sql`, after 013). Until it has run, both

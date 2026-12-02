@@ -11,6 +11,7 @@ require_once __DIR__ . '/sla.php';
 require_once __DIR__ . '/settings.php';
 require_once __DIR__ . '/merge.php';   // module 10
 require_once __DIR__ . '/assets.php';  // asset inventory + knowledge base (migration 014)
+require_once __DIR__ . '/expertise.php';   // agent expertise, auto-assign (migration 015)
 
 // The IT Ticketing Process Map's Status Matrix (migration 013) adds Assigned, Investigation, Pending other team,
 // Pending vendor and On hold. Until 013 has run nobody can choose them (status_usable()); lists that only read
@@ -842,9 +843,14 @@ function create_ticket(array $user, array $form, array $leaf, array $files): str
                 "{$reference} was raised as " . priority_label($form['priority']) . " by {$user['full_name']}: \"{$form['subject']}\""
                 . ($needsApproval ? ' (waiting for approval).' : '.'));
         }
-        notify_ticket_created(['id' => $id, 'subject' => $form['subject'], 'requester_id' => (int) $user['id'],
-                               'support_group' => $leaf['support_group'], 'assignee_id' => null],
-                              $needsApproval, (string) $user['full_name']);
+        // Straight to the specialist for this category (migration 015); otherwise the whole team hears of it.
+        $autoTo = $needsApproval ? null : auto_assign_ticket($id, false, $auto);
+        $created = ['id' => $id, 'subject' => $form['subject'], 'requester_id' => (int) $user['id'],
+                    'support_group' => $leaf['support_group'], 'assignee_id' => null];
+        notify_ticket_created($created, $needsApproval, (string) $user['full_name'], $autoTo !== null);
+        if ($autoTo !== null) {   // after "sent to ITG support": "<specialist> is now working on it"
+            notify_assigned($created, (int) $auto['id'], $autoTo, 0);
+        }
         audit('ticket_created', null, $reference . ' (' . $leaf['request_type'] . ', ' . $leaf['support_group'] . ', '
             . $form['priority'] . ($needsApproval ? ', needs approval' : '') . ')');
         return null;
@@ -895,7 +901,8 @@ function decide_approval(array $actor, array $ticket, bool $approve, string $com
         }
         add_event((int) $ticket['id'], (int) $actor['id'], $approve ? 'approved' : 'rejected', null, (string) $ticket['support_group']);
         add_event((int) $ticket['id'], (int) $actor['id'], 'status_changed', 'pending_approval', $approve ? 'new' : 'rejected');
-        notify_approval_decided($ticket, $approve, $comment, $actor);
+        $autoTo = $approve ? auto_assign_ticket((int) $ticket['id']) : null;   // the specialist, if there is one
+        notify_approval_decided($ticket, $approve, $comment, $actor, $autoTo !== null);
         audit($approve ? 'ticket_approved' : 'ticket_rejected', (int) $ticket['requester_id'], (string) $ticket['reference']);
         return null;
     });
@@ -1287,6 +1294,7 @@ function transfer_ticket(array $actor, array $ticket, int $categoryId, string $r
                 add_event($id, $actorId, 'assigned', $ticket['assignee_name'] ?? null, null);
             }
             notify_transferred($movedTicket, $fromGroup, $reason, $actor, false);
+            auto_assign_ticket($id);   // the new team's specialist for this category, if there is one
         }
         audit('ticket_transferred', null, "{$ticket['reference']}: {$fromGroup} -> {$toGroup}"
             . ($needsApproval ? ' (needs approval)' : ''), $actorId);

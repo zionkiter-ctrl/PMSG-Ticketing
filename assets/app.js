@@ -165,6 +165,56 @@
       if (readAllEl) readAllEl.innerHTML = data.readAllHtml || '';
     };
     bell.addEventListener('toggle', function () { if (!bell.open && pending) fillList(pending); });
+    // One pop-up card (top centre of the screen): title, text and a link. Stays about 9 s, longer while it is read.
+    var noteToast = function (titleText, bodyText, href, linkText, iconEl) {
+      var box = $('.toasts');
+      if (!box) { box = document.createElement('div'); box.className = 'toasts'; document.body.appendChild(box); }
+      var toast = document.createElement('div');
+      toast.className = 'toast toast-info toast-note';
+      toast.setAttribute('role', 'status');
+      toast.setAttribute('data-toast', '');
+      var ic = iconEl || $('.bell-btn > .icon', bell);
+      if (ic) toast.appendChild(ic.cloneNode(true));
+      var msg = document.createElement('span');
+      msg.className = 'toast-msg';
+      var title = document.createElement('strong');
+      var text = document.createElement('span');
+      var link = document.createElement('a');
+      title.textContent = titleText;
+      text.textContent = bodyText;
+      link.href = href;
+      link.textContent = linkText;
+      msg.appendChild(title); msg.appendChild(text); msg.appendChild(link);
+      toast.appendChild(msg);
+      var close = document.createElement('button');
+      close.type = 'button'; close.className = 'toast-close'; close.setAttribute('aria-label', 'Dismiss message');
+      close.textContent = '\u00d7';
+      close.addEventListener('click', function () { toast.parentNode && toast.parentNode.removeChild(toast); });
+      toast.appendChild(close);
+      box.appendChild(toast);
+      var later = function () {
+        if (!toast.isConnected) return;
+        if (toast.matches(':hover, :focus-within')) { setTimeout(later, 3000); return; }   // still being read
+        toast.parentNode.removeChild(toast);
+      };
+      setTimeout(later, 9000);
+    };
+    // Test mailbox (admins, email in test mode): the menu count, and a pop-up when a new email is saved.
+    var mailSince = bell.getAttribute('data-mail-since');
+    var mailUrl = bell.getAttribute('data-mail-url');
+    var mailBadge = $('[data-mail-badge]'), mailCount = $('[data-mail-count]');
+    var mailIcon = $('.nav-item[href$="admin/mailbox.php"] > .icon');
+    var showMail = function (m) {
+      if (mailSince === null || !m) return;
+      if (mailBadge) { mailBadge.hidden = !m.count; if (mailCount) mailCount.textContent = m.count >= 99 ? '99+' : String(m.count); }
+      if (m.newest && m.newest > mailSince) {
+        mailSince = m.newest;
+        if (m.count > 0 && !/admin\/mailbox\.php$/.test(location.pathname)) {
+          noteToast(m.count === 1 ? 'New email in the Test mailbox' : m.count + ' new emails in the Test mailbox',
+            m.subject || '(no subject)', mailUrl, 'Open mailbox', mailIcon);
+        }
+      }
+    };
     var popUp = function (fresh, allUrl, total) {
       var items = fresh.filter(function (f) {
         if (f.id <= baseline || shown[f.id]) return false;
@@ -172,44 +222,11 @@
         return !hereRef || f.reference !== hereRef;
       });
       if (!items.length) return;
-      var box = $('.toasts');
-      if (!box) { box = document.createElement('div'); box.className = 'toasts'; document.body.appendChild(box); }
-      var toast = document.createElement('div');
-      toast.className = 'toast toast-info toast-note';
-      toast.setAttribute('role', 'status');
-      toast.setAttribute('data-toast', '');
-      var bellIcon = $('.bell-btn > .icon', bell);
-      if (bellIcon) toast.appendChild(bellIcon.cloneNode(true));
-      var msg = document.createElement('span');
-      msg.className = 'toast-msg';
-      var title = document.createElement('strong');
-      var text = document.createElement('span');
-      var link = document.createElement('a');
       if (items.length === 1) {
-        title.textContent = items[0].title;
-        text.textContent = items[0].message;
-        link.href = items[0].url;
-        link.textContent = items[0].reference ? 'Open ticket' : 'View';
+        noteToast(items[0].title, items[0].message, items[0].url, items[0].reference ? 'Open ticket' : 'View');
       } else {
-        title.textContent = Math.max(items.length, total || 0) + ' new notifications';
-        text.textContent = items[0].title + ': ' + items[0].message;
-        link.href = allUrl;
-        link.textContent = 'View all';
+        noteToast(Math.max(items.length, total || 0) + ' new notifications', items[0].title + ': ' + items[0].message, allUrl, 'View all');
       }
-      msg.appendChild(title); msg.appendChild(text); msg.appendChild(link);
-      toast.appendChild(msg);
-      var close = document.createElement('button');
-      close.type = 'button'; close.className = 'toast-close'; close.setAttribute('aria-label', 'Dismiss message');
-      close.textContent = '×';
-      close.addEventListener('click', function () { toast.remove(); });
-      toast.appendChild(close);
-      box.appendChild(toast);
-      var later = function () {
-        if (!toast.isConnected) return;
-        if (toast.matches(':hover, :focus-within')) { setTimeout(later, 3000); return; }   // still being read
-        toast.remove();
-      };
-      setTimeout(later, 9000);
     };
     var schedule = function (ms) { clearTimeout(timer); if (!stopped && !document.hidden) timer = setTimeout(poll, ms); };
     var poll = function () {
@@ -228,6 +245,7 @@
             showCount(data.unread || 0);
             fillList(data);
             if (data.fresh && data.fresh.length) popUp(data.fresh, data.allUrl, data.freshCount);
+            showMail(data.mail);
             since = Math.max(since, data.latest || 0);
           }
           schedule(EVERY);
@@ -353,6 +371,11 @@
       $$('[data-role-only]', dlg).forEach(function (el) { el.hidden = !r || el.getAttribute('data-role-only') !== r.value; });
     };
     $$('input[name="role"]', dlg).forEach(function (r) { r.addEventListener('change', syncRole); });
+    var syncTeam = function () {   // Expertise: only the chosen support team's categories ("All teams": every team)
+      var t = $('select[name="support_group"]', dlg);
+      $$('[data-team-only]', dlg).forEach(function (el) { el.hidden = !!(t && t.value && el.getAttribute('data-team-only') !== t.value); });
+    };
+    $$('select[name="support_group"]', dlg).forEach(function (t) { t.addEventListener('change', syncTeam); });
     var cleanUrl = function () {
       var u = new URL(location.href), changed = false;
       params.forEach(function (p) { if (u.searchParams.has(p)) { u.searchParams.delete(p); changed = true; } });
@@ -373,7 +396,9 @@
       Object.keys(data || {}).forEach(function (key) {
         $$('[name="' + key + '"]', dlg).forEach(function (el) {
           if (el.type === 'radio') { el.checked = String(el.value) === String(data[key]); }
-          else if (el.type === 'checkbox') { el.checked = !!data[key]; }
+          else if (el.type === 'checkbox') {   // a list (name="x[]"): ticked when its value is in the list
+            el.checked = Array.isArray(data[key]) ? data[key].map(String).indexOf(el.value) >= 0 : !!data[key];
+          }
           else if (el.tagName === 'SELECT') {
             $$('option[data-modal-extra]', el).forEach(function (o) { o.remove(); });
             var has = $$('option', el).some(function (o) { return o.value === String(data[key]); });
@@ -395,6 +420,7 @@
       }
       $$('.field-error', dlg).forEach(function (el) { el.remove(); });
       syncRole();
+      syncTeam();
       if (dlg.open) dlg.close();
       dlg.showModal();
       var first = $('input:not([type=hidden]):not([disabled]), select', dlg);

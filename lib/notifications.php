@@ -283,7 +283,8 @@ function notify_team_name(array $ticket): string
 // ---------- Events (called from lib/tickets.php inside the transaction) ----------
 
 // A new ticket. $ticket needs id, subject, requester_id, support_group, assignee_id (null).
-function notify_ticket_created(array $ticket, bool $needsApproval, string $requesterName): void
+// $autoAssigned: a specialist already has it (migration 015) and was told; the rest of the team is not.
+function notify_ticket_created(array $ticket, bool $needsApproval, string $requesterName, bool $autoAssigned = false): void
 {
     $id = (int) $ticket['id'];
     $requester = (int) $ticket['requester_id'];
@@ -295,10 +296,12 @@ function notify_ticket_created(array $ticket, bool $needsApproval, string $reque
         return;
     }
     notify([$requester], $id, 'submitted', "Your ticket {$subject} was sent to " . notify_team_name($ticket) . '.');
-    notify(team_agent_ids($ticket['support_group']), $id, 'new_ticket', "{$requesterName} raised {$subject}.", $requester);
+    if (!$autoAssigned) {
+        notify(team_agent_ids($ticket['support_group']), $id, 'new_ticket', "{$requesterName} raised {$subject}.", $requester);
+    }
 }
 
-function notify_approval_decided(array $ticket, bool $approved, string $comment, array $actor): void
+function notify_approval_decided(array $ticket, bool $approved, string $comment, array $actor, bool $autoAssigned = false): void
 {
     $id = (int) $ticket['id'];
     $subject = notify_subject($ticket);
@@ -306,8 +309,10 @@ function notify_approval_decided(array $ticket, bool $approved, string $comment,
     if ($approved) {
         notify([(int) $ticket['requester_id']], $id, 'approved',
             "{$actor['full_name']} approved {$subject}. It is now with " . notify_team_name($ticket) . '.', $actorId);
-        notify(team_agent_ids($ticket['support_group']), $id, 'new_ticket',
-            "{$ticket['requester_name']} raised {$subject} (approved by {$actor['full_name']}).", $actorId);
+        if (!$autoAssigned) {   // a specialist already has it and was told
+            notify(team_agent_ids($ticket['support_group']), $id, 'new_ticket',
+                "{$ticket['requester_name']} raised {$subject} (approved by {$actor['full_name']}).", $actorId);
+        }
         return;
     }
     notify([(int) $ticket['requester_id']], $id, 'declined',

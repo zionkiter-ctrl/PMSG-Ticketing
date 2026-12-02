@@ -29,6 +29,7 @@ if (isset($_GET['id'])) {
     audit('test_mailbox_read', null, $open['subject'] . ' -> ' . $open['to']);
 }
 $rows = mailbox_list(100);
+mailbox_mark_seen((int) $me['id']);   // the menu count and the new-mail pop-up start again from here
 
 $page_title = $open ? $open['subject'] : 'Test mailbox';
 $nav = 'mailbox';

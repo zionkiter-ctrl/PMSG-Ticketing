@@ -651,7 +651,7 @@ INSERT IGNORE INTO schema_migrations (version) VALUES
   ('001_initial'), ('002_auth_hardening'), ('003_core_ticketing'), ('004_request_types_approval'), ('005_user_departments'),
   ('006_password_reset'), ('007_four_teams'), ('008_ticket_drafts'), ('009_phase4'), ('010_settings'), ('011_merge_canned'),
   ('012_role_permissions'),
-  ('013_process_map'), ('014_knowledge_assets');
+  ('013_process_map'), ('014_knowledge_assets'), ('015_agent_expertise');
 
 ALTER TABLE tickets ADD KEY IF NOT EXISTS idx_tickets_asset (asset_id);
 -- (fk_tickets_asset to assets(id) is added by migration 014)
@@ -697,6 +697,18 @@ SELECT * FROM (
          'name department wrong profile account', 30
 ) AS seed
 WHERE NOT EXISTS (SELECT 1 FROM kb_articles);
+
+-- Agent expertise (migration 015): the main categories a support agent is the specialist for. New tickets in those
+-- categories are assigned to them automatically (lib/expertise.php); several specialists: the least busy one.
+CREATE TABLE IF NOT EXISTS agent_expertise (
+  user_id     INT UNSIGNED NOT NULL,
+  category_id INT UNSIGNED NOT NULL,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, category_id),
+  KEY idx_expertise_category (category_id),
+  CONSTRAINT fk_expertise_user     FOREIGN KEY (user_id)     REFERENCES users (id)      ON DELETE CASCADE,
+  CONSTRAINT fk_expertise_category FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- The first admin account is created by opening setup.php in the browser
 -- (it hashes the password properly). No passwords are stored in this file.
