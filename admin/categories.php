@@ -197,7 +197,7 @@ require __DIR__ . '/../includes/header.php';
 <?= back_button('dashboard.php') ?>
 <div class="page-head dash-hero">
   <div>
-    <p class="eyebrow">System administration</p>
+    <p class="eyebrow">Service configuration</p>
     <h1>Categories</h1>
     <p class="sub">What employees choose on Create New Ticket, per team and request type. Switched-off categories
       disappear for new tickets; tickets that use them keep them.</p>

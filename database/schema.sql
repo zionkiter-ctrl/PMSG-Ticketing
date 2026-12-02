@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash            VARCHAR(255)  NOT NULL,
   role                     ENUM('employee','agent','it_manager','admin') NOT NULL DEFAULT 'employee',
   support_group            ENUM('ITG','CCG','TSG','IMS') NULL,   -- agents: their support team; NULL = every team
+  away_until               DATE          NULL,           -- agents: last day away (migration 016); auto-assign skips them
   department_id            INT UNSIGNED  NULL,           -- employees: ITG / CCG / TSG / IMS (sets their colours)
   is_active               TINYINT(1)    NOT NULL DEFAULT 1,
   must_change_password     TINYINT(1)    NOT NULL DEFAULT 0,
@@ -651,7 +652,7 @@ INSERT IGNORE INTO schema_migrations (version) VALUES
   ('001_initial'), ('002_auth_hardening'), ('003_core_ticketing'), ('004_request_types_approval'), ('005_user_departments'),
   ('006_password_reset'), ('007_four_teams'), ('008_ticket_drafts'), ('009_phase4'), ('010_settings'), ('011_merge_canned'),
   ('012_role_permissions'),
-  ('013_process_map'), ('014_knowledge_assets'), ('015_agent_expertise');
+  ('013_process_map'), ('014_knowledge_assets'), ('015_agent_expertise'), ('016_agent_away');
 
 ALTER TABLE tickets ADD KEY IF NOT EXISTS idx_tickets_asset (asset_id);
 -- (fk_tickets_asset to assets(id) is added by migration 014)

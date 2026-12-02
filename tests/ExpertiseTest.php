@@ -134,4 +134,38 @@ final class ExpertiseTest extends TestCase
         save_user_expertise($admin, $agent['id'], 'employee', null, [$itg['id']]);
         $this->assertSame([], user_expertise($agent['id']), 'only agents have expertise');
     }
+
+    public function testAnAwaySpecialistIsSkipped(): void
+    {
+        $this->assertTrue(away_ready());
+        $cat = $this->category('Storage Incident', 'incident', 'ITG');
+        $away = $this->user('agent', 'ITG');
+        $cover = $this->user('agent', 'ITG');
+        $this->expert($away, $cat);
+        $this->expert($cover, $cat);
+        $admin = $this->user('admin', null);
+        $this->assertNull(save_user_away($admin, $away['id'], 'agent', date('Y-m-d', strtotime('+3 days'))));
+
+        $t = $this->raise($this->user('employee', null), $cat);
+        $this->assertSame($cover['id'], (int) $t['assignee_id'], 'the colleague covers while they are away');
+
+        $this->assertNull(save_user_away($admin, $cover['id'], 'agent', date('Y-m-d')));   // away today too
+        $t = $this->raise($this->user('employee', null), $cat);
+        $this->assertNull($t['assignee_id'], 'both away: the ticket waits in the team queue');
+
+        $this->assertNull(save_user_away($admin, $away['id'], 'agent', ''));   // back
+        $t = $this->raise($this->user('employee', null), $cat);
+        $this->assertSame($away['id'], (int) $t['assignee_id']);
+    }
+
+    public function testAwayDateRules(): void
+    {
+        $this->assertNull(away_date_error(''));
+        $this->assertNull(away_date_error(date('Y-m-d')));
+        $this->assertNotNull(away_date_error(date('Y-m-d', strtotime('-1 day'))), 'not in the past');
+        $this->assertNotNull(away_date_error(date('Y-m-d', strtotime('+400 days'))), 'at most a year ahead');
+        $this->assertNotNull(away_date_error('31/12/2026'));
+        $this->assertTrue(is_away(['away_until' => date('Y-m-d')]));
+        $this->assertFalse(is_away(['away_until' => date('Y-m-d', strtotime('-1 day'))]));
+    }
 }

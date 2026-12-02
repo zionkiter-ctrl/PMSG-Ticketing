@@ -46,7 +46,7 @@ require __DIR__ . '/../includes/header.php';
 <?= back_button('dashboard.php') ?>
 <div class="page-head dash-hero">
   <div>
-    <p class="eyebrow">System administration</p>
+    <p class="eyebrow">Service configuration</p>
     <h1>Service levels</h1>
     <p class="sub">How new tickets get their priority, and how long each priority gets.</p>
   </div>

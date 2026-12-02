@@ -19,8 +19,8 @@ const HELD_STATUSES = ['new', 'open', 'assigned', 'in_progress', 'investigation'
 
 function admin_find_user(int $id): ?array
 {
-    $st = db()->prepare('SELECT id, full_name, email, role, support_group, department_id, is_active, must_change_password
-                         FROM users WHERE id = ?');
+    $st = db()->prepare('SELECT id, full_name, email, role, support_group, department_id, is_active, must_change_password'
+                        . (away_ready() ? ', away_until' : '') . ' FROM users WHERE id = ?');
     $st->execute([$id]);
     return $st->fetch() ?: null;
 }
@@ -87,7 +87,7 @@ function admin_user_rows(array $f): array
     }
     $st = db()->prepare(
         'SELECT u.id, u.full_name, u.email, u.role, u.support_group, u.department_id, u.is_active, u.must_change_password,
-                u.last_login_at, d.code AS department_code, d.name AS department_name
+                u.last_login_at, d.code AS department_code, d.name AS department_name' . (away_ready() ? ', u.away_until' : '') . '
          FROM users u LEFT JOIN departments d ON d.id = u.department_id'
         . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY u.is_active DESC, u.full_name'
     );

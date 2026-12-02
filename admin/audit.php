@@ -62,7 +62,7 @@ require __DIR__ . '/../includes/header.php';
 <?= back_button('dashboard.php') ?>
 <div class="page-head dash-hero">
   <div>
-    <p class="eyebrow">System administration</p>
+    <p class="eyebrow">Reports &amp; analytics</p>
     <h1>Audit log</h1>
     <p class="sub">Who did what, and when: sign-ins, account and settings changes, ticket actions and refused access.
       Read-only; entries cannot be changed or deleted here.<?= $scope ? ' Showing ' . e($scope[2]) . '.' : '' ?></p>
@@ -105,7 +105,7 @@ require __DIR__ . '/../includes/header.php';
       <input id="a-to" type="date" name="to" value="<?= e($f['to']) ?>" max="<?= e(date('Y-m-d')) ?>">
     </span>
     <label for="a-action" class="visually-hidden">Event</label>
-    <select id="a-action" name="action">
+    <select id="a-action" name="action" data-autosubmit>
       <option value="">Every event</option>
       <?php foreach ($eventOptions as $a): ?>
         <option value="<?= e($a) ?>"<?= $f['action'] === $a ? ' selected' : '' ?>><?= e(AUDIT_EVENTS[$a][0]) ?></option>
@@ -113,7 +113,7 @@ require __DIR__ . '/../includes/header.php';
     </select>
     <label for="a-q" class="visually-hidden">Search</label>
     <span class="search-field"><?= icon('search', 16) ?><input id="a-q" type="search" name="q" value="<?= e($f['q']) ?>" placeholder="Person, details, IP or PMSG number"></span>
-    <button type="submit" class="btn btn-quiet">Show</button>
+    <button type="submit" class="btn btn-quiet filter-go"><?= icon('search', 15) ?> Search</button>
   </form>
 </div>
 

@@ -67,7 +67,7 @@ require __DIR__ . '/../includes/header.php';
 <?= back_button('dashboard.php') ?>
 <div class="page-head dash-hero">
   <div>
-    <p class="eyebrow">System administration</p>
+    <p class="eyebrow">Knowledge &amp; assets</p>
     <h1>Knowledge Base</h1>
     <p class="sub">Answers people can find themselves. Published articles are on Help and are suggested on Create New
       Ticket while the subject is typed, so fewer tickets are needed.</p>

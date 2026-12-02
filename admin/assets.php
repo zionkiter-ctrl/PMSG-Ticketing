@@ -20,10 +20,39 @@ $filters = [
 ];
 $keep = array_filter(['q' => $filters['q'], 'type' => $filters['type'], 'status' => $filters['status'] === 'active' ? '' : $filters['status']]);
 
+// The CSV template for "Import from Excel" (2026-12-02).
+if (($_GET['template'] ?? '') === '1' && $canAdd) {
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="assets-template.csv"');
+    header('Cache-Control: no-store');
+    echo asset_csv_template();
+    exit;
+}
+
 $errors = [];
 $old = [];
 $dialog = null;
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+$importErrors = [];   // "Line n: ..." from an import that was refused
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'import') {
+    csrf_check();
+    if (!$canAdd) {
+        deny_change();
+    }
+    $file = $_FILES['csv'] ?? null;
+    if (post_was_too_large() || !is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string) $file['tmp_name'])) {
+        $importErrors = ['Choose the CSV file first (Excel: File > Save As > CSV UTF-8), up to 1 MB.'];
+    } elseif (!preg_match('/\.csv$/i', (string) $file['name'])) {
+        $importErrors = ['That is not a .csv file. In Excel use File > Save As and choose "CSV UTF-8 (Comma delimited)".'];
+    } else {
+        [$importRows, $importErrors] = asset_csv_read((string) $file['tmp_name']);
+        if (!$importErrors) {
+            $n = asset_import($me, $importRows);
+            flash_set('ok', $n === 1 ? '1 asset imported.' : $n . ' assets imported.');
+            redirect('admin/assets.php?status=all');
+        }
+    }
+    $dialog = ['mode' => 'import', 'id' => 0];
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $id = (int) ($_POST['id'] ?? 0);
     if (!($id > 0 ? $canEdit : $canAdd)) {
@@ -51,6 +80,10 @@ if ($dialog === null) {
     }
 }
 $dEdit = $dialog && $dialog['mode'] === 'edit' ? asset_find($dialog['id']) : null;
+$importOpen = ($dialog['mode'] ?? '') === 'import' || (($_GET['import'] ?? '') === '1' && $canAdd);
+if (($dialog['mode'] ?? '') === 'import') {
+    $dialog = null;   // the Add / Edit dialog stays closed
+}
 $blank = ['asset_tag' => '', 'asset_type' => 'laptop', 'name' => '', 'serial_number' => '', 'status' => 'in_use', 'assigned_to' => 0,
           'department_id' => 0, 'location' => '', 'purchase_date' => '', 'warranty_until' => '', 'notes' => ''];
 $fill = static fn(array $a): array => ['id' => (int) $a['id'], 'asset_tag' => $a['asset_tag'], 'asset_type' => $a['asset_type'],
@@ -131,7 +164,7 @@ require __DIR__ . '/../includes/header.php';
 <?= back_button('dashboard.php') ?>
 <div class="page-head dash-hero">
   <div>
-    <p class="eyebrow">System administration</p>
+    <p class="eyebrow">Knowledge &amp; assets</p>
     <h1>Assets</h1>
     <p class="sub">Laptops, printers and other equipment: who has them, where they are, and every ticket about them.
       An asset that is gone is set to Retired; nothing is deleted.</p>
@@ -140,6 +173,7 @@ require __DIR__ . '/../includes/header.php';
   <div class="hero-actions">
     <a class="btn btn-hero" href="<?= e(url_with('admin/assets.php', ['add' => 1])) ?>" data-modal-open="asset-dialog" data-modal-mode="add"
        data-modal-fill="<?= e(json_encode(['id' => 0] + $blank, JSON_UNESCAPED_UNICODE)) ?>"><?= icon('file-plus', 15) ?> Add asset</a>
+    <a class="btn btn-hero btn-hero-ghost" href="<?= e(url_with('admin/assets.php', ['import' => 1])) ?>" data-modal-open="import-dialog"><?= icon('arrow-up', 15) ?> Import from Excel</a>
   </div>
   <?php endif; ?>
 </div>
@@ -172,7 +206,7 @@ require __DIR__ . '/../includes/header.php';
       <option value="all"<?= $filters['status'] === 'all' ? ' selected' : '' ?>>Everything</option>
     </select>
   </div>
-  <button type="submit" class="btn btn-quiet">Show</button>
+  <button type="submit" class="btn btn-quiet filter-go"><?= icon('search', 15) ?> Search</button>
 </form>
 
 <?php if (!$rows): ?>
@@ -285,5 +319,40 @@ require __DIR__ . '/../includes/header.php';
     </footer>
   </form>
 </dialog>
+
+<?php if ($canAdd): /* Import from Excel (CSV) */ ?>
+<dialog class="cat-dialog import-dialog" id="import-dialog" aria-labelledby="import-title" data-modal data-modal-params="import"<?= $importOpen ? ' open data-autoshow' : '' ?>>
+  <form method="post" action="<?= e($self) ?>" enctype="multipart/form-data" data-busy-form>
+    <?= csrf_field() ?>
+    <input type="hidden" name="action" value="import">
+    <header class="cat-dialog-head">
+      <h2 id="import-title">Import assets from Excel</h2>
+      <a class="icon-btn" href="<?= e($self) ?>" aria-label="Close" data-modal-close><?= icon('x', 18) ?></a>
+    </header>
+    <ol class="import-steps">
+      <li><a href="<?= e(url_with('admin/assets.php', ['template' => 1])) ?>" download><?= icon('arrow-down', 14) ?> Download the template</a>
+        and open it in Excel.</li>
+      <li>One asset per line. Required: <strong>tag</strong>, <strong>type</strong> (laptop, desktop, monitor, printer, phone,
+        tablet, network, peripheral, other), <strong>model</strong> and <strong>state</strong> (in_use, in_stock, in_repair,
+        retired). "in_use" also needs <strong>user_email</strong>. department = its code (ITG ...); dates as 2026-12-31.</li>
+      <li>Save it with <strong>File &gt; Save As &gt; CSV UTF-8</strong> and choose it below.</li>
+    </ol>
+    <label for="imp-file">CSV file</label>
+    <input id="imp-file" name="csv" type="file" accept=".csv,text/csv" required<?= $importErrors ? ' aria-invalid="true" aria-describedby="imp-errors"' : '' ?>>
+    <p class="hint">All or nothing: if a line has a mistake, nothing is added and each mistake is listed with its line number.</p>
+    <?php if ($importErrors): ?>
+      <div class="import-errors" id="imp-errors" role="alert">
+        <p><strong><?= count($importErrors) === 1 ? '1 thing to fix' : count($importErrors) . ' things to fix' ?></strong> (nothing was added):</p>
+        <ul><?php foreach (array_slice($importErrors, 0, 30) as $ie): ?><li><?= e($ie) ?></li><?php endforeach; ?></ul>
+        <?php if (count($importErrors) > 30): ?><p class="small">… and <?= count($importErrors) - 30 ?> more.</p><?php endif; ?>
+      </div>
+    <?php endif; ?>
+    <footer class="cat-dialog-foot">
+      <a class="btn btn-quiet" href="<?= e($self) ?>" data-modal-close>Cancel</a>
+      <button type="submit" class="btn" data-busy-label="Importing…"><?= icon('arrow-up', 15) ?> Import</button>
+    </footer>
+  </form>
+</dialog>
+<?php endif; ?>
 <?php endif; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

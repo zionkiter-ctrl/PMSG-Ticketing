@@ -82,4 +82,46 @@ final class KnowledgeAssetsTest extends TestCase
         $this->assertArrayNotHasKey('asset_tag', $err, 'the asset keeps its own tag');
         $this->assertSame('DCI-PRN-0001 · HP LaserJet', asset_label(asset_find_by_tag('dci-prn-0001')));
     }
+
+    private function csv(string $body): string
+    {
+        $f = (string) tempnam(sys_get_temp_dir(), 'csv');
+        file_put_contents($f, $body);
+        return $f;
+    }
+
+    public function testCsvImportReadsGoodLines(): void
+    {
+        db()->exec("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Csv Person', 'csv.person@test.local', 'x', 'employee')");
+        $file = $this->csv("\u{FEFF}tag,type,model,serial,state,user_email,department,location,purchase_date,warranty_until,notes\r\n"
+            . "csv-lap-1,Laptop,Dell Latitude 5440,SN1,In use,CSV.PERSON@test.local,,3F,2025-01-10,2028-01-09,\r\n"
+            . "CSV-PRN-1,printer,HP LaserJet,,in_stock,,,,,,spare\r\n");
+        [$rows, $errors] = asset_csv_read($file);
+        $this->assertSame([], $errors);
+        $this->assertCount(2, $rows);
+        $this->assertSame('CSV-LAP-1', $rows[0]['asset_tag']);
+        $this->assertSame('in_use', $rows[0]['status'], 'labels like "In use" are understood');
+        $this->assertSame(2, asset_import(['id' => 0], $rows));
+        $this->assertNotNull(asset_find_by_tag('CSV-PRN-1'));
+    }
+
+    public function testCsvImportListsEveryMistake(): void
+    {
+        $file = $this->csv("tag;type;model;state;user_email\n"   // semicolons, as some regional Excel settings save
+            . "BAD TAG!;laptop;Dell;in_stock;\n"
+            . "CSV-X-1;toaster;Dell;in_stock;\n"
+            . "CSV-X-2;laptop;Dell;in_use;\n"
+            . "CSV-X-3;laptop;Dell;in_stock;\n"
+            . "CSV-X-3;laptop;Dell;in_stock;nobody@test.local\n");
+        [$rows, $errors] = asset_csv_read($file);
+        $this->assertCount(4, $errors, implode("\n", $errors));
+        $this->assertStringStartsWith('Line 2', $errors[0]);
+        $this->assertStringContainsString('toaster', $errors[1]);
+        $this->assertStringContainsString('user_email', $errors[2]);
+        $this->assertStringContainsString('also on line 5', $errors[3]);
+        $this->assertStringContainsString('nobody@test.local', $errors[3]);
+
+        [, $errors] = asset_csv_read($this->csv("name,serial\nX,1\n"));
+        $this->assertStringContainsString('heading line needs', $errors[0]);
+    }
 }

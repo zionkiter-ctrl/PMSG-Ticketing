@@ -236,3 +236,150 @@ function link_ticket_asset(array $actor, array $ticket, string $tag): ?string
     audit('ticket_asset', null, "{$ticket['reference']}: asset " . ($asset ? $asset['asset_tag'] : 'unlinked'));
     return null;
 }
+
+// ---------- Import from a CSV file (Excel: File > Save As > CSV UTF-8), 2026-12-02 ----------
+// One asset per line under a heading line. Columns (any order, headings not case-sensitive):
+//   tag, type, model, serial, state, user_email, department, location, purchase_date, warranty_until, notes
+// Only tag, type, model and state are required. type / state: the key or the label shown on the page (laptop or
+// "Laptop", in_use or "In use"). user_email: a company account. department: its code (ITG ...). Dates: YYYY-MM-DD.
+// All or nothing: when any line has a mistake, nothing is added and every mistake is listed with its line number.
+
+const ASSET_CSV_COLUMNS = ['tag', 'type', 'model', 'serial', 'state', 'user_email', 'department', 'location',
+                           'purchase_date', 'warranty_until', 'notes'];
+const ASSET_CSV_MAX_ROWS = 1000;
+const ASSET_CSV_MAX_BYTES = 1048576;
+
+// The file people download to fill in: the headings and one example line.
+function asset_csv_template(): string
+{
+    return "\u{FEFF}" . implode(',', ASSET_CSV_COLUMNS) . "\r\n"
+         . 'DCI-LAP-0001,laptop,Dell Latitude 5440,5CG1234XYZ,in_use,name@' . cfg('company_domain')
+         . ',ITG,Head office 3F,2025-06-15,2028-06-14,Example line: replace or delete it' . "\r\n";
+}
+
+// Reads and checks the whole file. Returns [rows ready for asset_save(), errors as "Line n: message"].
+function asset_csv_read(string $path): array
+{
+    $raw = (string) file_get_contents($path, false, null, 0, ASSET_CSV_MAX_BYTES + 1);
+    if (strlen($raw) > ASSET_CSV_MAX_BYTES) {
+        return [[], ['The file is larger than 1 MB. Split it into smaller files.']];
+    }
+    $raw = preg_replace('/^\xEF\xBB\xBF/', '', $raw);                       // Excel's UTF-8 mark
+    if (!mb_check_encoding($raw, 'UTF-8')) {
+        $raw = mb_convert_encoding($raw, 'UTF-8', 'Windows-1252');           // "CSV (Comma delimited)" from older Excel
+    }
+    $lines = preg_split('/\r\n|\n|\r/', trim($raw)) ?: [];
+    if (count($lines) < 2) {
+        return [[], ['The file has no assets: keep the heading line and add one asset per line below it.']];
+    }
+    $sep = substr_count($lines[0], ';') > substr_count($lines[0], ',') ? ';' : ',';   // some regional Excel settings
+    $head = array_map(static fn($h) => strtolower(trim((string) $h)), str_getcsv($lines[0], $sep, '"', ''));
+    $missing = array_diff(['tag', 'type', 'model', 'state'], $head);
+    if ($missing) {
+        return [[], ['The heading line needs the columns ' . implode(', ', $missing) . '. Download the template to see them.']];
+    }
+    if (count($lines) - 1 > ASSET_CSV_MAX_ROWS) {
+        return [[], ['At most ' . ASSET_CSV_MAX_ROWS . ' assets per file.']];
+    }
+
+    $types = [];
+    foreach (ASSET_TYPES as $k => $label) {
+        $types[strtolower($k)] = $k;
+        $types[strtolower($label)] = $k;
+    }
+    $states = [];
+    foreach (ASSET_STATUSES as $k => $label) {
+        $states[strtolower($k)] = $k;
+        $states[strtolower($label)] = $k;
+        $states[strtolower(str_replace('_', ' ', $k))] = $k;
+    }
+    $people = [];
+    foreach (db()->query('SELECT id, LOWER(email) AS email FROM users') as $u) {
+        $people[$u['email']] = (int) $u['id'];
+    }
+    $depts = [];
+    foreach (db()->query('SELECT id, UPPER(code) AS code FROM departments WHERE code IS NOT NULL') as $d) {
+        $depts[$d['code']] = (int) $d['id'];
+    }
+
+    $rows = [];
+    $errors = [];
+    $seen = [];
+    foreach (array_slice($lines, 1) as $i => $line) {
+        $n = $i + 2;   // line number as Excel shows it
+        if (trim($line, " \t" . $sep) === '') {
+            continue;
+        }
+        $cells = str_getcsv($line, $sep, '"', '');
+        $c = [];
+        foreach ($head as $j => $h) {
+            $c[$h] = trim((string) ($cells[$j] ?? ''));
+        }
+        $problems = [];
+        $type = $types[strtolower($c['type'])] ?? '';
+        if ($type === '') {
+            $problems[] = 'type "' . $c['type'] . '" is not one of ' . implode(', ', array_keys(ASSET_TYPES));
+        }
+        $state = $states[strtolower($c['state'])] ?? '';
+        if ($state === '') {
+            $problems[] = 'state "' . $c['state'] . '" is not one of in_use, in_stock, in_repair, retired';
+        }
+        $userId = 0;
+        if (($c['user_email'] ?? '') !== '') {
+            $userId = $people[strtolower($c['user_email'])] ?? -1;
+            if ($userId < 0) {
+                $problems[] = 'no account has the email ' . $c['user_email'];
+                $userId = 0;
+            }
+        }
+        $deptId = 0;
+        if (($c['department'] ?? '') !== '') {
+            $deptId = $depts[strtoupper($c['department'])] ?? -1;
+            if ($deptId < 0) {
+                $problems[] = 'no department has the code ' . $c['department'];
+                $deptId = 0;
+            }
+        }
+        [$v, $err] = asset_validate([
+            'asset_tag' => $c['tag'], 'asset_type' => $type, 'name' => $c['model'], 'serial_number' => $c['serial'] ?? '',
+            'status' => $state, 'assigned_to' => $userId, 'department_id' => $deptId, 'location' => $c['location'] ?? '',
+            'purchase_date' => $c['purchase_date'] ?? '', 'warranty_until' => $c['warranty_until'] ?? '', 'notes' => $c['notes'] ?? '',
+        ], 0);
+        unset($err['asset_type'], $err['status']);   // already explained above in the file's own words
+        if ($userId === 0 && isset($err['assigned_to']) && ($c['user_email'] ?? '') === '' && $state === 'in_use') {
+            $err['assigned_to'] = '"in_use" needs user_email (the person who uses it)';
+        }
+        $problems = array_merge($problems, array_values($err));
+        if ($v['asset_tag'] !== '' && isset($seen[$v['asset_tag']])) {
+            $problems[] = "the tag {$v['asset_tag']} is also on line {$seen[$v['asset_tag']]}";
+        }
+        $seen[$v['asset_tag']] ??= $n;
+        if ($problems) {
+            $errors[] = "Line {$n} ({$c['tag']}): " . implode('; ', $problems);
+        } else {
+            $rows[] = $v;
+        }
+    }
+    if (!$rows && !$errors) {
+        $errors[] = 'The file has no assets below the heading line.';
+    }
+    return [$rows, $errors];
+}
+
+// Adds every row in one go (all or nothing). Returns how many were added.
+function asset_import(array $actor, array $rows): int
+{
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        foreach ($rows as $v) {
+            asset_save($actor, 0, $v);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+    audit('settings_changed', null, count($rows) . ' assets imported from a CSV file', (int) $actor['id']);
+    return count($rows);
+}

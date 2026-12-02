@@ -42,7 +42,7 @@ require __DIR__ . '/../includes/header.php';
 <?= back_button('dashboard.php') ?>
 <div class="page-head dash-hero">
   <div>
-    <p class="eyebrow">System administration</p>
+    <p class="eyebrow">System</p>
     <h1>Backups</h1>
     <p class="sub">A copy of the whole database and every uploaded file, made each day and tested by restoring it into a
       temporary database. The newest <?= backup_keep() ?> are kept.</p>

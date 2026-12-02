@@ -1618,4 +1618,73 @@
     };
     schedule();
   }
+  // ---- Ticket lists: tick several tickets, then assign them or change their priority (tickets/bulk.php) ----
+  var bulkForm = $('[data-bulk-form]');
+  if (bulkForm) {
+    var bulkBar = $('[data-bulk-bar]', bulkForm), bulkCount = $('[data-bulk-count]', bulkForm);
+    var bulkAll = $('[data-bulk-all]'), bulkItems = $$('[data-bulk-item]');
+    var bulkSync = function () {
+      var n = bulkItems.filter(function (c) { return c.checked; }).length;
+      bulkCount.textContent = n === 0 ? 'Tick tickets to change several at once' : (n === 1 ? '1 ticket selected' : n + ' tickets selected');
+      bulkBar.classList.toggle('is-active', n > 0);
+      if (bulkAll) { bulkAll.checked = n > 0 && n === bulkItems.length; bulkAll.indeterminate = n > 0 && n < bulkItems.length; }
+      bulkItems.forEach(function (c) { var tr = c.closest('tr'); if (tr) tr.classList.toggle('is-selected', c.checked); });
+    };
+    bulkItems.forEach(function (c) { c.addEventListener('change', bulkSync); });
+    if (bulkAll) bulkAll.addEventListener('change', function () { bulkItems.forEach(function (c) { c.checked = bulkAll.checked; }); bulkSync(); });
+    var bulkClear = $('[data-bulk-clear]', bulkForm);
+    if (bulkClear) bulkClear.addEventListener('click', function () { bulkItems.forEach(function (c) { c.checked = false; }); bulkSync(); });
+    bulkForm.addEventListener('submit', function (ev) {   // say what is missing instead of sending an empty change
+      var n = bulkItems.filter(function (c) { return c.checked; }).length;
+      var picked = $$('select', bulkForm).some(function (s) { return s.value !== ''; });
+      if (!n || !picked) {
+        ev.preventDefault();
+        bulkCount.textContent = !n ? 'Tick at least one ticket first' : 'Choose who to assign them to or a new priority';
+        bulkBar.classList.add('is-warn');
+        setTimeout(function () { bulkBar.classList.remove('is-warn'); }, 1600);
+      }
+    }, true);
+    bulkSync();
+  }
+
+  // ---- Ticket page, Manage: each field has its own Save. A changed but unsaved field is highlighted ("Not saved"),
+  // and leaving the page or saving another field first asks, so a change is never lost by accident. ----
+  var manage = $('.manage');
+  if (manage) {
+    var watched = $$('form', manage).filter(function (f) { return $('.row-form', f); });
+    var dirtyOf = function (f) {
+      return $$('select, input:not([type=hidden]), textarea', f).some(function (el) {
+        if (el.tagName === 'SELECT') return $$('option', el).some(function (o) { return o.selected !== o.defaultSelected; });
+        if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
+        return el.value !== el.defaultValue;
+      });
+    };
+    var labelOf = function (f) { var l = $('label', f); return l ? l.textContent.replace(/\(.*\)/, '').trim() : 'a field'; };
+    var leaving = false;
+    watched.forEach(function (f) {
+      var btn = $('.row-form button[type=submit]', f);
+      var mark = function () {
+        var d = dirtyOf(f);
+        f.classList.toggle('is-dirty', d);
+        if (btn) { btn.classList.toggle('btn-quiet', !d); btn.textContent = d ? 'Save change' : 'Save'; }
+      };
+      f.addEventListener('input', mark);
+      f.addEventListener('change', mark);
+      f.addEventListener('submit', function (ev) {
+        var others = watched.filter(function (o) { return o !== f && dirtyOf(o); });
+        if (others.length && !window.confirm('You also changed ' + others.map(labelOf).join(' and ')
+            + ' but did not save it. Save only ' + labelOf(f) + ' now? (The other change is lost.)')) {
+          ev.preventDefault();
+          return;
+        }
+        leaving = true;
+      });
+    });
+    window.addEventListener('beforeunload', function (ev) {
+      if (leaving || !watched.some(dirtyOf)) return;
+      ev.preventDefault();
+      ev.returnValue = '';
+    });
+    document.addEventListener('submit', function (ev) { if (!manage.contains(ev.target)) leaving = true; });
+  }
 })();

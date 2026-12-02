@@ -82,7 +82,7 @@ require __DIR__ . '/../includes/header.php';
 <?= back_button('dashboard.php') ?>
 <div class="page-head dash-hero">
   <div>
-    <p class="eyebrow">System administration</p>
+    <p class="eyebrow">Service configuration</p>
     <h1>Settings</h1>
     <p class="sub">How long the support teams have to answer and fix tickets, when the office is open, and how long
       resolved tickets and saved drafts wait.</p>

@@ -1,5 +1,33 @@
 # Changelog
 
+## Admin review: dashboard, away status, bulk actions, asset import, polish (2026-12-02, afternoon)
+
+**Database: migration 016** (`database/migrations/016_agent_away.sql`, after 015) for "Away until". Everything else
+works without it.
+
+- **IT Manager/Admin dashboard:** new panels - **Team workload** (open and overdue tickets per agent, their expertise
+  and who is away, with a bar), **Due soon or overdue** (the tickets about to miss their due time), **Last 14 days**
+  (raised vs resolved per day) and **Recent activity** (the latest ticket changes, each opening its ticket). The
+  shortcuts are now User management, Reports, Assets and Knowledge Base (FAQs and Saved replies stay for staff).
+- **Away until** (User Management > Edit details, agents; needs 016): the last day someone is away. Until then
+  auto-assign gives their tickets to another specialist or the team queue; the user list and Team workload show
+  "Away until Dec 5". The date passes by itself.
+- **Bulk actions** on Unassigned / Assigned to me / All tickets: tick tickets (or all on the page), then assign them
+  (a person, yourself, or back to the queue) and/or change their priority in one step. Same rules, history,
+  notifications and audit as on each ticket; tickets that cannot be changed are skipped and named.
+- **Import assets from Excel** (Assets > Import from Excel): download the template, fill it in, save as CSV and
+  upload. Type and state can be the key or the label ("laptop" / "Laptop", "in_use" / "In use"); people by email,
+  departments by code. All or nothing: any mistake is listed with its line number and nothing is added.
+- **Ticket page, Manage:** a changed field that is not saved yet is highlighted ("Not saved", button "Save change");
+  leaving the page or saving another field first asks, so a change is not lost.
+- **Polish:** page labels follow the new menu groups (Knowledge & assets, Reports & analytics, Service
+  configuration, System); the ticket list is titled after its tab (Unassigned Tickets, Assigned to Me, All Tickets)
+  with a fitting line under it; Reports' period sits beside its tabs; Audit Log's event filter applies at once and
+  its Search button is as tall as the boxes; tap targets (Download CSV, Move / Merge / Escalate, "How these numbers
+  are counted") are at least 28 px, 44 px on touch screens; menu badges, menu section titles, Roles & Permissions
+  headings and backup names are no smaller than 11-12 px; page headers stay navy in dark mode.
+- Tests: away specialists skipped, away date rules, CSV import (good file, every mistake listed): 59 tests.
+
 ## Auto-assign by expertise, Test mailbox alert, pop-ups at the top (2026-12-02)
 
 **Database: migration 015** (`database/migrations/015_agent_expertise.sql`, after 014). Until it has run, tickets wait

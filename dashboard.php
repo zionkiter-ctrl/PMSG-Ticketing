@@ -263,19 +263,25 @@ $showStats = $isEmployee ? $canSeeOwn : ($staffQueue || $approvals !== null);
                     $counts['mine'] > 0 ? $counts['mine'] . ' in your hands' : 'Nothing assigned', url_with('tickets/queue.php', ['view' => 'mine'])];
     }
     if ($me['role'] === 'admin') {
-        $quick[] = ['quick-mine', 'users', 'User management', 'Accounts, roles and passwords', url('admin/users.php')];
+        // The IT Manager/Admin's everyday pages that have no number card above (2026-12-02).
+        $quick[] = ['quick-mine', 'users', 'User management', 'Accounts, expertise and who is away', url('admin/users.php')];
+        $quick[] = ['quick-ok', 'bar-chart', 'Reports', 'How the teams are doing', url('admin/reports.php')];
+        if (kb_ready()) {
+            $quick[] = ['quick-brand', 'monitor', 'Assets', 'Laptops, printers and who has them', url('admin/assets.php')];
+            $quick[] = ['quick-tinted quick-help', 'book-open', 'Knowledge Base', 'Articles shown on Help and while typing', url('admin/knowledge.php')];
+        }
     } elseif ($staffQueue && !$dup) {
         $quick[] = ['quick-ok', 'layers', 'All team tickets', $staffTeam ? 'Everything for ' . $staffTeam : 'Everything for every team',
                     url_with('tickets/queue.php', ['view' => 'all'])];
     }
-    if ($staffQueue && user_can($me, 'canned.view')) {
+    if ($staffQueue && user_can($me, 'canned.view') && $me['role'] !== 'admin') {
         $quick[] = ['quick-brand', 'message', 'Saved replies', 'Ready answers for common questions', url('tickets/canned.php')];
     }
-    if ($canFaq) {
+    if ($canFaq && $me['role'] !== 'admin') {
         $quick[] = ['quick-tinted quick-help', 'book-open', 'FAQs', 'Answers to common questions', url('help.php')];
     }
 ?>
-<nav class="quick-grid quick-grid-staff" aria-label="Quick access">
+<nav class="quick-grid quick-grid-staff<?= count($quick) === 4 ? ' quick-grid-4' : '' ?>" aria-label="Quick access">
   <?php foreach ($quick as [$qClass, $qIcon, $qTitle, $qText, $qHref]): ?>
     <a class="quick-card <?= e($qClass) ?>" href="<?= e($qHref) ?>">
       <span class="quick-icon"><?= icon($qIcon, 22) ?></span>
@@ -285,5 +291,96 @@ $showStats = $isEmployee ? $canSeeOwn : ($staffQueue || $approvals !== null);
   <?php endforeach; ?>
 </nav>
 <?php if ($staffQueue) { require __DIR__ . '/includes/attention_panel.php'; } ?>
+<?php if ($me['role'] === 'admin' && $staffQueue):
+    // IT Manager/Admin: who has how much work, what is about to be late, the last two weeks and the latest changes.
+    require_once __DIR__ . '/lib/admin_dash.php';
+    require_once __DIR__ . '/includes/report_ui.php';
+    $workload = dash_workload();
+    $dueSoon = dash_due_soon();
+    $activity = dash_activity();
+    $maxOpen = max(1, ...array_map(fn($w) => $w['open_count'], $workload ?: [['open_count' => 0]]));
+?>
+<div class="dash-admin-grid">
+  <section class="panel dash-workload" aria-labelledby="workload-title">
+    <div class="panel-head">
+      <h2 id="workload-title">Team workload</h2>
+      <a class="panel-link" href="<?= e(url_with('admin/users.php', ['show' => 'agent'])) ?>">Manage people<?= icon('chevron-right', 15) ?></a>
+    </div>
+    <?php if (!$workload): ?>
+      <p class="recent-empty">No active support agents yet. Add them on User Management.</p>
+    <?php else: ?>
+      <div class="table-wrap workload-wrap">
+        <table class="workload-table">
+          <thead><tr><th scope="col">Person</th><th scope="col" class="num">Open</th><th scope="col" class="num">Overdue</th>
+            <th scope="col"><span class="visually-hidden">Share of open tickets</span></th></tr></thead>
+          <tbody>
+          <?php foreach ($workload as $w): $isAwayNow = is_away($w); ?>
+            <tr<?= $isAwayNow ? ' class="is-away"' : '' ?>>
+              <td data-label="Person">
+                <span class="wl-name"><?= e($w['full_name']) ?></span>
+                <span class="wl-meta"><?= $w['support_group'] ? team_badge((string) $w['support_group']) : ($w['role'] === 'admin' ? '<span class="badge badge-off">IT Manager/Admin</span>' : '<span class="badge badge-off">All teams</span>') ?>
+                  <?php if ($w['expertise_count'] > 0): ?><span class="muted small"><?= icon('wrench', 12) ?> <?= (int) $w['expertise_count'] ?> categor<?= $w['expertise_count'] === 1 ? 'y' : 'ies' ?></span><?php endif; ?>
+                  <?php if ($isAwayNow): ?><span class="badge badge-warn"><?= icon('calendar', 12) ?> <?= e(away_label((string) $w['away_until'])) ?></span><?php endif; ?></span>
+              </td>
+              <td data-label="Open" class="num"><strong><?= (int) $w['open_count'] ?></strong></td>
+              <td data-label="Overdue" class="num"><?= $w['overdue_count'] > 0 ? '<span class="wl-bad">' . (int) $w['overdue_count'] . '</span>' : '<span class="muted">0</span>' ?></td>
+              <td class="wl-bar-cell" aria-hidden="true"><svg class="hbar-track" viewBox="0 0 100 10" preserveAspectRatio="none">
+                <rect class="bar-a" x="0" y="0" width="<?= round($w['open_count'] / $maxOpen * 100, 2) ?>" height="10" rx="1.2"/></svg></td>
+            </tr>
+          <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </section>
+
+  <section class="panel dash-due" aria-labelledby="due-title">
+    <div class="panel-head">
+      <h2 id="due-title">Due soon or overdue</h2>
+      <a class="panel-link" href="<?= e(url_with('tickets/queue.php', ['view' => 'all'])) ?>">All tickets<?= icon('chevron-right', 15) ?></a>
+    </div>
+    <?php if (!$dueSoon): ?>
+      <p class="recent-empty"><?= icon('check-circle', 16) ?> Every open ticket has time left.</p>
+    <?php else: ?>
+      <ul class="due-list">
+        <?php foreach ($dueSoon as $t): ?>
+          <li><a class="due-row" href="<?= e(ticket_url($t['reference'])) ?>">
+            <span class="due-main"><span class="due-subject"><?= e($t['subject']) ?></span>
+              <span class="due-meta small muted"><span class="ref"><?= e($t['reference']) ?></span> · <?= $t['assignee_name'] ? e($t['assignee_name']) : '<span class="unassigned">Unassigned</span>' ?></span></span>
+            <span class="due-when"><?= priority_badge($t['priority']) ?> <?= due_tag($t) ?></span>
+          </a></li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+  </section>
+
+  <section class="panel dash-trend" aria-labelledby="trend-title">
+    <div class="panel-head">
+      <h2 id="trend-title">Last <?= DASH_TREND_DAYS ?> days</h2>
+      <a class="panel-link" href="<?= e(url('admin/reports.php')) ?>">Reports<?= icon('chevron-right', 15) ?></a>
+    </div>
+    <?= chart_trend(dash_trend()) ?>
+  </section>
+
+  <section class="panel dash-activity" aria-labelledby="activity-title">
+    <div class="panel-head">
+      <h2 id="activity-title">Recent activity</h2>
+      <a class="panel-link" href="<?= e(url_with('admin/audit.php', ['group' => 'tickets'])) ?>">Audit log<?= icon('chevron-right', 15) ?></a>
+    </div>
+    <?php if (!$activity): ?>
+      <p class="recent-empty">Nothing has happened on a ticket yet.</p>
+    <?php else: ?>
+      <ul class="activity-list">
+        <?php foreach ($activity as $ev): ?>
+          <li><a class="activity-row" href="<?= e(ticket_url($ev['reference'])) ?>">
+            <span class="activity-text"><?= event_text($ev, false) ?></span>
+            <span class="activity-meta small muted"><span class="ref"><?= e($ev['reference']) ?></span> · <?= time_tag($ev['created_at']) ?></span>
+          </a></li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+  </section>
+</div>
+<?php endif; ?>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

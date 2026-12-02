@@ -119,9 +119,84 @@ function expertise_category_kept(int $categoryId, ?string $team): bool
     return $group !== false && ($team === null || $team === $group);
 }
 
+// ---- Away until (migration 016): the last day an agent is away; auto-assign skips them until it has passed ----
+
+const AWAY_MIGRATION = '016_agent_away';
+const AWAY_MAX_DAYS = 366;
+
+function away_ready(): bool
+{
+    static $ok = null;
+    if ($ok === null) {
+        $st = db()->prepare('SELECT COUNT(*) FROM schema_migrations WHERE version = ?');
+        $st->execute([AWAY_MIGRATION]);
+        $ok = (int) $st->fetchColumn() > 0;
+    }
+    return $ok;
+}
+
+// True while the person is away (their "away until" day is today or later).
+function is_away(array $user): bool
+{
+    return !empty($user['away_until']) && (string) $user['away_until'] >= date('Y-m-d');
+}
+
+// "Away until Dec 10" (this year) or "Away until Jan 5, 2027".
+function away_label(string $date): string
+{
+    $d = new DateTimeImmutable($date);
+    return 'Away until ' . $d->format($d->format('Y') === date('Y') ? 'M j' : 'M j, Y');
+}
+
+// What is wrong with a typed "away until" date ('' = available), or null.
+function away_date_error(string $date): ?string
+{
+    $date = trim($date);
+    if ($date === '') {
+        return null;
+    }
+    $d = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+    if (!$d || $d->format('Y-m-d') !== $date) {
+        return 'Away until: choose a date, or leave it empty when they are available.';
+    }
+    if ($date < date('Y-m-d')) {
+        return 'Away until: choose today or a later day (it is the last day they are away).';
+    }
+    if ($d > new DateTimeImmutable('+' . AWAY_MAX_DAYS . ' days')) {
+        return 'Away until: at most one year ahead.';
+    }
+    return null;
+}
+
+// Sets or clears (empty) someone's "away until" date. Returns null or a message. Only agents can be away.
+function save_user_away(array $actor, int $userId, string $role, string $date): ?string
+{
+    if (!away_ready()) {
+        return null;
+    }
+    $date = trim($date);
+    $value = null;
+    if ($role === 'agent' && $date !== '') {
+        if (($bad = away_date_error($date)) !== null) {
+            return $bad;
+        }
+        $value = $date;
+    }
+    $st = db()->prepare('SELECT away_until FROM users WHERE id = ?');
+    $st->execute([$userId]);
+    $was = $st->fetchColumn() ?: null;
+    if ($was === $value) {
+        return null;
+    }
+    db()->prepare('UPDATE users SET away_until = ? WHERE id = ?')->execute([$value, $userId]);
+    audit('user_updated', $userId, $value ? 'away until ' . $value : 'back (no longer away)', (int) $actor['id']);
+    return null;
+}
+
 // The specialist who should get this ticket, or null. $ticket: id, category_id, support_group, requester_id.
 function expertise_pick(array $ticket): ?array
 {
+    $notAway = away_ready() ? ' AND (u.away_until IS NULL OR u.away_until < CURDATE())' : '';
     $st = db()->prepare(
         'SELECT u.id, u.full_name, c.name AS category_name,
                 (SELECT COUNT(*) FROM tickets o WHERE o.assignee_id = u.id AND o.status IN (' . sql_in(ACTIVE_STATUSES) . ')) AS open_count
@@ -130,7 +205,7 @@ function expertise_pick(array $ticket): ?array
          JOIN categories c ON c.id = x.category_id
          WHERE x.category_id IN (?, (SELECT COALESCE(parent_id, 0) FROM categories WHERE id = ?))
            AND u.is_active = 1 AND u.role = \'agent\' AND (u.support_group IS NULL OR u.support_group = ?)
-           AND u.id <> ?
+           AND u.id <> ?' . $notAway . '
          ORDER BY open_count, u.id
          LIMIT 1'
     );

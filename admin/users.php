@@ -14,6 +14,8 @@ $canEdit = user_can($me, 'users.edit');
 $roleChoices = admin_role_choices($me);
 $expertiseOn = expertise_ready();   // Expertise list, for auto-assign (migration 015)
 $expertiseChoices = $expertiseOn ? expertise_choices() : [];
+$awayOn = away_ready();   // "Away until" date for agents (migration 016)
+$postedAway = static fn(): string => is_string($_POST['away_until'] ?? null) ? trim($_POST['away_until']) : '';
 // The ticked Expertise boxes as category ids (never anything but numbers).
 $postedExpertise = static fn(): array => array_map('intval', array_filter((array) ($_POST['expertise'] ?? []), 'is_scalar'));
 
@@ -93,6 +95,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = 'Choose the employee\'s department.';
             } elseif ($exists->fetchColumn()) {
                 $error = 'An account with that email already exists.';
+            } elseif ($awayOn && $role === 'agent' && ($awayErr = away_date_error($postedAway())) !== null) {
+                $error = $awayErr;
             } else {
                 $temp = random_password();
                 db()->prepare(
@@ -106,6 +110,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($expertiseOn) {
                     save_user_expertise($me, $newId, $role, $team, $postedExpertise());
                 }
+                if ($awayOn) {
+                    save_user_away($me, $newId, $role, $postedAway());
+                }
                 $newPassword = $temp;
                 $newPasswordFor = $email;
                 $old = [];
@@ -116,9 +123,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
 
         case 'update':
-            $error = (string) admin_update_user($me, $id, $_POST, $departments);
-            if ($error === '' && $expertiseOn && ($saved = admin_find_user($id))) {
-                save_user_expertise($me, $id, (string) $saved['role'], $saved['support_group'] ?? null, $postedExpertise());
+            $error = $awayOn && ($_POST['role'] ?? '') === 'agent' ? (string) away_date_error($postedAway()) : '';
+            if ($error === '') {
+                $error = (string) admin_update_user($me, $id, $_POST, $departments);
+            }
+            if ($error === '' && ($saved = admin_find_user($id))) {
+                if ($expertiseOn) {
+                    save_user_expertise($me, $id, (string) $saved['role'], $saved['support_group'] ?? null, $postedExpertise());
+                }
+                if ($awayOn) {
+                    save_user_away($me, $id, (string) $saved['role'], $postedAway());
+                }
             }
             if ($error === '') {
                 flash_set('ok', 'Details saved.');
@@ -218,6 +233,7 @@ $fillFor = static fn(array $u): string => json_encode([
     'support_group' => (string) ($u['support_group'] ?? ''), 'department_id' => (string) (int) ($u['department_id'] ?? 0),
     'self' => (int) $u['id'] === (int) $me['id'],   // your own role is locked
     'expertise[]' => $u['role'] === 'agent' ? $expertiseIds((int) $u['id']) : [],
+    'away_until' => (string) ($u['away_until'] ?? ''),
     'department_id_label' => $u['department_id'] ? trim(($u['department_code'] ?? '') . ' ' . ($u['department_name'] ?? '')) . ' (current)' : '',
 ], JSON_UNESCAPED_UNICODE);
 
@@ -245,7 +261,7 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
   <?php if ($canAdd): ?>
   <div class="hero-actions">
     <a class="btn btn-hero" href="<?= e(url($here(['add' => 1]))) ?>" data-modal-open="user-dialog" data-modal-mode="add"
-       data-modal-fill='{"user_id":0,"full_name":"","email":"","role":"employee","support_group":"","department_id":"0","self":false,"expertise[]":[]}'><?= icon('user', 15) ?> Add user</a>
+       data-modal-fill='{"user_id":0,"full_name":"","email":"","role":"employee","support_group":"","department_id":"0","self":false,"expertise[]":[],"away_until":""}'><?= icon('user', 15) ?> Add user</a>
   </div>
   <?php endif; ?>
 </div>
@@ -331,6 +347,9 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
         <?php if (!$active): ?><span class="badge badge-off">Inactive</span>
         <?php elseif ((int) $u['must_change_password'] === 1): ?><span class="badge badge-warn">Pending first sign-in</span>
         <?php else: ?><span class="badge badge-ok">Active</span><?php endif; ?>
+        <?php if ($active && $u['role'] === 'agent' && is_away($u)): ?>
+          <span class="badge badge-warn badge-away" title="Auto-assign skips them until this day has passed"><?= icon('calendar', 12) ?> <?= e(away_label((string) $u['away_until'])) ?></span>
+        <?php endif; ?>
       </td>
       <td data-label="Last sign-in" class="small"><?= $u['last_login_at'] ? time_tag($u['last_login_at']) : '<span class="muted">Never</span>' ?></td>
       <td class="user-actions">
@@ -426,6 +445,16 @@ $dlgDept = (int) ($editUser ? $fv('department_id', $editUser['department_id']) :
         </select>
       </div>
     </div>
+    <?php if ($awayOn):
+          $dlgAway = $error !== '' && $dialog ? $postedAway() : (string) ($editUser['away_until'] ?? ''); ?>
+    <div class="away-field" data-role-only="agent"<?= $dlgRole === 'agent' ? '' : ' hidden' ?>>
+      <label for="u-away">Away until <span class="muted">(optional)</span></label>
+      <input id="u-away" name="away_until" type="date" min="<?= e(date('Y-m-d')) ?>" max="<?= e(date('Y-m-d', strtotime('+' . AWAY_MAX_DAYS . ' days'))) ?>"
+             value="<?= e($dlgAway) ?>" aria-describedby="u-away-hint">
+      <p class="hint" id="u-away-hint">The last day they are away (leave, training). Until then auto-assign gives their
+        tickets to another specialist or the team queue. Leave empty when they are available.</p>
+    </div>
+    <?php endif; ?>
     <?php if ($expertiseOn && $expertiseChoices):
           $dlgExpertise = $error !== '' && $dialog ? $postedExpertise() : ($editUser ? user_expertise((int) $editUser['id']) : []); ?>
     <fieldset class="expertise-pick" data-role-only="agent"<?= $dlgRole === 'agent' ? '' : ' hidden' ?> aria-describedby="u-expertise-hint">

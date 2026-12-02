@@ -100,7 +100,10 @@ $card = static function (string $value, string $label, string $ico, string $tone
   <?php endif; ?>
 </div>
 
-<form method="get" action="<?= e(url('admin/reports.php')) ?>" class="panel report-filters" data-report-filters>
+<?php /* Tabs and the period share one row (2026-12-02): the period no longer sits alone in a large panel. */ ?>
+<div class="report-toolbar">
+<?= filter_tabs('admin/reports.php', 'tab', $tab, REPORT_TABS, $keep) ?>
+<form method="get" action="<?= e(url('admin/reports.php')) ?>" class="report-filters report-period" data-report-filters>
   <input type="hidden" name="tab" value="<?= e($tab) ?>">
   <div>
     <label for="r-period">Period</label>
@@ -119,11 +122,9 @@ $card = static function (string $value, string $label, string $ico, string $tone
     <input id="r-to" name="to" type="date" value="<?= e($to) ?>" max="<?= e(date('Y-m-d')) ?>">
   </div>
   <?php /* With JavaScript a fixed period applies as soon as it is chosen, so Show is only needed for custom dates. */ ?>
-  <button type="submit" class="btn btn-quiet" data-custom-dates>Show</button>
-  <p class="hint">From and To are used with "Custom dates".</p>
+  <button type="submit" class="btn btn-quiet filter-go" data-custom-dates>Show</button>
 </form>
-
-<?= filter_tabs('admin/reports.php', 'tab', $tab, REPORT_TABS, $keep) ?>
+</div>
 
 <?php if ($tab === 'overview'): ?>
   <div class="stats rep-stats">

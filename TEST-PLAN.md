@@ -1,4 +1,4 @@
-# PMSG Ticketing — Test Plan
+h# PMSG Ticketing — Test Plan
 
 What to test before real staff use the system, and exactly how. Work through it top to bottom; tick ✓ (works) or
 ✗ (does not) in the last column, and write what happened for every ✗ (see **How to report a problem** at the end).
@@ -96,6 +96,9 @@ after 72 hours (December 5, 2026, 7:50 AM). If they expire: User Management > �
 | 4.17 | Sign in as itghardware | The ticket is under My Assigned Tickets; the bell says "You were assigned …". ITGSup got **no** "new ticket" message for it | |
 | 4.18 | As admin, raise an ITG **Service** request that needs approval (Hardware > Request of New Asset/Equipment), then approve it | Not assigned while waiting; assigned to ITG Hardware Support right after approval | |
 | 4.19 | Deactivate itgnetwork, raise a Network Incident, then reactivate | The ticket stays unassigned in Available Tickets and the whole ITG team is told | |
+| 4.20 | (after migration 016) User Management > itgnetwork > Edit details > **Away until** a day this week; raise a Network Incident | Not given to itgnetwork; the list and the dashboard say "Away until …". Clear the date and raise another: it goes to them again | |
+| 4.21 | Unassigned Tickets: tick two tickets > Assign to a person and Priority P3 > **Apply to selected** | "2 tickets changed."; both show the person and P3; each ticket's history says who did it | |
+| 4.22 | On a ticket, change Priority in Manage but do not click Save, then click another page | The field says "Not saved" and the browser asks before leaving | |
 
 ## 5. Approvals (IT Manager/Admin)
 
@@ -117,6 +120,8 @@ after 72 hours (December 5, 2026, 7:50 AM). If they expire: User Management > �
 | 6.5 | Set an asset to "In use" without a person | Refused | |
 | 6.6 | Search the asset list by a person's name and by a serial number | Found | |
 | 6.7 | Open an asset that has tickets | "Tickets about this asset" lists them | |
+| 6.8 | Assets > **Import from Excel** > Download the template; put two laptops in it (one with a wrong type), save as CSV UTF-8, import | Refused with "Line 3 …" and nothing added; fix the line and import again: "2 assets imported." | |
+| 6.9 | Admin Dashboard | Team workload (who has how many open / overdue), Due soon, Last 14 days chart, Recent activity | |
 
 ## 7. Admin pages
 

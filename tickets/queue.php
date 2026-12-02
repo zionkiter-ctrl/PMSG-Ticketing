@@ -91,16 +91,28 @@ if (!phase4_ready()) {   // Escalated and Reopened exist once migration 009 has 
     $statusOptions = array_values(array_diff($statusOptions, ['escalated', 'reopened']));
 }
 
-$page_title = 'Ticket queue';
+// The page is named after its tab, as in the menu (2026-12-02).
+$viewTitles = $me['role'] === 'admin'
+    ? ['unassigned' => 'Unassigned Tickets', 'mine' => 'Assigned to Me', 'all' => 'All Tickets']
+    : ['unassigned' => 'Available Tickets', 'mine' => 'My Assigned Tickets', 'all' => 'All Team Tickets'];
+$viewIntro = [
+    'unassigned' => 'Tickets nobody has yet. Pick one up, or tick several and assign them in one go.',
+    'mine'       => 'Tickets in your hands, the most urgent first. Keep the requester updated until each is resolved.',
+    'all'        => 'Every active ticket' . ($myGroup === null ? ' of every team' : '') . ', with who has it and when it is due.',
+];
+// Bulk actions (tickets/bulk.php): tick tickets, then assign them and/or change their priority.
+$mayBulk = user_can($me, 'assign.assign') || user_can($me, 'tickets.edit');
+$bulkStaff = user_can($me, 'assign.assign') ? staff_members($myGroup) : [];
+$page_title = $viewTitles[$view];
 $nav = 'queue-' . $view;   // highlights "Unassigned" / "Assigned to me" / "All tickets" in the sidebar
 require __DIR__ . '/../includes/header.php';
 ?>
 <?= back_button('dashboard.php') ?>
 <div class="page-head dash-hero">
   <div>
-    <h1>Ticket queue<?= $myGroup !== null ? ' · ' . e($myGroup) : '' ?></h1>
-    <p class="sub"><?= $myGroup !== null ? e(support_group_label($myGroup)) . ' tickets. ' : '' ?>Pick up new tickets, keep requesters updated and resolve issues.
-      Requests that need approval appear here once the IT Manager/Admin approves them.</p>
+    <p class="eyebrow">Ticket management<?= $myGroup !== null ? ' · ' . e(support_group_label($myGroup)) : '' ?></p>
+    <h1><?= e($viewTitles[$view]) ?></h1>
+    <p class="sub"><?= e($viewIntro[$view]) ?></p>
   </div>
 </div>
 
@@ -194,15 +206,49 @@ require __DIR__ . '/../includes/header.php';
     <?php endif; ?>
   </div>
 <?php else: ?>
+  <?php if ($mayBulk): ?>
+  <form method="post" action="<?= e(url('tickets/bulk.php')) ?>" id="bulk-form" data-bulk-form data-busy-form>
+    <?= csrf_field() ?>
+    <input type="hidden" name="back" value="<?= e((string) ($_SERVER['REQUEST_URI'] ?? '')) ?>">
+    <div class="bulk-bar panel" data-bulk-bar role="region" aria-label="Change the selected tickets">
+      <span class="bulk-count" data-bulk-count aria-live="polite">Tick tickets to change several at once</span>
+      <?php if ($bulkStaff): ?>
+      <label class="bulk-field"><span>Assign to</span>
+        <select name="assignee">
+          <option value="">Keep as it is</option>
+          <option value="me">Me</option>
+          <option value="none">Nobody (back to the queue)</option>
+          <?php foreach ($bulkStaff as $sm): if ((int) $sm['id'] === (int) $me['id']) continue; ?>
+            <option value="<?= (int) $sm['id'] ?>"><?= e($sm['full_name']) ?><?= $sm['role'] === 'agent' && $sm['support_group'] ? ' (' . e($sm['support_group']) . ')' : '' ?></option>
+          <?php endforeach; ?>
+        </select></label>
+      <?php endif; ?>
+      <?php if (user_can($me, 'tickets.edit')): ?>
+      <label class="bulk-field"><span>Priority</span>
+        <select name="priority">
+          <option value="">Keep as it is</option>
+          <?php foreach (TICKET_PRIORITIES as $bp): ?><option value="<?= e($bp) ?>"><?= e(priority_label($bp)) ?></option><?php endforeach; ?>
+        </select></label>
+      <?php endif; ?>
+      <span class="bulk-actions">
+        <button type="submit" class="btn" data-bulk-apply data-busy-label="Applying…">Apply to selected</button>
+        <button type="button" class="btn btn-quiet" data-bulk-clear>Clear</button>
+      </span>
+    </div>
+  </form>
+  <?php endif; ?>
   <div class="table-wrap">
-    <table class="ticket-table">
+    <table class="ticket-table<?= $mayBulk ? ' has-select' : '' ?>">
       <thead>
-        <tr><th scope="col">Ticket</th><th scope="col">Requester</th><th scope="col">Status</th><th scope="col">Priority</th>
+        <tr><?php if ($mayBulk): ?><th scope="col" class="cell-select"><input type="checkbox" form="bulk-form" data-bulk-all
+              aria-label="Select every ticket on this page"></th><?php endif; ?><th scope="col">Ticket</th><th scope="col">Requester</th><th scope="col">Status</th><th scope="col">Priority</th>
             <th scope="col">Assigned to</th><th scope="col">Resolve by</th><th scope="col">Last update</th></tr>
       </thead>
       <tbody>
       <?php foreach ($rows as $t): ?>
         <tr<?= is_overdue($t) ? ' class="row-overdue"' : '' ?>>
+          <?php if ($mayBulk): ?><td class="cell-select"><input type="checkbox" form="bulk-form" name="refs[]" value="<?= e($t['reference']) ?>"
+              data-bulk-item aria-label="Select <?= e($t['reference']) ?>"></td><?php endif; ?>
           <td data-label="Ticket" class="cell-main">
             <a class="ticket-link" href="<?= e(ticket_url($t['reference'])) ?>"><?= e($t['subject']) ?></a>
             <?= ticket_meta($t, true, true) ?>
