@@ -48,17 +48,18 @@ if ($shell) {
                 + ['password' => ['Change Password', 'change_password.php', 'key', 0]];
     // Admin pages a Roles & permissions box opened up for an employee or agent (admins have their own menu below).
     $navApprovals = can_see_approvals($viewer) ? ['approvals' => ['Ticket Approvals', 'tickets/approvals.php', 'clipboard-check', $navPending]] : [];
+    // Same order as the admin menu below.
     $navExtra = array_filter([
+        'knowledge'   => kb_ready() && $navCan('faq.manage') ? ['Knowledge Base', 'admin/knowledge.php', 'book-open', 0] : null,
+        'assets'      => kb_ready() && $navCan('assets.view') ? ['Assets', 'admin/assets.php', 'monitor', 0] : null,
         'reports'     => $navCan('reports.view') ? ['Reports', 'admin/reports.php', 'bar-chart', 0] : null,
+        'audit'       => $navCan('audit.view') ? ['Audit Log', 'admin/audit.php', 'shield-check', 0] : null,
         'users'       => $navCan('users.view') ? ['User Management', 'admin/users.php', 'users', 0] : null,
         'departments' => $navCan('departments.view') ? ['Departments', 'admin/departments.php', 'building', 0] : null,
         'categories'  => $navCan('categories.view') ? ['Categories', 'admin/categories.php', 'list-tree', 0] : null,
-        'audit'       => $navCan('audit.view') ? ['Audit Log', 'admin/audit.php', 'shield-check', 0] : null,
         'service'     => phase4_ready() && $navCan('sla.view') ? ['Service Levels', 'admin/service_levels.php', 'clock', 0] : null,
         'settings'    => phase4_ready() && settings_ready() && $navCan('settings.view') ? ['Settings', 'admin/settings.php', 'sliders', 0] : null,
         'backups'     => $navCan('backups.view') ? ['Backups', 'admin/backups.php', 'database', 0] : null,
-        'assets'      => kb_ready() && $navCan('assets.view') ? ['Assets', 'admin/assets.php', 'monitor', 0] : null,
-        'knowledge'   => kb_ready() && $navCan('faq.manage') ? ['Knowledge Base', 'admin/knowledge.php', 'book-open', 0] : null,
     ]);
     // Test mailbox (admins, email in test mode): emails saved since they last opened it (lib/mailer.php).
     $navMail = null;
@@ -67,27 +68,30 @@ if ($shell) {
         $navMail = mailbox_unread((int) $viewer['id']);
     }
     $navMenu = match ($navRole) {
+        // Admin menu, by task (2026-12-02): daily ticket work first (what needs a decision, then what has no owner,
+        // then your own), your own requests, then knowledge and assets, reports, people, how the service desk is set
+        // up, and system upkeep last.
         'admin' => [
             'Overview' => ['home' => ['Dashboard', 'dashboard.php', 'dashboard', 0]],
             'Ticket Management' => [
-                'queue-all'        => ['All Tickets', 'tickets/queue.php?view=all', 'ticket', 0],
-                'queue-unassigned' => ['Unassigned Tickets', 'tickets/queue.php?view=unassigned', 'inbox', $navCounts['unassigned']],
                 'approvals'        => ['Ticket Approvals', 'tickets/approvals.php', 'clipboard-check', $navPending],
+                'queue-unassigned' => ['Unassigned Tickets', 'tickets/queue.php?view=unassigned', 'inbox', $navCounts['unassigned']],
                 'queue-mine'       => ['Assigned to Me', 'tickets/queue.php?view=mine', 'user-check', 0],
+                'queue-all'        => ['All Tickets', 'tickets/queue.php?view=all', 'ticket', 0],
             ] + (merge_ready() ? ['canned' => ['Saved Replies', 'tickets/canned.php', 'message', 0]] : []),
-            'Reports & Analytics' => ['reports' => ['Reports', 'admin/reports.php', 'bar-chart', 0]],
+            'My Requests' => $navMine,
+            'Knowledge & Assets' => kb_ready() ? ['knowledge' => ['Knowledge Base', 'admin/knowledge.php', 'book-open', 0],
+                                                  'assets'    => ['Assets', 'admin/assets.php', 'monitor', 0]] : [],
+            'Reports & Analytics' => ['reports' => ['Reports', 'admin/reports.php', 'bar-chart', 0],
+                                      'audit'   => ['Audit Log', 'admin/audit.php', 'shield-check', 0]],
             'Users & Organization' => ['users'       => ['User Management', 'admin/users.php', 'users', 0]]
                 + (permissions_ready() ? ['roles' => ['Roles & Permissions', 'admin/roles.php', 'key', 0]] : [])
                 + ['departments' => ['Departments', 'admin/departments.php', 'building', 0]],
-            'System Administration' => ['categories' => ['Categories', 'admin/categories.php', 'list-tree', 0]]
-                + (kb_ready() ? ['knowledge' => ['Knowledge Base', 'admin/knowledge.php', 'book-open', 0],
-                                 'assets'    => ['Assets', 'admin/assets.php', 'monitor', 0]] : [])
-                + ['audit' => ['Audit Log', 'admin/audit.php', 'shield-check', 0]]
+            'Service Configuration' => ['categories' => ['Categories', 'admin/categories.php', 'list-tree', 0]]
                 + (phase4_ready() ? ['service' => ['Service Levels', 'admin/service_levels.php', 'clock', 0]] : [])
-                + (phase4_ready() && settings_ready() ? ['settings' => ['Settings', 'admin/settings.php', 'sliders', 0]] : [])
-                + ['backups' => ['Backups', 'admin/backups.php', 'database', 0]]
+                + (phase4_ready() && settings_ready() ? ['settings' => ['Settings', 'admin/settings.php', 'sliders', 0]] : []),
+            'System' => ['backups' => ['Backups', 'admin/backups.php', 'database', 0]]
                 + (mail_test_mode() ? ['mailbox' => ['Test Mailbox', 'admin/mailbox.php', 'mail', (int) ($navMail['count'] ?? 0)]] : []),
-            'My Requests' => $navMine,
             'Account' => $navAccount,
         ],
         'agent' => [
