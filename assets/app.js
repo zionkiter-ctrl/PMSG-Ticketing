@@ -4,6 +4,14 @@
   'use strict';
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+  // Has the person changed this list? With no option marked "selected" in the page, the browser shows the first one,
+  // so the first one is the unchanged value (otherwise an untouched list would count as changed and warn on leaving).
+  var selectChanged = function (el) {
+    var opts = Array.prototype.slice.call(el.options);
+    if (!opts.length) return false;
+    var hasDefault = opts.some(function (o) { return o.defaultSelected; });
+    return opts.some(function (o, i) { return o.selected !== (hasDefault ? o.defaultSelected : i === 0); });
+  };
 
   // ---- Show / hide password ----
   $$('[data-reveal]').forEach(function (btn) {
@@ -1007,9 +1015,7 @@
         if (el.type === 'file') return el.files && el.files.length > 0;
         return el.value.trim() !== el.defaultValue.trim();
       }) || (all && ($$('input[type=checkbox]', form).some(function (el) { return el.checked !== el.defaultChecked; })
-        || $$('select', form).some(function (el) {
-          return Array.prototype.some.call(el.options, function (o) { return o.selected !== o.defaultSelected; });
-        })));
+        || $$('select', form).some(selectChanged)));
     };
     window.addEventListener('beforeunload', function (ev) {
       if (leaving) return;
@@ -1654,7 +1660,7 @@
     var watched = $$('form', manage).filter(function (f) { return $('.row-form', f); });
     var dirtyOf = function (f) {
       return $$('select, input:not([type=hidden]), textarea', f).some(function (el) {
-        if (el.tagName === 'SELECT') return $$('option', el).some(function (o) { return o.selected !== o.defaultSelected; });
+        if (el.tagName === 'SELECT') return selectChanged(el);
         if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
         return el.value !== el.defaultValue;
       });

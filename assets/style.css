@@ -3698,3 +3698,11 @@ input, select, textarea { transition: border-color var(--dur-2) var(--ease-std),
 .help-check { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .help-check li { display: flex; align-items: flex-start; gap: 10px; color: var(--text); font-size: 14px; line-height: 1.5; }
 .help-check .icon { margin-top: 2px; color: var(--ok); }
+/* FAQs banner search: a normal-sized search box (was the large 52 px field across the whole banner) */
+.help-hero .help-search { max-width: none; gap: 10px; margin-top: 16px; }
+.help-hero .help-search .search-field-lg { max-width: 560px; }
+.help-hero .search-field-lg input[type=search] { min-height: 44px; font-size: 14.5px; padding-left: 40px; border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .14); }
+.help-hero .search-field-lg > .icon { left: 13px; width: 17px; height: 17px; }
+.help-hero .help-topics a { min-height: 34px; padding: 5px 11px; font-size: 13px; }
+@media (max-width: 820px) { .help-hero .help-search .search-field-lg { max-width: none; } }

@@ -586,7 +586,7 @@ $teamShort = support_group_label($ticket['support_group'], true);
           <label for="assignee">Assigned to</label>
           <div class="row-form">
             <select id="assignee" name="assignee">
-              <option value="">Nobody</option>
+              <option value="" <?= $ticket['assignee_id'] === null ? 'selected' : '' ?>>Nobody</option>
               <?php foreach ($staffList as $s): ?>
                 <option value="<?= (int) $s['id'] ?>" <?= (int) $s['id'] === (int) ($ticket['assignee_id'] ?? 0) ? 'selected' : '' ?>><?= e($s['full_name']) ?></option>
               <?php endforeach; ?>
