@@ -37,6 +37,16 @@ $unitBadge = $unitCode && isset(SUPPORT_GROUPS[$unitCode]) ? team_badge($unitCod
 $unitName = $isEmployee ? ($p['department_name'] ?? 'Not set')
           : ($p['role'] === 'agent' ? ($p['support_group'] ? SUPPORT_GROUPS[$p['support_group']] . ' support team' : 'All support teams')
                                     : 'All teams');
+// Support agents: their specialties (auto-assign, migration 015), so each person sees what comes to them directly.
+$isAgent = $p['role'] === 'agent';
+$specialties = $isAgent && expertise_ready() ? (expertise_names([(int) $me['id']])[(int) $me['id']] ?? []) : [];
+$awayUntil = '';
+if ($isAgent && away_ready()) {
+    $st = db()->prepare('SELECT away_until FROM users WHERE id = ?');
+    $st->execute([(int) $me['id']]);
+    $awayUntil = (string) ($st->fetchColumn() ?: '');
+    if (!is_away(['away_until' => $awayUntil])) { $awayUntil = ''; }   // a date in the past: available again
+}
 $fmt = static fn(?string $d): string => $d ? fmt_datetime($d) : '—';
 $here = (string) ($_SERVER['REQUEST_URI'] ?? '');
 $isDark = theme_choice() === 'dark';
@@ -66,7 +76,10 @@ $initial = e(mb_strtoupper(mb_substr((string) $p['full_name'], 0, 1)));
       <p class="eyebrow">My profile</p>
       <h1 id="pc-name"><?= e($p['full_name']) ?></h1>
       <p class="profile-hero-email"><?= icon('mail', 15) ?> <?= email_html((string) $p['email']) ?></p>
-      <p class="profile-badges"><span class="badge badge-admin"><?= e(role_label((string) $p['role'])) ?></span> <?= $unitBadge ?></p>
+      <p class="profile-badges"><span class="badge badge-admin"><?= e(role_label((string) $p['role'])) ?></span> <?= $unitBadge ?>
+        <?php if ($specialties): ?>
+          <a class="badge badge-specialist" href="#pspec-h"><?= icon('wrench', 12) ?> Specialist · <?= count($specialties) ?> categor<?= count($specialties) === 1 ? 'y' : 'ies' ?></a>
+        <?php endif; ?></p>
       <ul class="profile-stats">
         <li>
           <a href="<?= e(url_with('tickets/mine.php', ['show' => 'all'])) ?>">
@@ -78,6 +91,25 @@ $initial = e(mb_strtoupper(mb_substr((string) $p['full_name'], 0, 1)));
       </ul>
     </div>
   </section>
+
+  <?php if ($isAgent && expertise_ready()): ?>
+  <section class="panel profile-section profile-spec" aria-labelledby="pspec-h">
+    <h2 id="pspec-h" class="profile-section-title"><?= icon('wrench', 18) ?> My specialties</h2>
+    <?php if ($specialties): ?>
+      <p class="profile-spec-intro">New tickets in these categories come straight to you (auto-assign). If more than one
+        specialist has the category, it goes to whoever has the fewest open tickets.</p>
+      <ul class="spec-chips">
+        <?php foreach ($specialties as $s): ?><li><?= e($s) ?></li><?php endforeach; ?>
+      </ul>
+    <?php else: ?>
+      <p class="profile-spec-intro">No specialties yet. You pick up your team's tickets from <a href="<?= e(url('tickets/queue.php?view=unassigned')) ?>">Available Tickets</a>.</p>
+    <?php endif; ?>
+    <?php if ($awayUntil !== ''): ?>
+      <p class="profile-note"><?= icon('clock', 15) ?> <?= e(away_label($awayUntil)) ?>: new tickets go to another specialist until then.</p>
+    <?php endif; ?>
+    <p class="profile-note"><?= icon('info', 15) ?> Specialties are set by the IT Manager/Admin in User Management.</p>
+  </section>
+  <?php endif; ?>
 
   <div class="profile-grid">
     <section class="panel profile-section" aria-labelledby="pd-h">
