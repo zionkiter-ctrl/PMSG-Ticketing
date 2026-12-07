@@ -144,9 +144,9 @@ const STAFF_TRANSITIONS = [
 const TICKET_CONFLICT = 'Someone else changed this ticket a moment ago. Check the latest details and try again.';
 
 // Resolving needs a short note for the requester: what was done (module 1, 2026-11-24).
-// The Process Map's "Resolution box: 50 words, required field" (2026-12-01).
-const RESOLUTION_MIN_WORDS = 50;
-const RESOLUTION_NEEDED = 'Write what was done in at least ' . RESOLUTION_MIN_WORDS . ' words: the cause, the fix and anything the requester should know. The requester reads it before confirming the fix.';
+// Solution note: required, but any length (was 50 words from the Process Map; shortened on request 2026-12-07).
+const RESOLUTION_MIN_WORDS = 1;
+const RESOLUTION_NEEDED = 'Write a short solution note: what was done to fix it. The requester reads it before confirming the fix.';
 
 function word_count(string $text): int
 {

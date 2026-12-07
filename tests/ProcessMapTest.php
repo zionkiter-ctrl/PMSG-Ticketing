@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
-// Rules taken from "IT Ticketing - Process Map.xlsx" (2026-12-01): P1-P4, the 50-word resolution note, ticket numbers
+// Rules taken from "IT Ticketing - Process Map.xlsx" (2026-12-01): P1-P4, the required resolution note, ticket numbers
 // per type, the extra create-ticket fields, the Status Matrix and the Escalation Matrix.
 final class ProcessMapTest extends TestCase
 {
@@ -17,7 +17,7 @@ final class ProcessMapTest extends TestCase
 
     public function testResolutionNeedsFiftyWords(): void
     {
-        $this->assertSame(50, RESOLUTION_MIN_WORDS);
+        $this->assertSame(1, RESOLUTION_MIN_WORDS);
         $this->assertSame(0, word_count("   \n "));
         $this->assertSame(3, word_count("Replaced  the\ncable."));
         $this->assertSame(50, word_count(str_repeat('word ', 50)));

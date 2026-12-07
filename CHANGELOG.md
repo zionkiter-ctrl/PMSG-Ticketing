@@ -1,5 +1,12 @@
 # Changelog
 
+## Presentation fixes (2026-12-06/07)
+
+- **Solution note: no word minimum** (was 50 words). Still required when resolving, so the requester always reads
+  what was done; one short sentence is enough. The "N of 50 words" counter is gone.
+- **My profile:** support agents see their specialties (auto-assign) and a "Specialist · N categories" badge.
+- **Ticket page:** no false "Leave site?" warning on unassigned tickets.
+
 ## FAQs and Knowledge Base polish (2026-12-02, evening)
 
 - **FAQs:** a navy help-centre banner ("How can we help?") with the big search and the topic chips (with how many

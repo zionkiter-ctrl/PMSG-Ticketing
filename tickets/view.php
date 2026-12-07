@@ -618,8 +618,7 @@ $teamShort = support_group_label($ticket['support_group'], true);
               <textarea id="resolution" name="resolution" rows="3" maxlength="<?= TEXT_MAX ?>"
                         placeholder="What was done to fix it…"<?= $openBox === 'resolve' && $error !== '' ? ' aria-invalid="true" aria-describedby="resolution-err"' : '' ?>><?= e($resolutionText) ?></textarea>
               <?php if ($openBox === 'resolve' && $error !== ''): ?><p class="field-error" id="resolution-err"><?= e($error) ?></p><?php endif; ?>
-              <p class="hint">Needed when you resolve: at least <?= RESOLUTION_MIN_WORDS ?> words on the cause, the fix and anything the
-                requester should know. They read it before confirming the fix. <span data-word-count="resolution" aria-live="polite"></span></p>
+              <p class="hint">Needed when you resolve: a short note on what was done. The requester reads it before confirming the fix.</p>
             </div>
           <?php endif; ?>
         </form>

@@ -591,7 +591,7 @@
     kbAsk();
   }
 
-  // ---- Live word count, e.g. the solution note needs 50 words (Process Map) ----
+  // ---- Live word count for a field with a word target (data-word-count; not used at the moment) ----
   $$('[data-word-count]').forEach(function (out) {
     var field = document.getElementById(out.getAttribute('data-word-count'));
     if (!field) return;

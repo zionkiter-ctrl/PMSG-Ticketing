@@ -87,7 +87,7 @@ after 72 hours (December 5, 2026, 7:50 AM). If they expire: User Management > â‹
 | 4.8 | **Escalate ticket** > Tier 4, a responsible person, a reason, a date | Status **Escalated**; the person and Top Management are told | |
 | 4.9 | **Move to another team** (e.g. to TSG) with a reason | The ticket leaves the ITG queue and appears for TSGSup | |
 | 4.10 | **Merge into another ticket** (two tickets about the same problem) | The duplicate closes; the main ticket shows it was joined | |
-| 4.11 | Resolve with the note "Fixed it" | Refused: needs at least 50 words (a counter shows how many) | |
+| 4.11 | Resolve with an empty solution note, then with "Reset the password and reconnected the Wi-Fi." | Empty: refused ("Write a short solution note"). Short note: accepted, ticket Resolved | |
 | 4.12 | Resolve with a full 50-word note | Status **Resolved**; the employee is asked to confirm | |
 | 4.13 | As ITGSup, give a ticket to **itgnetwork** (Manage > Assigned to) | itgnetwork sees it under My Assigned Tickets and gets a notification | |
 | 4.14 | Ask the real ITG person: are the due times realistic? (P1 4 h, P2 8 h, P3 1 office day, P4 3 office days) | Agreed, or new numbers to put in Settings | |
