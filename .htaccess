@@ -7,13 +7,14 @@
   php_value post_max_size 60M
 </IfModule>
 
-# Never serve project documents, SQL or dotfiles.
-<FilesMatch "(\.(md|sql|log|bak)|^\..*|^composer\.(json|lock))$">
+# Never serve project documents, SQL, dotfiles, the test settings or config.php (PHP reads it from disk).
+<FilesMatch "(\.(md|sql|log|bak)|^\..*|^composer\.(json|lock)|^phpunit\.xml|^config(\.example)?\.php)$">
   Require all denied
 </FilesMatch>
 
-# Third-party code (Composer) and command-line scripts are never served.
-<If "%{REQUEST_URI} =~ m#/(vendor|cron)/#">
+# Third-party code (Composer), command-line scripts, the automated tests, the project history (.git) and
+# editor/tool folders (.vscode, .qodo, .claude, ...: any folder whose name starts with a dot) are never served.
+<If "%{REQUEST_URI} =~ m#/(vendor|cron|tests|\.[^/]+)/#">
   Require all denied
 </If>
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## System check fixes (2026-12-13)
+
+- **Web access closed:** the project history (`.git`), the automated tests (`tests/`, `phpunit.xml`), editor folders
+  (`.vscode`, `.qodo`, any folder starting with a dot) and `config.php` / `config.example.php` can no longer be
+  opened from a browser (`.htaccess`). Pages, styles and scripts are unchanged.
+- **Scheduled task reports failures:** when the database cannot be reached, `cron/run.php` (and any command-line
+  script) now exits with code 1 and a plain message, so Task Scheduler shows the failure instead of "success".
+  This is how the daily backups stopped unnoticed while MySQL was down (Dec 10-13). Web pages are unchanged.
+- MySQL on this PC repaired after an unclean shutdown (Aria log files reset, system tables repaired; the data
+  folder copied first to `C:\xampp\mysql\data-backup-20261213`). No ticketing data was affected.
+
 ## Presentation fixes (2026-12-06/07)
 
 - **Solution note: no word minimum** (was 50 words). Still required when resolving, so the requester always reads

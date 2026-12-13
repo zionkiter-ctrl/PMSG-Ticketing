@@ -53,6 +53,12 @@ session_start();
 // ---- Friendly error page (details go to the PHP error log, not the screen) ----
 set_exception_handler(function (Throwable $e): void {
     error_log('[ticketing] ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+    // Command line (the scheduled task cron/run.php, restore): plain text and exit code 1, so Windows Task
+    // Scheduler shows "Last Run Result" as a failure instead of success (e.g. while MySQL is not running).
+    if (PHP_SAPI === 'cli') {
+        fwrite(STDERR, 'FAILED: ' . get_class($e) . ': ' . $e->getMessage() . "\n");
+        exit(1);
+    }
     if (!headers_sent()) {
         http_response_code(500);
     }
