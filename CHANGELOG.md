@@ -1,5 +1,13 @@
 # Changelog
 
+## Table headings in the portal colour (2026-12-16)
+
+- Every table's heading row now has the same look as the ticket tables: a light tint of the portal colour with the
+  portal colour as text (Reports, Settings, Service levels priority matrix, Roles & permissions, admin dashboard
+  workload; they were grey). Row headings down the left side are unchanged. IMG uses its deeper orange.
+- Checked: 2,782 heading texts on every page with a table, as admin (navy) and as agents and employees of ITG, CCG, TSG
+  and IMG (all admin pages opened for them on a test copy), light and dark: all meet WCAG AA (lowest 4.87:1).
+
 ## Traffic light priorities (2026-12-15)
 
 No database change (the colours are 4 rows of the existing `settings` table, written only when the Settings page is

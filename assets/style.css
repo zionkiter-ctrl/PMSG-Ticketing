@@ -3778,3 +3778,14 @@ input, select, textarea { transition: border-color var(--dur-2) var(--ease-std),
 /* IMG (IMS) portal: its orange is the lightest brand colour, so table headings use its deeper shade
    (light #8f4108 ≈ 6:1 on the header tint; dark #f7bb88), WCAG AA 4.5:1. Other portals already pass. */
 :root[data-dept="IMS"] .ticket-table thead th { color: var(--brand-hover); }
+
+/* ---- Every table's heading row in the portal colour (2026-12-16), as the ticket tables: a light tint of the portal
+   colour with the portal colour as text. Report, settings, priority matrix, Roles & permissions and workload tables
+   (they were grey). Row headings down the left side keep their own style. Contrast: WCAG AA in every portal, light and
+   dark (IMG uses its deeper orange, below). */
+:is(.report-table, .settings-table, .matrix-table, .perm-table, .workload-table) thead th {
+  background: color-mix(in srgb, var(--brand) 12%, var(--surface)); color: var(--brand);
+  border-bottom: 1px solid color-mix(in srgb, var(--brand) 25%, var(--border));
+}
+:is(.report-table, .settings-table, .matrix-table, .perm-table, .workload-table) thead th :is(.muted, small, .small) { color: inherit; }
+:root[data-dept="IMS"] :is(.report-table, .settings-table, .matrix-table, .perm-table, .workload-table) thead th { color: var(--brand-hover); }
