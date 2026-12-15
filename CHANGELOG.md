@@ -17,8 +17,8 @@ saved; until then the built-in defaults apply).
   "Green (P4)") above the single priorities, following the Settings mapping; "Most urgent" sorts red first.
   **My Tickets** gets the same Priority filter and a sort (Recent activity, Most urgent first, Newest first).
 - FAQs page: one line explaining the colours. Automated tests: `tests/TrafficLightTest.php` (65 tests in all pass).
-- Found, not changed (outside this task): on My Tickets in the **IMG (orange)** portal the table column headings are
-  slightly too faint (4.28:1, WCAG AA needs 4.5:1).
+- **IMG (orange) portal:** the column headings of ticket tables (My Tickets, the queue) use its deeper orange, so they
+  meet WCAG AA (were 4.28:1, now about 6:1; dark mode lighter). Checked in all four portals, light and dark.
 
 ## System check fixes (2026-12-13)
 

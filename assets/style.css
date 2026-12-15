@@ -3775,3 +3775,6 @@ input, select, textarea { transition: border-color var(--dur-2) var(--ease-std),
   .recent-prio { grid-area: prio; }
   .recent-status { justify-self: start; }   /* a wide status ("Waiting on you") never pushes the time out */
 }
+/* IMG (IMS) portal: its orange is the lightest brand colour, so table headings use its deeper shade
+   (light #8f4108 ≈ 6:1 on the header tint; dark #f7bb88), WCAG AA 4.5:1. Other portals already pass. */
+:root[data-dept="IMS"] .ticket-table thead th { color: var(--brand-hover); }
