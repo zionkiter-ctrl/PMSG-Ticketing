@@ -3789,3 +3789,5 @@ input, select, textarea { transition: border-color var(--dur-2) var(--ease-std),
 }
 :is(.report-table, .settings-table, .matrix-table, .perm-table, .workload-table) thead th :is(.muted, small, .small) { color: inherit; }
 :root[data-dept="IMS"] :is(.report-table, .settings-table, .matrix-table, .perm-table, .workload-table) thead th { color: var(--brand-hover); }
+/* Badges inside table headings keep their own normal case (headings are in capitals; "P1 – Critical", not "P1 – CRITICAL") */
+th .badge { text-transform: none; letter-spacing: normal; }
