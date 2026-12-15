@@ -1,5 +1,25 @@
 # Changelog
 
+## Traffic light priorities (2026-12-15)
+
+No database change (the colours are 4 rows of the existing `settings` table, written only when the Settings page is
+saved; until then the built-in defaults apply).
+
+- **Every priority badge is a traffic light:** a red / yellow / green dot and tint, always with the priority's name
+  ("P1 – Critical"), never colour alone, and a tip ("Red: urgent"). Starting colours: P1 Critical and P2 High red,
+  P3 Medium yellow, P4 Low green. Fixed colours (not the department's), checked for WCAG AA contrast in light and dark
+  and in the ITG, CCG, TSG and IMG portals.
+- **One place for the mapping:** `PRIORITY_LIGHT_DEFAULTS` in `lib/tickets.php`, changeable on **Settings > Traffic
+  light colours** (one choice per priority, live preview, recorded in the Audit log).
+- **Shown in:** the support queue, My Tickets, Ticket Approvals, the ticket page, the admin dashboard "Due soon", and
+  now also the employee dashboard "My recent tickets" and the "Needs your attention" panel (employees and support staff).
+- **Filter and sort:** the support queue's Priority filter has colour choices ("Red (P1 + P2)", "Yellow (P3)",
+  "Green (P4)") above the single priorities, following the Settings mapping; "Most urgent" sorts red first.
+  **My Tickets** gets the same Priority filter and a sort (Recent activity, Most urgent first, Newest first).
+- FAQs page: one line explaining the colours. Automated tests: `tests/TrafficLightTest.php` (65 tests in all pass).
+- Found, not changed (outside this task): on My Tickets in the **IMG (orange)** portal the table column headings are
+  slightly too faint (4.28:1, WCAG AA needs 4.5:1).
+
 ## System check fixes (2026-12-13)
 
 - **Web access closed:** the project history (`.git`), the automated tests (`tests/`, `phpunit.xml`), editor folders

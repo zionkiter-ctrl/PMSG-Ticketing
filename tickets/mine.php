@@ -1,5 +1,5 @@
 <?php
-// The signed-in person's own tickets, with status filters.
+// The signed-in person's own tickets, with status filters, a priority / traffic light colour filter and a sort.
 require __DIR__ . '/../includes/bootstrap.php';
 $me = require_permission('tickets.view');
 require __DIR__ . '/../includes/ticket_ui.php';
@@ -13,6 +13,11 @@ const MINE_TABS = [
     'closed'   => 'Closed',
     'all'      => 'All',
 ];
+const MINE_SORTS = [
+    'updated' => ['Recent activity',   't.updated_at DESC, t.id DESC'],
+    'urgent'  => ['Most urgent first', "FIELD(t.priority, 'critical','high','medium','low'), t.updated_at DESC, t.id DESC"],
+    'newest'  => ['Newest first',      't.created_at DESC, t.id DESC'],
+];
 // "Drafts" (saved, not yet sent) appears once migration 008 has run.
 $draftsOn = drafts_available();
 $mineTabs = MINE_TABS + ($draftsOn ? ['drafts' => 'Drafts'] : []);
@@ -22,6 +27,12 @@ if (!isset($mineTabs[$show])) {
 }
 $q = clean_line((string) ($_GET['q'] ?? ''));
 $q = mb_substr($q, 0, 100);
+// A priority (critical ...) or a traffic light colour (red / yellow / green), as in the support queue.
+$priority = (string) ($_GET['priority'] ?? '');
+$priorityValues = priority_filter_values($priority);
+$priority = $priorityValues ? $priority : '';
+$sort = (string) ($_GET['sort'] ?? 'updated');
+$sort = isset(MINE_SORTS[$sort]) ? $sort : 'updated';
 
 $where = ['t.requester_id = ?'];
 $params = [(int) $me['id']];
@@ -36,6 +47,10 @@ $where[] = match ($show) {
 };
 if ($show === 'unread') {
     $params[] = (int) $me['id'];
+}
+if ($priority !== '') {
+    $where[] = 't.priority IN (' . implode(',', array_fill(0, count($priorityValues), '?')) . ')';
+    array_push($params, ...$priorityValues);
 }
 if ($q !== '') {
     $where[] = '(t.subject LIKE ? OR t.reference LIKE ?)';
@@ -52,7 +67,7 @@ if ($show === 'drafts') {
         $drafts = array_values(array_filter($drafts, static fn(array $d): bool => mb_stripos($d['subject'], $q) !== false));
     }
 } else {
-    [$rows, $total, $page] = ticket_rows($where, $params, 't.updated_at DESC, t.id DESC', page_number(), $perPage);
+    [$rows, $total, $page] = ticket_rows($where, $params, MINE_SORTS[$sort][1], page_number(), $perPage);
 }
 $counts = my_ticket_counts($me);
 // Which of my tickets have news I have not seen (bold + dot); opening the ticket marks it read.
@@ -69,7 +84,7 @@ $st->execute([(int) $me['id']]);
 $tabCounts = ['active' => $counts['in_hand'] + $counts['waiting'], 'unread' => $unreadCount, 'approval' => $counts['pending_approval'],
               'waiting' => $counts['waiting'], 'resolved' => $resolvedCount, 'closed' => $closedCount, 'all' => $allCount]
            + ($draftsOn ? ['drafts' => count_own_drafts($me)] : []);
-$keep = ['q' => $q];
+$keep = array_filter(['q' => $q, 'priority' => $priority, 'sort' => $sort === 'updated' ? '' : $sort]);
 
 $page_title = 'My tickets';
 $nav = 'mine';
@@ -79,7 +94,7 @@ require __DIR__ . '/../includes/header.php';
 <div class="page-head dash-hero">
   <div>
     <h1>My tickets</h1>
-    <p class="sub">Everything you have sent to the support teams, newest activity first.</p>
+    <p class="sub">Everything you have sent to the support teams, <?= e(['updated' => 'newest activity first', 'urgent' => 'most urgent first', 'newest' => 'newest tickets first'][$sort]) ?>.</p>
   </div>
   <div class="hero-actions">
     <a class="btn btn-hero" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 16) ?> Create New Ticket</a>
@@ -97,6 +112,30 @@ require __DIR__ . '/../includes/header.php';
   <?= filter_tabs('tickets/mine.php', 'show', $show, $mineTabs, $keep, $tabCounts) ?>
   <form method="get" action="<?= e(url('tickets/mine.php')) ?>" class="search-form" role="search">
     <input type="hidden" name="show" value="<?= e($show) ?>">
+    <?php if ($show !== 'drafts'): $pOpts = priority_filter_options(); ?>
+      <span class="mine-filters">
+        <label for="m-priority" class="visually-hidden">Priority</label>
+        <select id="m-priority" name="priority" data-autosubmit>
+          <option value="">Any priority</option>
+          <optgroup label="By colour">
+            <?php foreach (array_intersect_key($pOpts, PRIORITY_LIGHTS) as $pv => $pl): ?>
+              <option value="<?= e($pv) ?>"<?= $priority === $pv ? ' selected' : '' ?>><?= e($pl) ?></option>
+            <?php endforeach; ?>
+          </optgroup>
+          <optgroup label="By priority">
+            <?php foreach (array_diff_key($pOpts, PRIORITY_LIGHTS) as $pv => $pl): ?>
+              <option value="<?= e($pv) ?>"<?= $priority === $pv ? ' selected' : '' ?>><?= e($pl) ?></option>
+            <?php endforeach; ?>
+          </optgroup>
+        </select>
+        <label for="m-sort" class="visually-hidden">Sort by</label>
+        <select id="m-sort" name="sort" data-autosubmit>
+          <?php foreach (MINE_SORTS as $sk => [$sl]): ?>
+            <option value="<?= e($sk) ?>"<?= $sort === $sk ? ' selected' : '' ?>>Sort: <?= e($sl) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </span>
+    <?php endif; ?>
     <label for="q" class="visually-hidden">Search my tickets</label>
     <span class="search-field"><?= icon('search', 16) ?><input id="q" type="search" name="q" class="search" value="<?= e($q) ?>" placeholder="Subject or PMSG number"></span>
     <button type="submit" class="btn btn-quiet">Search</button>
@@ -150,6 +189,10 @@ require __DIR__ . '/../includes/header.php';
       <p>Check the spelling, search by the PMSG number, or look in all your tickets.</p>
       <p class="empty-actions"><a class="btn btn-quiet" href="<?= e(url_with('tickets/mine.php', ['show' => $show])) ?>"><?= icon('x', 15) ?> Clear search</a>
         <a class="btn" href="<?= e(url('tickets/new.php')) ?>"><?= icon('file-plus', 15) ?> Create New Ticket</a></p>
+    <?php elseif ($priority !== ''): ?>
+      <h2>No tickets with this priority</h2>
+      <p>None of your tickets in “<?= e($mineTabs[$show]) ?>” are <?= e(priority_filter_options()[$priority] ?? $priority) ?>.</p>
+      <p class="empty-actions"><a class="btn btn-quiet" href="<?= e(url_with('tickets/mine.php', ['show' => $show] + array_diff_key($keep, ['priority' => 1]))) ?>"><?= icon('x', 15) ?> Clear priority filter</a></p>
     <?php elseif ($show !== 'all'): ?>
       <h2>Nothing here</h2>
       <p>None of your tickets are in “<?= e($mineTabs[$show]) ?>” right now.</p>

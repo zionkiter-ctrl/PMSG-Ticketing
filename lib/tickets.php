@@ -193,6 +193,60 @@ function priority_label(string $priority): string
     return isset(PRIORITY_CODES[$priority]) ? PRIORITY_CODES[$priority] . ' – ' . ucfirst($priority) : ucfirst($priority);
 }
 
+// ---------- Traffic light colours (2026-12-15) ----------
+// Every priority shows as a red / yellow / green light beside its text (never colour alone). The mapping lives in ONE
+// place: these defaults, which the Settings page can change (settings rows "priority_light.<priority>").
+const PRIORITY_LIGHTS = ['red' => 'Red', 'yellow' => 'Yellow', 'green' => 'Green'];
+const PRIORITY_LIGHT_MEANING = ['red' => 'urgent', 'yellow' => 'normal', 'green' => 'can wait'];
+const PRIORITY_LIGHT_DEFAULTS = ['critical' => 'red', 'high' => 'red', 'medium' => 'yellow', 'low' => 'green'];
+
+// priority => 'red' | 'yellow' | 'green' (saved on the Settings page, else the defaults above).
+function priority_lights(): array
+{
+    $saved = saved_settings();
+    $out = [];
+    foreach (TICKET_PRIORITIES as $p) {
+        $v = (string) ($saved["priority_light.{$p}"] ?? '');
+        $out[$p] = isset(PRIORITY_LIGHTS[$v]) ? $v : PRIORITY_LIGHT_DEFAULTS[$p];
+    }
+    return $out;
+}
+
+function priority_light(string $priority): string
+{
+    return priority_lights()[$priority] ?? PRIORITY_LIGHT_DEFAULTS['medium'];
+}
+
+// The priorities that currently show a colour, most urgent first (e.g. red => critical, high).
+function light_priorities(string $light): array
+{
+    return array_keys(array_filter(priority_lights(), fn(string $l): bool => $l === $light));
+}
+
+// Choices for a "Priority" filter: each colour in use ("Red (P1 + P2)"), then each priority. value => label.
+function priority_filter_options(): array
+{
+    $out = [];
+    foreach (PRIORITY_LIGHTS as $light => $name) {
+        if ($ps = light_priorities($light)) {
+            $out[$light] = $name . ' (' . implode(' + ', array_map(fn(string $p): string => PRIORITY_CODES[$p], $ps)) . ')';
+        }
+    }
+    foreach (TICKET_PRIORITIES as $p) {
+        $out[$p] = priority_label($p);
+    }
+    return $out;
+}
+
+// The priorities a filter value stands for: a colour gives its priorities, a priority itself. [] = not a valid choice.
+function priority_filter_values(string $value): array
+{
+    if (isset(PRIORITY_LIGHTS[$value])) {
+        return light_priorities($value);
+    }
+    return in_array($value, TICKET_PRIORITIES, true) ? [$value] : [];
+}
+
 // What each status means (the Process Map's Status Matrix, in plain words). Help page and badge tooltips.
 const STATUS_DESCRIPTIONS = [
     'pending_approval' => 'The request needs approval from the IT Manager/Admin before IT can start.',
@@ -1485,7 +1539,7 @@ function staff_attention_tickets(array $user): array
     $where = implode(' AND ', array_merge(["t.status IN ('new','open','in_progress','escalated','reopened')"], $scope));
     $me = (int) $user['id'];
     $st = db()->prepare(
-        "SELECT t.reference, t.subject, t.status, t.support_group, t.due_resolution_at, t.assignee_id,
+        "SELECT t.reference, t.subject, t.status, t.priority, t.support_group, t.due_resolution_at, t.assignee_id,
                 u.full_name AS requester_name,
                 (t.assignee_id = ? AND lc.author_id = t.requester_id) AS replied
          FROM tickets t
@@ -1815,7 +1869,7 @@ function recent_own_tickets(array $user, int $limit = 5): array
 {
     $limit = max(1, min(20, $limit));
     $st = db()->prepare(
-        "SELECT reference, subject, status, support_group, updated_at
+        "SELECT reference, subject, status, priority, support_group, updated_at
          FROM tickets WHERE requester_id = ?
          ORDER BY updated_at DESC, id DESC
          LIMIT {$limit}"
@@ -1830,7 +1884,7 @@ function own_attention_tickets(array $user, int $limit = 5): array
 {
     $limit = max(1, min(50, $limit));
     $st = db()->prepare(
-        "SELECT reference, subject, status, support_group, updated_at
+        "SELECT reference, subject, status, priority, support_group, updated_at
          FROM tickets WHERE requester_id = ? AND status IN ('waiting','resolved')
          ORDER BY status = 'waiting' DESC, updated_at ASC, id ASC
          LIMIT {$limit}"

@@ -190,6 +190,13 @@ require __DIR__ . '/includes/header.php';
             <span class="muted">(office hours)</span>.</dd>
         <?php endforeach; ?>
       </dl>
+      <?php $helpLights = array_filter(array_map('light_priorities', array_combine(array_keys(PRIORITY_LIGHTS), array_keys(PRIORITY_LIGHTS)))); ?>
+      <p class="hint">Traffic light colours: <?php $helpParts = [];
+        foreach ($helpLights as $hl => $hps) {
+            $helpParts[] = '<strong>' . e(PRIORITY_LIGHTS[$hl]) . '</strong> = ' . e(implode(' and ', array_map('priority_label', $hps)))
+                         . ' (' . e(PRIORITY_LIGHT_MEANING[$hl]) . ')';
+        }
+        echo implode('; ', $helpParts); ?>. The badge always shows the priority's name too.</p>
       <?php if (process_ready()): ?>
       <h3 class="help-h3">Escalation tiers</h3>
       <dl class="help-statuses">

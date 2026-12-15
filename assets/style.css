@@ -3718,3 +3718,60 @@ input, select, textarea { transition: border-color var(--dur-2) var(--ease-std),
 .profile-spec { margin: 0 0 20px; }
 .profile-spec .spec-chips { margin-bottom: 12px; }
 .profile-spec .profile-note { margin: 8px 0 0; }
+
+/* ---------- Traffic light priorities (2026-12-15): red / yellow / green, always with the priority's name ----------
+   Fixed colours (not the department's brand colour), so a P1 looks the same in every portal. Text on tint meets
+   WCAG AA 4.5:1 in light and dark; the dot is decoration beside the text. Which priority gets which colour:
+   priority_light() in lib/tickets.php (Settings page). */
+:root {
+  --tl-red: #b42318;    --tl-red-bg: #fdeceb;    --tl-red-dot: #d92d20;
+  --tl-yellow: #6b4e00; --tl-yellow-bg: #fff3c4; --tl-yellow-dot: #d4a106;
+  --tl-green: #116b4a;  --tl-green-bg: #e3f6ec;  --tl-green-dot: #1f9d55;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --tl-red: #ff9a90;    --tl-red-bg: #3d1c1c;    --tl-red-dot: #ff6b5e;
+    --tl-yellow: #f7d36b; --tl-yellow-bg: #3a3113; --tl-yellow-dot: #facc15;
+    --tl-green: #77dca6;  --tl-green-bg: #163425;  --tl-green-dot: #4ade80;
+  }
+}
+:root[data-theme="dark"] {
+  --tl-red: #ff9a90;    --tl-red-bg: #3d1c1c;    --tl-red-dot: #ff6b5e;
+  --tl-yellow: #f7d36b; --tl-yellow-bg: #3a3113; --tl-yellow-dot: #facc15;
+  --tl-green: #77dca6;  --tl-green-bg: #163425;  --tl-green-dot: #4ade80;
+}
+.badge-light-red    { background: var(--tl-red-bg);    color: var(--tl-red); }
+.badge-light-yellow { background: var(--tl-yellow-bg); color: var(--tl-yellow); }
+.badge-light-green  { background: var(--tl-green-bg);  color: var(--tl-green); }
+.badge-prio[data-light]::before { width: 8px; height: 8px; box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent); }
+.badge-light-red::before    { background: var(--tl-red-dot); }
+.badge-light-yellow::before { background: var(--tl-yellow-dot); }
+.badge-light-green::before  { background: var(--tl-green-dot); }
+@media (forced-colors: active) { .badge-prio[data-light]::before { background: CanvasText; } }
+
+/* Settings: one colour choice per priority with a live preview */
+.light-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px 20px; }
+.light-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.light-pick select { flex: 1 1 150px; min-width: 0; }
+.light-preview { flex: none; }
+
+/* Dashboard rows: the priority badge beside the reference / status */
+.attention-meta .badge-prio, .recent-prio .badge-prio { vertical-align: middle; }
+.recent-prio { white-space: nowrap; }
+/* My Tickets: priority + sort choices next to the search box */
+.mine-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mine-filters select { width: auto; min-width: 0; max-width: 100%; }
+/* Dashboard "My recent tickets": a priority column between team and status (overrides the grids above) */
+.recent-row { grid-template-columns: 150px minmax(0, 1fr) auto auto auto 110px; }
+@container recent (min-width: 641px) {
+  .recent-row { grid-template-columns: 126px minmax(0, 1fr) 56px 118px 136px 96px; }
+  .recent-prio { justify-self: start; }
+}
+@container recent (max-width: 640px) {
+  .recent-row {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "ref ref ref time" "subject subject subject subject" "team prio status status";
+  }
+  .recent-prio { grid-area: prio; }
+  .recent-status { justify-self: start; }   /* a wide status ("Waiting on you") never pushes the time out */
+}

@@ -1,6 +1,6 @@
 <?php
 // "Needs your attention" panel (dashboard.php), for employees and support staff.
-// Expects from the page: $attentionRows ([subject, reference, what to do]), $attentionTotal, $isEmployee.
+// Expects from the page: $attentionRows ([subject, reference, what to do, priority]), $attentionTotal, $isEmployee.
 // With nothing to show it stays on the page as a calm "You're all caught up" panel.
 $attnEmployee = $isEmployee;
 $attnLead = $attnEmployee
@@ -19,11 +19,11 @@ $attnMoreLabel = $attnEmployee ? 'more in My Tickets' : 'more in the queue';
     </div>
   </div>
   <ul class="attention-list">
-    <?php foreach ($attentionRows as [$aSubject, $aRef, $aTodo]): ?>
+    <?php foreach ($attentionRows as $aRow): [$aSubject, $aRef, $aTodo] = $aRow; $aPrio = (string) ($aRow[3] ?? ''); ?>
       <li>
         <div class="attention-item">
           <strong class="attention-subject"><?= e($aSubject) ?></strong>
-          <span class="attention-meta"><span class="ref"><?= e($aRef) ?></span> · <?= e($aTodo) ?></span>
+          <span class="attention-meta"><?= $aPrio !== '' ? priority_badge($aPrio) . ' ' : '' ?><span class="ref"><?= e($aRef) ?></span> · <?= e($aTodo) ?></span>
         </div>
         <a class="btn attention-btn" href="<?= e(ticket_url($aRef)) ?>"><?= $attnEmployee ? 'Review request' : 'Open ticket' ?><?= icon('arrow-right', 15) ?><span
            class="visually-hidden"> <?= e($aRef) ?></span></a>

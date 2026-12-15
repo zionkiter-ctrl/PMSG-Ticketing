@@ -13,6 +13,7 @@ declare(strict_types=1);
 //   auto_close_days    "7"
 //   drafts_keep_days   "30"
 //   top_management_emails  "ceo@dcicompany.com, coo@dcicompany.com" (informed of P1/P2 and Tier 4-5; Process Map)
+//   priority_light.<priority>  "red", "yellow" or "green" (traffic light colour of each priority; lib/tickets.php)
 
 const SETTINGS_MIGRATION = '010_settings';
 const SETTING_UNITS = ['m' => 'minutes', 'h' => 'hours', 'd' => 'office days'];
@@ -143,6 +144,9 @@ function settings_current(): array
     $out['auto_close_days'] = (string) setting_days('auto_close_days', 7);
     $out['drafts_keep_days'] = (string) setting_days('drafts_keep_days', 30);
     $out['top_management_emails'] = implode(', ', top_management_emails());
+    foreach (priority_lights() as $p => $light) {
+        $out["priority_light.{$p}"] = $light;
+    }
     return $out;
 }
 
@@ -226,6 +230,16 @@ function settings_validate(array $in): array
     } elseif (count($list) > 10 || strlen($v['top_management_emails']) > 500) {
         $err['top_management_emails'] = 'Ten addresses at most.';
     }
+    // Traffic light colours: red, yellow or green for each priority (form fields priority_light[critical] ...)
+    $lights = is_array($in['priority_light'] ?? null) ? $in['priority_light'] : [];
+    foreach (TICKET_PRIORITIES as $p) {
+        $k = "priority_light.{$p}";
+        $v[$k] = is_string($lights[$p] ?? null) ? $lights[$p] : '';
+        if (!isset(PRIORITY_LIGHTS[$v[$k]])) {
+            $err[$k] = 'Choose red, yellow or green.';
+            $v[$k] = priority_light($p);
+        }
+    }
     return [$v, $err];
 }
 
@@ -245,6 +259,9 @@ function setting_describe(string $key, string $value): string
     if ($key === 'top_management_emails') {
         return $value === '' ? 'nobody' : $value;
     }
+    if (str_starts_with($key, 'priority_light.')) {
+        return PRIORITY_LIGHTS[$value] ?? $value;
+    }
     if ($key === 'office_days') {
         return implode(' ', array_map(fn($d) => SETTING_DAY_NAMES[(int) $d] ?? '?', array_filter(explode(',', $value))));
     }
@@ -255,6 +272,9 @@ function setting_name(string $key): string
 {
     if (preg_match('/^sla\.(\w+)\.(response|resolution)$/', $key, $m)) {
         return priority_label($m[1]) . ($m[2] === 'response' ? ' first reply' : ' resolve');
+    }
+    if (preg_match('/^priority_light\.(\w+)$/', $key, $m)) {
+        return priority_label($m[1]) . ' colour';
     }
     return ['office_days' => 'Office days', 'office_start' => 'Office opens', 'office_end' => 'Office closes',
             'auto_close_days' => 'Auto-close (days)', 'drafts_keep_days' => 'Drafts kept (days)',

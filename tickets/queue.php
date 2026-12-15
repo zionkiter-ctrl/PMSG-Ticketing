@@ -22,8 +22,10 @@ $status = ($status === 'active' || $status === 'any' || in_array($status, $me['r
 $myGroup = user_group($me);   // null = this person sees every team
 $team = (string) ($_GET['team'] ?? '');
 $team = ($myGroup === null && isset(SUPPORT_GROUPS[$team])) ? $team : '';
+// A priority (critical ...) or a traffic light colour (red / yellow / green = every priority with that colour).
 $priority = (string) ($_GET['priority'] ?? '');
-$priority = in_array($priority, TICKET_PRIORITIES, true) ? $priority : '';
+$priorityValues = priority_filter_values($priority);
+$priority = $priorityValues ? $priority : '';
 $categoryId = max(0, (int) ($_GET['category'] ?? 0));
 $sort = (string) ($_GET['sort'] ?? 'due');
 $sort = isset(QUEUE_SORTS[$sort]) ? $sort : 'due';
@@ -42,8 +44,8 @@ if ($status === 'active') {
     $params[] = $status;
 }
 if ($priority !== '') {
-    $where[] = 't.priority = ?';
-    $params[] = $priority;
+    $where[] = 't.priority IN (' . implode(',', array_fill(0, count($priorityValues), '?')) . ')';
+    array_push($params, ...$priorityValues);
 }
 if ($categoryId > 0) {
     $where[] = '(c.id = ? OR c.parent_id = ?)';   // a heading includes its sub-categories
@@ -152,9 +154,17 @@ require __DIR__ . '/../includes/header.php';
     <label for="f-priority">Priority</label>
     <select id="f-priority" name="priority">
       <option value="">Any priority</option>
-      <?php foreach (TICKET_PRIORITIES as $p): ?>
-        <option value="<?= e($p) ?>" <?= $priority === $p ? 'selected' : '' ?>><?= e(priority_label($p)) ?></option>
-      <?php endforeach; ?>
+      <?php $pOpts = priority_filter_options(); ?>
+      <optgroup label="By colour">
+        <?php foreach (array_intersect_key($pOpts, PRIORITY_LIGHTS) as $pv => $pl): ?>
+          <option value="<?= e($pv) ?>" <?= $priority === $pv ? 'selected' : '' ?>><?= e($pl) ?></option>
+        <?php endforeach; ?>
+      </optgroup>
+      <optgroup label="By priority">
+        <?php foreach (array_diff_key($pOpts, PRIORITY_LIGHTS) as $pv => $pl): ?>
+          <option value="<?= e($pv) ?>" <?= $priority === $pv ? 'selected' : '' ?>><?= e($pl) ?></option>
+        <?php endforeach; ?>
+      </optgroup>
     </select>
   </div>
   <div>

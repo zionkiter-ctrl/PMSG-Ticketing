@@ -1029,6 +1029,19 @@
     });
   }
 
+  // ---- Settings > Traffic light colours: the preview badge follows the chosen colour ----
+  var lightNames = { red: 'Red: urgent', yellow: 'Yellow: normal', green: 'Green: can wait' };
+  $$('select[data-light-pick]').forEach(function (sel) {
+    sel.addEventListener('change', function () {
+      var badge = $('#' + sel.getAttribute('data-light-pick') + ' .badge-prio');
+      if (!badge || !lightNames[sel.value]) return;
+      badge.classList.remove('badge-light-red', 'badge-light-yellow', 'badge-light-green');
+      badge.classList.add('badge-light-' + sel.value);
+      badge.setAttribute('data-light', sel.value);
+      badge.setAttribute('title', lightNames[sel.value]);
+    });
+  });
+
   // ---- Roles & permissions: ticking a box ticks what it needs; unticking one unticks what depends on it ----
   // (e.g. Export needs View). The server applies the same rule (permission_normalize()). Counts unsaved changes.
   var permForm = $('[data-perm-grid]');

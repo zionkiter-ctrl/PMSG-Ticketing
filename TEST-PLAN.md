@@ -159,6 +159,26 @@ after 72 hours (December 5, 2026, 7:50 AM). If they expire: User Management > �
 | 9.2 | Raise and reply to a ticket on the phone | Works with the phone keyboard; buttons are easy to tap | |
 | 9.3 | Profile menu > Dark mode on and off | Everything stays readable | |
 
+## 9b. Traffic light priorities (added 2026-12-15)
+
+| # | Do this | Expected | ✓ / ✗ |
+| --- | --- | --- | --- |
+| 9b.1 | Look at any ticket list | Every priority badge has a coloured dot AND its name: P1 – Critical and P2 – High red, P3 – Medium yellow, P4 – Low green | |
+| 9b.2 | Point the mouse at a badge | A tip says e.g. "Red: urgent" | |
+| 9b.3 | As ITGSup: Support queue > Priority filter > **Red (P1 + P2)** | Only P1 and P2 tickets | |
+| 9b.4 | Same filter: **Green (P4)**, then **P3 – Medium** | Only P4 tickets; then only P3 tickets | |
+| 9b.5 | Queue > Sort by > **Most urgent** | Red tickets first, then yellow, then green | |
+| 9b.6 | As an employee: My Tickets > the new **Any priority** and **Sort** boxes | The list changes as soon as you choose; "Sort: Most urgent first" puts red first | |
+| 9b.7 | My Tickets: choose a colour you have no tickets in | "No tickets with this priority" and a **Clear priority filter** button | |
+| 9b.8 | Employee dashboard | "My recent tickets" and "Needs your attention" show the priority badge | |
+| 9b.9 | Agent dashboard with an overdue ticket | "Needs your attention" shows its priority badge | |
+| 9b.10 | Open a ticket | The priority badge at the top has the colour | |
+| 9b.11 | As admin: Settings > **Traffic light colours**: set P2 – High to Yellow | The preview badge turns yellow at once; after **Save settings**, P2 badges are yellow everywhere and the filter says "Red (P1)" and "Yellow (P2 + P3)" | |
+| 9b.12 | Audit log, search "colour" | "P2 – High colour: Red → Yellow" | |
+| 9b.13 | Set P2 – High back to **Red** and save | Back to the starting colours | |
+| 9b.14 | Sign in as EmplyITG, EmplyCCG, EmplyTSG and EmplyIMG (blue, teal, purple, orange) | The red, yellow and green badges look the same and are easy to read in every portal, light and dark | |
+| 9b.15 | FAQs page > "Priorities and due times" | A line explains which colour goes with which priority | |
+
 ## 10. Things that need time (start now, check over the next week)
 
 | ID | Do this | Check when | You should see | ✓ / ✗ |

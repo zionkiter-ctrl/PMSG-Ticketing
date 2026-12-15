@@ -27,15 +27,14 @@ function status_badge(string $status, bool $forRequester = false): string
          . e(status_label($status, $forRequester)) . '</span>';
 }
 
-function priority_badge(string $priority): string
+// Priority as a traffic light (2026-12-15): a red / yellow / green dot and tint, ALWAYS with the priority's name
+// ("P1 – Critical"), so the meaning never depends on colour alone. Colours: priority_light() (Settings page).
+// $light: show this colour instead (the Settings page preview).
+function priority_badge(string $priority, ?string $light = null): string
 {
-    $class = match ($priority) {
-        'critical' => 'badge-error',
-        'high'     => 'badge-warn',
-        'low'      => 'badge-off',
-        default    => 'badge-info',
-    };
-    return '<span class="badge badge-prio ' . $class . '">' . e(priority_label($priority)) . '</span>';   // dot = priority
+    $light = isset(PRIORITY_LIGHTS[(string) $light]) ? (string) $light : priority_light($priority);
+    return '<span class="badge badge-prio badge-light-' . e($light) . '" data-light="' . e($light) . '" title="'
+         . e(PRIORITY_LIGHTS[$light] . ': ' . PRIORITY_LIGHT_MEANING[$light]) . '">' . e(priority_label($priority)) . '</span>';
 }
 
 // Team and request type shown together, e.g. "ITG · Access Request".

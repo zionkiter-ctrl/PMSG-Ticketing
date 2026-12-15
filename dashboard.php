@@ -36,7 +36,8 @@ if ($isEmployee) {
     $attentionTotal = $emp['waiting'] + $emp['resolved'];
     foreach ($attentionTotal > 0 ? own_attention_tickets($me, 5) : [] as $t) {
         $attentionRows[] = [$t['subject'], $t['reference'],
-            $t['status'] === 'waiting' ? 'Reply to ' . ($t['support_group'] ?? 'the support team') : 'Review the resolution'];
+            $t['status'] === 'waiting' ? 'Reply to ' . ($t['support_group'] ?? 'the support team') : 'Review the resolution',
+            (string) $t['priority']];
     }
 } elseif ($staffQueue) {
     // Tickets assigned to them where the requester replied, and overdue tickets (theirs or nobody's).
@@ -45,7 +46,7 @@ if ($isEmployee) {
     foreach (array_slice($staffAttention, 0, 5) as $t) {
         $attentionRows[] = [$t['subject'], $t['reference'],
             ($t['reason'] === 'replied' ? $t['requester_name'] . ' replied' : 'Overdue, was due ' . time_ago($t['due_resolution_at']))
-            . ($t['assignee_id'] === null ? ' · Unassigned' : '')];
+            . ($t['assignee_id'] === null ? ' · Unassigned' : ''), (string) $t['priority']];
     }
 } else {
     $attentionTotal = 0;
@@ -206,6 +207,7 @@ $showStats = $isEmployee ? $canSeeOwn : ($staffQueue || $approvals !== null);
             <span class="recent-ref ref"><?= e($t['reference']) ?></span>
             <span class="recent-subject"><?= e($t['subject']) ?></span>
             <span class="recent-team"><?= team_badge($t['support_group']) ?></span>
+            <span class="recent-prio"><?= priority_badge((string) $t['priority']) ?></span>
             <span class="recent-status"><?= status_badge($t['status'], true) ?></span>
             <span class="recent-time small muted"><span class="visually-hidden">Last update </span><?= time_tag($t['updated_at']) ?></span>
           </a>

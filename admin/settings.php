@@ -227,6 +227,35 @@ require __DIR__ . '/../includes/header.php';
     </div>
   </section>
 
+  <section class="panel settings-section" aria-labelledby="set-light-h">
+    <div class="settings-head">
+      <span class="settings-icon settings-icon-sla"><?= icon('activity', 18) ?></span>
+      <div>
+        <h2 id="set-light-h">Traffic light colours</h2>
+        <p class="hint">The colour of each priority's badge in ticket lists, on ticket pages and on dashboards, and the
+          colour choices in the Priority filters. The badge always shows the priority's name too.</p>
+      </div>
+    </div>
+    <div class="light-grid">
+      <?php foreach (TICKET_PRIORITIES as $p): $lk = "priority_light.{$p}"; $lid = 's-light-' . $p; $cur = $values[$lk]; ?>
+        <div class="field light-row">
+          <label for="<?= e($lid) ?>"><?= e(priority_label($p)) ?></label>
+          <div class="light-pick">
+            <select id="<?= e($lid) ?>" name="priority_light[<?= e($p) ?>]" data-light-pick="<?= e($lid) ?>-preview"<?= $bad($lk, $lid) ?>>
+              <?php foreach (PRIORITY_LIGHTS as $lv => $ln): ?>
+                <option value="<?= e($lv) ?>"<?= $cur === $lv ? ' selected' : '' ?>><?= e($ln) ?> (<?= e(PRIORITY_LIGHT_MEANING[$lv]) ?>)</option>
+              <?php endforeach; ?>
+            </select>
+            <span class="light-preview" id="<?= e($lid) ?>-preview" aria-hidden="true"><?= priority_badge($p, $cur) ?></span>
+          </div>
+          <?= $err($lk, $lid) ?>
+        </div>
+      <?php endforeach; ?>
+    </div>
+    <p class="hint">Starting colours: <?= e(priority_label('critical')) ?> and <?= e(priority_label('high')) ?> red,
+      <?= e(priority_label('medium')) ?> yellow, <?= e(priority_label('low')) ?> green.</p>
+  </section>
+
   <div class="panel settings-save">
     <p class="settings-note"><?= icon('info', 16) ?>
       <span>New targets and office hours apply to tickets raised from now on. Open tickets keep their due times, except
